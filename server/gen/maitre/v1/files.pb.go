@@ -571,8 +571,12 @@ type Job struct {
 	Request        *MoveRequest `protobuf:"bytes,9,opt,name=request,proto3" json:"request,omitempty"`
 	// "" for a move, else "zip" or "unzip"; summary says what it does in
 	// words ("Zip 3 items into Archive.zip").
-	Kind          string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
-	Summary       string `protobuf:"bytes,11,opt,name=summary,proto3" json:"summary,omitempty"`
+	Kind    string `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
+	Summary string `protobuf:"bytes,11,opt,name=summary,proto3" json:"summary,omitempty"`
+	// A move's steps in order (decision 331), so a copy at 100% does not
+	// hide the check and removal still to come. Empty for a rename with
+	// nothing after it, a zip, unzip or delete, and from an older Server.
+	Phases        []*JobPhase `protobuf:"bytes,12,rep,name=phases,proto3" json:"phases,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -684,6 +688,129 @@ func (x *Job) GetSummary() string {
 	return ""
 }
 
+func (x *Job) GetPhases() []*JobPhase {
+	if x != nil {
+		return x.Phases
+	}
+	return nil
+}
+
+// JobPhase is one step of a move: counting, copying, verifying, owning
+// (giving the files the Space's owner) or removing (the original).
+type JobPhase struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// waiting | running | done
+	State      string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	FilesDone  uint64 `protobuf:"varint,3,opt,name=files_done,json=filesDone,proto3" json:"files_done,omitempty"`
+	FilesTotal uint64 `protobuf:"varint,4,opt,name=files_total,json=filesTotal,proto3" json:"files_total,omitempty"`
+	BytesDone  uint64 `protobuf:"varint,5,opt,name=bytes_done,json=bytesDone,proto3" json:"bytes_done,omitempty"`
+	BytesTotal uint64 `protobuf:"varint,6,opt,name=bytes_total,json=bytesTotal,proto3" json:"bytes_total,omitempty"`
+	// How long the whole step should take, the part done included: from
+	// starting figures until it runs, then from its own pace; for a step
+	// that is done, how long it took. 0 while the count is still going.
+	EstimatedMs int64 `protobuf:"varint,7,opt,name=estimated_ms,json=estimatedMs,proto3" json:"estimated_ms,omitempty"`
+	ElapsedMs   int64 `protobuf:"varint,8,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
+	// How much of the step is done, 0 to 1, weighing files and bytes as the
+	// estimate does: what the step's segment of the bar fills to.
+	Fraction      float64 `protobuf:"fixed64,9,opt,name=fraction,proto3" json:"fraction,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JobPhase) Reset() {
+	*x = JobPhase{}
+	mi := &file_maitre_v1_files_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JobPhase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobPhase) ProtoMessage() {}
+
+func (x *JobPhase) ProtoReflect() protoreflect.Message {
+	mi := &file_maitre_v1_files_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobPhase.ProtoReflect.Descriptor instead.
+func (*JobPhase) Descriptor() ([]byte, []int) {
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *JobPhase) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *JobPhase) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *JobPhase) GetFilesDone() uint64 {
+	if x != nil {
+		return x.FilesDone
+	}
+	return 0
+}
+
+func (x *JobPhase) GetFilesTotal() uint64 {
+	if x != nil {
+		return x.FilesTotal
+	}
+	return 0
+}
+
+func (x *JobPhase) GetBytesDone() uint64 {
+	if x != nil {
+		return x.BytesDone
+	}
+	return 0
+}
+
+func (x *JobPhase) GetBytesTotal() uint64 {
+	if x != nil {
+		return x.BytesTotal
+	}
+	return 0
+}
+
+func (x *JobPhase) GetEstimatedMs() int64 {
+	if x != nil {
+		return x.EstimatedMs
+	}
+	return 0
+}
+
+func (x *JobPhase) GetElapsedMs() int64 {
+	if x != nil {
+		return x.ElapsedMs
+	}
+	return 0
+}
+
+func (x *JobPhase) GetFraction() float64 {
+	if x != nil {
+		return x.Fraction
+	}
+	return 0
+}
+
 type ListJobsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -692,7 +819,7 @@ type ListJobsRequest struct {
 
 func (x *ListJobsRequest) Reset() {
 	*x = ListJobsRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[10]
+	mi := &file_maitre_v1_files_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -704,7 +831,7 @@ func (x *ListJobsRequest) String() string {
 func (*ListJobsRequest) ProtoMessage() {}
 
 func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[10]
+	mi := &file_maitre_v1_files_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -717,7 +844,7 @@ func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsRequest.ProtoReflect.Descriptor instead.
 func (*ListJobsRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{10}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{11}
 }
 
 type ListJobsResponse struct {
@@ -729,7 +856,7 @@ type ListJobsResponse struct {
 
 func (x *ListJobsResponse) Reset() {
 	*x = ListJobsResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[11]
+	mi := &file_maitre_v1_files_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +868,7 @@ func (x *ListJobsResponse) String() string {
 func (*ListJobsResponse) ProtoMessage() {}
 
 func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[11]
+	mi := &file_maitre_v1_files_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +881,7 @@ func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsResponse.ProtoReflect.Descriptor instead.
 func (*ListJobsResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{11}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListJobsResponse) GetJobs() []*Job {
@@ -773,7 +900,7 @@ type CancelJobRequest struct {
 
 func (x *CancelJobRequest) Reset() {
 	*x = CancelJobRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[12]
+	mi := &file_maitre_v1_files_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +912,7 @@ func (x *CancelJobRequest) String() string {
 func (*CancelJobRequest) ProtoMessage() {}
 
 func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[12]
+	mi := &file_maitre_v1_files_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +925,7 @@ func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobRequest.ProtoReflect.Descriptor instead.
 func (*CancelJobRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{12}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CancelJobRequest) GetJobId() string {
@@ -816,7 +943,7 @@ type CancelJobResponse struct {
 
 func (x *CancelJobResponse) Reset() {
 	*x = CancelJobResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[13]
+	mi := &file_maitre_v1_files_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +955,7 @@ func (x *CancelJobResponse) String() string {
 func (*CancelJobResponse) ProtoMessage() {}
 
 func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[13]
+	mi := &file_maitre_v1_files_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +968,7 @@ func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobResponse.ProtoReflect.Descriptor instead.
 func (*CancelJobResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{13}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{14}
 }
 
 type MakeDirRequest struct {
@@ -855,7 +982,7 @@ type MakeDirRequest struct {
 
 func (x *MakeDirRequest) Reset() {
 	*x = MakeDirRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[14]
+	mi := &file_maitre_v1_files_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +994,7 @@ func (x *MakeDirRequest) String() string {
 func (*MakeDirRequest) ProtoMessage() {}
 
 func (x *MakeDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[14]
+	mi := &file_maitre_v1_files_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +1007,7 @@ func (x *MakeDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirRequest.ProtoReflect.Descriptor instead.
 func (*MakeDirRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{14}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MakeDirRequest) GetScope() *Scope {
@@ -905,7 +1032,7 @@ type MakeDirResponse struct {
 
 func (x *MakeDirResponse) Reset() {
 	*x = MakeDirResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[15]
+	mi := &file_maitre_v1_files_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1044,7 @@ func (x *MakeDirResponse) String() string {
 func (*MakeDirResponse) ProtoMessage() {}
 
 func (x *MakeDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[15]
+	mi := &file_maitre_v1_files_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1057,7 @@ func (x *MakeDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirResponse.ProtoReflect.Descriptor instead.
 func (*MakeDirResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{15}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{16}
 }
 
 type ZipRequest struct {
@@ -948,7 +1075,7 @@ type ZipRequest struct {
 
 func (x *ZipRequest) Reset() {
 	*x = ZipRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[16]
+	mi := &file_maitre_v1_files_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1087,7 @@ func (x *ZipRequest) String() string {
 func (*ZipRequest) ProtoMessage() {}
 
 func (x *ZipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[16]
+	mi := &file_maitre_v1_files_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1100,7 @@ func (x *ZipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZipRequest.ProtoReflect.Descriptor instead.
 func (*ZipRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{16}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ZipRequest) GetScope() *Scope {
@@ -1015,7 +1142,7 @@ type ZipResponse struct {
 
 func (x *ZipResponse) Reset() {
 	*x = ZipResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[17]
+	mi := &file_maitre_v1_files_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1027,7 +1154,7 @@ func (x *ZipResponse) String() string {
 func (*ZipResponse) ProtoMessage() {}
 
 func (x *ZipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[17]
+	mi := &file_maitre_v1_files_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1040,7 +1167,7 @@ func (x *ZipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZipResponse.ProtoReflect.Descriptor instead.
 func (*ZipResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{17}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ZipResponse) GetJobId() string {
@@ -1068,7 +1195,7 @@ type UnzipRequest struct {
 
 func (x *UnzipRequest) Reset() {
 	*x = UnzipRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[18]
+	mi := &file_maitre_v1_files_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1207,7 @@ func (x *UnzipRequest) String() string {
 func (*UnzipRequest) ProtoMessage() {}
 
 func (x *UnzipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[18]
+	mi := &file_maitre_v1_files_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1220,7 @@ func (x *UnzipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnzipRequest.ProtoReflect.Descriptor instead.
 func (*UnzipRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{18}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UnzipRequest) GetScope() *Scope {
@@ -1121,7 +1248,7 @@ type UnzipResponse struct {
 
 func (x *UnzipResponse) Reset() {
 	*x = UnzipResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[19]
+	mi := &file_maitre_v1_files_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1133,7 +1260,7 @@ func (x *UnzipResponse) String() string {
 func (*UnzipResponse) ProtoMessage() {}
 
 func (x *UnzipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[19]
+	mi := &file_maitre_v1_files_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1146,7 +1273,7 @@ func (x *UnzipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnzipResponse.ProtoReflect.Descriptor instead.
 func (*UnzipResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{19}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UnzipResponse) GetJobId() string {
@@ -1175,7 +1302,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_maitre_v1_files_proto_msgTypes[20]
+	mi := &file_maitre_v1_files_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1314,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[20]
+	mi := &file_maitre_v1_files_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1327,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{20}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeleteRequest) GetScope() *Scope {
@@ -1233,7 +1360,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_maitre_v1_files_proto_msgTypes[21]
+	mi := &file_maitre_v1_files_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1372,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_files_proto_msgTypes[21]
+	mi := &file_maitre_v1_files_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1385,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_files_proto_rawDescGZIP(), []int{21}
+	return file_maitre_v1_files_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteResponse) GetJobId() string {
@@ -1310,7 +1437,7 @@ const file_maitre_v1_files_proto_rawDesc = "" +
 	"\ffrom_node_id\x18\a \x01(\tR\n" +
 	"fromNodeId\"%\n" +
 	"\fMoveResponse\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\xd8\x02\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\x85\x03\n" +
 	"\x03Job\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x18\n" +
@@ -1325,7 +1452,23 @@ const file_maitre_v1_files_proto_rawDesc = "" +
 	"\arequest\x18\t \x01(\v2\x16.maitre.v1.MoveRequestR\arequest\x12\x12\n" +
 	"\x04kind\x18\n" +
 	" \x01(\tR\x04kind\x12\x18\n" +
-	"\asummary\x18\v \x01(\tR\asummary\"\x11\n" +
+	"\asummary\x18\v \x01(\tR\asummary\x12+\n" +
+	"\x06phases\x18\f \x03(\v2\x13.maitre.v1.JobPhaseR\x06phases\"\x92\x02\n" +
+	"\bJobPhase\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"files_done\x18\x03 \x01(\x04R\tfilesDone\x12\x1f\n" +
+	"\vfiles_total\x18\x04 \x01(\x04R\n" +
+	"filesTotal\x12\x1d\n" +
+	"\n" +
+	"bytes_done\x18\x05 \x01(\x04R\tbytesDone\x12\x1f\n" +
+	"\vbytes_total\x18\x06 \x01(\x04R\n" +
+	"bytesTotal\x12!\n" +
+	"\festimated_ms\x18\a \x01(\x03R\vestimatedMs\x12\x1d\n" +
+	"\n" +
+	"elapsed_ms\x18\b \x01(\x03R\telapsedMs\x12\x1a\n" +
+	"\bfraction\x18\t \x01(\x01R\bfraction\"\x11\n" +
 	"\x0fListJobsRequest\"6\n" +
 	"\x10ListJobsResponse\x12\"\n" +
 	"\x04jobs\x18\x01 \x03(\v2\x0e.maitre.v1.JobR\x04jobs\")\n" +
@@ -1380,7 +1523,7 @@ func file_maitre_v1_files_proto_rawDescGZIP() []byte {
 	return file_maitre_v1_files_proto_rawDescData
 }
 
-var file_maitre_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_maitre_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_maitre_v1_files_proto_goTypes = []any{
 	(*Scope)(nil),             // 0: maitre.v1.Scope
 	(*ListDirRequest)(nil),    // 1: maitre.v1.ListDirRequest
@@ -1392,18 +1535,19 @@ var file_maitre_v1_files_proto_goTypes = []any{
 	(*MoveRequest)(nil),       // 7: maitre.v1.MoveRequest
 	(*MoveResponse)(nil),      // 8: maitre.v1.MoveResponse
 	(*Job)(nil),               // 9: maitre.v1.Job
-	(*ListJobsRequest)(nil),   // 10: maitre.v1.ListJobsRequest
-	(*ListJobsResponse)(nil),  // 11: maitre.v1.ListJobsResponse
-	(*CancelJobRequest)(nil),  // 12: maitre.v1.CancelJobRequest
-	(*CancelJobResponse)(nil), // 13: maitre.v1.CancelJobResponse
-	(*MakeDirRequest)(nil),    // 14: maitre.v1.MakeDirRequest
-	(*MakeDirResponse)(nil),   // 15: maitre.v1.MakeDirResponse
-	(*ZipRequest)(nil),        // 16: maitre.v1.ZipRequest
-	(*ZipResponse)(nil),       // 17: maitre.v1.ZipResponse
-	(*UnzipRequest)(nil),      // 18: maitre.v1.UnzipRequest
-	(*UnzipResponse)(nil),     // 19: maitre.v1.UnzipResponse
-	(*DeleteRequest)(nil),     // 20: maitre.v1.DeleteRequest
-	(*DeleteResponse)(nil),    // 21: maitre.v1.DeleteResponse
+	(*JobPhase)(nil),          // 10: maitre.v1.JobPhase
+	(*ListJobsRequest)(nil),   // 11: maitre.v1.ListJobsRequest
+	(*ListJobsResponse)(nil),  // 12: maitre.v1.ListJobsResponse
+	(*CancelJobRequest)(nil),  // 13: maitre.v1.CancelJobRequest
+	(*CancelJobResponse)(nil), // 14: maitre.v1.CancelJobResponse
+	(*MakeDirRequest)(nil),    // 15: maitre.v1.MakeDirRequest
+	(*MakeDirResponse)(nil),   // 16: maitre.v1.MakeDirResponse
+	(*ZipRequest)(nil),        // 17: maitre.v1.ZipRequest
+	(*ZipResponse)(nil),       // 18: maitre.v1.ZipResponse
+	(*UnzipRequest)(nil),      // 19: maitre.v1.UnzipRequest
+	(*UnzipResponse)(nil),     // 20: maitre.v1.UnzipResponse
+	(*DeleteRequest)(nil),     // 21: maitre.v1.DeleteRequest
+	(*DeleteResponse)(nil),    // 22: maitre.v1.DeleteResponse
 }
 var file_maitre_v1_files_proto_depIdxs = []int32{
 	0,  // 0: maitre.v1.ListDirRequest.scope:type_name -> maitre.v1.Scope
@@ -1412,34 +1556,35 @@ var file_maitre_v1_files_proto_depIdxs = []int32{
 	0,  // 3: maitre.v1.UsageRequest.scope:type_name -> maitre.v1.Scope
 	0,  // 4: maitre.v1.MoveRequest.from:type_name -> maitre.v1.Scope
 	7,  // 5: maitre.v1.Job.request:type_name -> maitre.v1.MoveRequest
-	9,  // 6: maitre.v1.ListJobsResponse.jobs:type_name -> maitre.v1.Job
-	0,  // 7: maitre.v1.MakeDirRequest.scope:type_name -> maitre.v1.Scope
-	0,  // 8: maitre.v1.ZipRequest.scope:type_name -> maitre.v1.Scope
-	0,  // 9: maitre.v1.UnzipRequest.scope:type_name -> maitre.v1.Scope
-	0,  // 10: maitre.v1.DeleteRequest.scope:type_name -> maitre.v1.Scope
-	1,  // 11: maitre.v1.FilesService.ListDir:input_type -> maitre.v1.ListDirRequest
-	5,  // 12: maitre.v1.FilesService.Usage:input_type -> maitre.v1.UsageRequest
-	7,  // 13: maitre.v1.FilesService.Move:input_type -> maitre.v1.MoveRequest
-	10, // 14: maitre.v1.FilesService.ListJobs:input_type -> maitre.v1.ListJobsRequest
-	12, // 15: maitre.v1.FilesService.CancelJob:input_type -> maitre.v1.CancelJobRequest
-	14, // 16: maitre.v1.FilesService.MakeDir:input_type -> maitre.v1.MakeDirRequest
-	16, // 17: maitre.v1.FilesService.Zip:input_type -> maitre.v1.ZipRequest
-	18, // 18: maitre.v1.FilesService.Unzip:input_type -> maitre.v1.UnzipRequest
-	20, // 19: maitre.v1.FilesService.Delete:input_type -> maitre.v1.DeleteRequest
-	4,  // 20: maitre.v1.FilesService.ListDir:output_type -> maitre.v1.ListDirResponse
-	6,  // 21: maitre.v1.FilesService.Usage:output_type -> maitre.v1.UsageResponse
-	8,  // 22: maitre.v1.FilesService.Move:output_type -> maitre.v1.MoveResponse
-	11, // 23: maitre.v1.FilesService.ListJobs:output_type -> maitre.v1.ListJobsResponse
-	13, // 24: maitre.v1.FilesService.CancelJob:output_type -> maitre.v1.CancelJobResponse
-	15, // 25: maitre.v1.FilesService.MakeDir:output_type -> maitre.v1.MakeDirResponse
-	17, // 26: maitre.v1.FilesService.Zip:output_type -> maitre.v1.ZipResponse
-	19, // 27: maitre.v1.FilesService.Unzip:output_type -> maitre.v1.UnzipResponse
-	21, // 28: maitre.v1.FilesService.Delete:output_type -> maitre.v1.DeleteResponse
-	20, // [20:29] is the sub-list for method output_type
-	11, // [11:20] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	10, // 6: maitre.v1.Job.phases:type_name -> maitre.v1.JobPhase
+	9,  // 7: maitre.v1.ListJobsResponse.jobs:type_name -> maitre.v1.Job
+	0,  // 8: maitre.v1.MakeDirRequest.scope:type_name -> maitre.v1.Scope
+	0,  // 9: maitre.v1.ZipRequest.scope:type_name -> maitre.v1.Scope
+	0,  // 10: maitre.v1.UnzipRequest.scope:type_name -> maitre.v1.Scope
+	0,  // 11: maitre.v1.DeleteRequest.scope:type_name -> maitre.v1.Scope
+	1,  // 12: maitre.v1.FilesService.ListDir:input_type -> maitre.v1.ListDirRequest
+	5,  // 13: maitre.v1.FilesService.Usage:input_type -> maitre.v1.UsageRequest
+	7,  // 14: maitre.v1.FilesService.Move:input_type -> maitre.v1.MoveRequest
+	11, // 15: maitre.v1.FilesService.ListJobs:input_type -> maitre.v1.ListJobsRequest
+	13, // 16: maitre.v1.FilesService.CancelJob:input_type -> maitre.v1.CancelJobRequest
+	15, // 17: maitre.v1.FilesService.MakeDir:input_type -> maitre.v1.MakeDirRequest
+	17, // 18: maitre.v1.FilesService.Zip:input_type -> maitre.v1.ZipRequest
+	19, // 19: maitre.v1.FilesService.Unzip:input_type -> maitre.v1.UnzipRequest
+	21, // 20: maitre.v1.FilesService.Delete:input_type -> maitre.v1.DeleteRequest
+	4,  // 21: maitre.v1.FilesService.ListDir:output_type -> maitre.v1.ListDirResponse
+	6,  // 22: maitre.v1.FilesService.Usage:output_type -> maitre.v1.UsageResponse
+	8,  // 23: maitre.v1.FilesService.Move:output_type -> maitre.v1.MoveResponse
+	12, // 24: maitre.v1.FilesService.ListJobs:output_type -> maitre.v1.ListJobsResponse
+	14, // 25: maitre.v1.FilesService.CancelJob:output_type -> maitre.v1.CancelJobResponse
+	16, // 26: maitre.v1.FilesService.MakeDir:output_type -> maitre.v1.MakeDirResponse
+	18, // 27: maitre.v1.FilesService.Zip:output_type -> maitre.v1.ZipResponse
+	20, // 28: maitre.v1.FilesService.Unzip:output_type -> maitre.v1.UnzipResponse
+	22, // 29: maitre.v1.FilesService.Delete:output_type -> maitre.v1.DeleteResponse
+	21, // [21:30] is the sub-list for method output_type
+	12, // [12:21] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_maitre_v1_files_proto_init() }
@@ -1453,7 +1598,7 @@ func file_maitre_v1_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maitre_v1_files_proto_rawDesc), len(file_maitre_v1_files_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

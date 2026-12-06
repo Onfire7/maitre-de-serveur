@@ -60,7 +60,12 @@ func (m *Manager) ownTree(path string) {
 func (m *Manager) ownTreeProgress(path string, j *job) {
 	var done func(int)
 	if j != nil {
-		done = func(n int) { j.note("Giving the Space's owner", 0, uint64(n), false) }
+		j.begin(phaseOwning)
+		defer j.finish(phaseOwning)
+		done = func(n int) {
+			j.note("Giving the Space's owner", 0, uint64(n), false)
+			j.advance(phaseOwning, uint64(n), 0)
+		}
 	}
 	if err := owner.TreeProgress(path, m.ownerOf(m.spaceOf(path)), done); err != nil {
 		m.log.Warn("owner", "path", path, "err", err)

@@ -26,7 +26,7 @@ import { unzippable } from "@/files/kinds";
 import { demoUpload, download, pickAndUpload, uploadPaths, type Place } from "@/files/transfers";
 import { cn } from "@/lib/utils";
 import { formatBytes, ago } from "@/lib/format";
-import { FilesService, type Entry, type Job, type Location as FileLocation } from "@/gen/maitre/v1/files_pb";
+import { FilesService, type Entry, type Job, type JobPhase, type Location as FileLocation } from "@/gen/maitre/v1/files_pb";
 import { transportFor, type Target } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { nodeDown, nodeWord } from "@/fleet/useFleet";
@@ -1227,6 +1227,84 @@ function MoveDialog({ open, onClose, snap, scope, path, names, locations, nodeNa
   );
 }
 
+/** A move's steps in words: in full for the one running, short under its segment. */
+const PHASES: Record<string, { label: string; short: string; files?: boolean }> = {
+  counting: { label: "Counting", short: "Count" },
+  copying: { label: "Copying", short: "Copy" },
+  verifying: { label: "Verifying the copy", short: "Verify" },
+  owning: { label: "Giving the Space's owner", short: "Owner", files: true },
+  removing: { label: "Removing the original", short: "Remove", files: true },
+};
+
+/** How long is left, roughly. */
+function timeLeft(ms: number) {
+  const min = Math.round(ms / 60_000);
+  if (ms < 60_000) return "under a minute left";
+  if (min < 90) return `about ${min} min left`;
+  return `about ${Math.floor(min / 60)} h ${min % 60} min left`;
+}
+
+/**
+ * A move's progress as one bar of its steps (decision 331), each segment as
+ * wide as the step's share of the estimated time and filled by how much of
+ * it is done, so a finished copy plainly leaves the check and the removal
+ * to come. The widths follow the Node's estimates, at most every 5 seconds
+ * and animated; a segment's fill only grows. Until the count is in there is
+ * nothing to size the steps by, so the bar is the count alone.
+ */
+export function PhaseBar({ phases }: { phases: JobPhase[] }) {
+  const total = phases.reduce((a, p) => a + Number(p.estimatedMs), 0);
+  const target = total > 0 ? phases.map((p) => (Number(p.estimatedMs) / total) * 100) : phases.map((p) => (p.name === "counting" ? 100 : 0));
+  const held = useRef<{ widths: number[]; at: number; sized: boolean } | null>(null);
+  const now = Date.now();
+  const h = held.current;
+  if (!h || h.widths.length !== target.length || (total > 0 && !h.sized) || now - h.at >= 5000) held.current = { widths: target, at: now, sized: total > 0 };
+  const widths = held.current!.widths;
+  const fill = useRef<Record<string, number>>({});
+  const fraction = (p: JobPhase) => {
+    const f = p.state === "done" ? 1 : p.state === "running" ? Math.min(1, p.fraction) : 0;
+    fill.current[p.name] = Math.max(fill.current[p.name] ?? 0, f);
+    return fill.current[p.name];
+  };
+  const fractions = phases.map(fraction);
+  const running = phases.find((p) => p.state === "running");
+  const info = running ? PHASES[running.name] : undefined;
+  const detail = !running
+    ? ""
+    : running.name === "counting"
+      ? `${Number(running.filesDone).toLocaleString()} files, ${formatBytes(running.bytesDone)} so far`
+      : info?.files || running.bytesTotal === 0n
+        ? `${Number(running.filesDone).toLocaleString()} of ${Number(running.filesTotal).toLocaleString()} files`
+        : `${formatBytes(running.bytesDone)} of ${formatBytes(running.bytesTotal)}`;
+  const done = total > 0 ? Math.round(widths.reduce((a, w, i) => a + w * fractions[i], 0)) : undefined;
+  const left = phases.filter((p) => p.state !== "done").reduce((a, p) => a + Math.max(0, Number(p.estimatedMs) - Number(p.elapsedMs)), 0);
+  return (
+    <div className="mt-1 space-y-0.5" role="progressbar" aria-label="Move progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[info?.label, detail].filter(Boolean).join(": ")}>
+      <div className="flex h-1.5 gap-px overflow-hidden rounded">
+        {phases.map((p, i) => (
+          <div key={p.name} data-phase={p.name} className="relative h-full overflow-hidden bg-muted transition-[width] duration-700 ease-out" style={{ width: `${widths[i]}%` }} title={PHASES[p.name]?.label ?? p.name}>
+            <div className={cn("h-full transition-[width] duration-700", p.state === "done" ? "bg-status-online" : "bg-status-starting", total === 0 && "animate-pulse")} style={{ width: `${total === 0 ? 100 : fractions[i] * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="flex text-[10px] text-muted-foreground">
+        {phases.map((p, i) => (
+          <span key={p.name} className={cn("truncate transition-[width] duration-700 ease-out", p.state === "running" && "text-foreground")} style={{ width: `${widths[i]}%` }}>
+            {widths[i] >= 12 ? (PHASES[p.name]?.short ?? p.name) : ""}
+          </span>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">
+          {info && <span className="text-foreground">{info.label}</span>}
+          {detail && ` · ${detail}`}
+        </span>
+        {done !== undefined && <span className="shrink-0 tabular-nums">{done}% · {timeLeft(left)}</span>}
+      </div>
+    </div>
+  );
+}
+
 function Jobs({ snap, state, nodeName }: { snap: FleetSnapshot | undefined; state: ConsoleState; nodeName: (id: string) => string }) {
   const qc = useQueryClient();
   const nodes = snap?.nodes ?? [];
@@ -1286,7 +1364,8 @@ function Jobs({ snap, state, nodeName }: { snap: FleetSnapshot | undefined; stat
                     </button>
                   )}
                 </div>
-                {j.state === "running" && (
+                {j.state === "running" && j.phases.length > 0 && <PhaseBar phases={j.phases} />}
+                {j.state === "running" && j.phases.length === 0 && (
                   <div className="mt-1 flex items-center gap-2">
                     <div className="h-1 flex-1 rounded bg-muted">
                       <div className="h-1 rounded bg-status-starting transition-[width]" style={{ width: `${pct}%` }} />
@@ -1296,7 +1375,7 @@ function Jobs({ snap, state, nodeName }: { snap: FleetSnapshot | undefined; stat
                     </span>
                   </div>
                 )}
-                {j.message && <div className="text-muted-foreground">{j.message}</div>}
+                {j.message && !(j.state === "running" && j.phases.length > 0) && <div className="text-muted-foreground">{j.message}</div>}
               </li>
             );
           })}

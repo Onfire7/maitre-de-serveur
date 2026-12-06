@@ -286,8 +286,7 @@ func TestJobsOnOtherDrivesRunAlongside(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "pools/media/Inbox/y.txt"), []byte("y"), 0o644)
 	// An rsync that waits until told to go.
 	gate := filepath.Join(dir, "go")
-	m.Rsync = filepath.Join(dir, "rsync")
-	os.WriteFile(m.Rsync, []byte("#!/bin/sh\nwhile [ ! -e "+gate+" ]; do sleep 0.02; done\n"), 0o755)
+	m.Rsync = fakeRsync(t, dir, "while [ ! -e "+gate+" ]; do sleep 0.02; done", "")
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go m.Run(runCtx)

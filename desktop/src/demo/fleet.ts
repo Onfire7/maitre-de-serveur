@@ -24,7 +24,7 @@ import { scenario, tickProtection, type DemoDrain, type NodeParity } from "./pro
 import { DriveRecordSchema, SpaceSchema, type Drive, type Space, type DriveRecord } from "@/gen/maitre/v1/storage_pb";
 import type { NodeMetrics } from "@/gen/maitre/v1/node_pb";
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
-import type { Entry, Job, MoveRequest } from "@/gen/maitre/v1/files_pb";
+import { JobPhaseSchema, type Entry, type Job, type MoveRequest } from "@/gen/maitre/v1/files_pb";
 import { TailscaleConfigSchema } from "@/gen/maitre/v1/tailscale_pb";
 import bundledCatalog from "@/catalog/index.json";
 
@@ -280,6 +280,44 @@ export interface DemoJob extends Omit<Job, "$typeName" | "request"> {
   request: MoveRequest;
   nodeId: string;
   onDone?: () => void;
+  /** Seconds each of the move's steps takes in the demo (decision 331). */
+  ticks?: number[];
+}
+
+/** A demo move's steps: counting, copying, checking and removing, at the
+ * demo's pace of 180 MB a second, each estimated exactly. */
+function demoPhases(files: bigint, bytes: bigint): { phases: Job["phases"]; ticks: number[] } {
+  const data = Math.max(1, Math.ceil(Number(bytes) / 180_000_000));
+  const ticks = [2, data, Math.max(1, Math.round(data * 0.8)), 2];
+  const phases = ["counting", "copying", "verifying", "removing"].map((name, i) =>
+    create(JobPhaseSchema, { name, state: i === 0 ? "running" : "waiting", filesTotal: i === 0 ? 0n : files, bytesTotal: i === 0 ? 0n : bytes, estimatedMs: 0n }),
+  );
+  return { phases, ticks };
+}
+
+/** One second of a demo move: the running step goes on, then the next. */
+function tickPhases(j: DemoJob): boolean {
+  const i = j.phases.findIndex((p) => p.state === "running");
+  if (i < 0 || !j.ticks) return true;
+  const p = j.phases[i];
+  p.elapsedMs += 1000n;
+  p.fraction = Math.min(1, p.fraction + 1 / j.ticks[i]);
+  const counting = p.name === "counting";
+  p.filesDone = counting ? BigInt(Math.round(Number(j.phases[1].filesTotal) * p.fraction)) : BigInt(Math.round(Number(p.filesTotal) * p.fraction));
+  p.bytesDone = counting ? BigInt(Math.round(Number(j.phases[1].bytesTotal) * p.fraction)) : BigInt(Math.round(Number(p.bytesTotal) * p.fraction));
+  if (p.name === "copying") j.bytesDone = p.bytesDone;
+  if (p.fraction < 1) return false;
+  p.state = "done";
+  if (counting) {
+    p.filesTotal = j.phases[1].filesTotal;
+    p.bytesTotal = j.phases[1].bytesTotal;
+    // The count is in: every step is estimated.
+    j.phases.forEach((x, k) => (x.estimatedMs = BigInt(j.ticks![k] * 1000)));
+  }
+  const next = j.phases[i + 1];
+  if (!next) return true;
+  next.state = "running";
+  return false;
 }
 
 function metrics(
@@ -803,6 +841,15 @@ export class DemoFleet {
     }
     for (const j of this.jobs) {
       if (j.state !== "running") continue;
+      if (j.phases.length) {
+        if (tickPhases(j)) {
+          j.state = "done";
+          j.finishedUnixMs = BigInt(this.now);
+          j.message = "";
+          this.applyMove(j);
+        }
+        continue;
+      }
       j.bytesDone = j.bytesDone + BigInt(Math.min(Number(j.bytesTotal - j.bytesDone), 180_000_000));
       if (j.bytesDone >= j.bytesTotal) {
         j.state = "done";
@@ -1054,7 +1101,7 @@ export class DemoFleet {
 
   /** Zip and Unzip as quick jobs: the archive or folder appears when done. */
   archiveJob(kind: "zip" | "unzip", scope: { spaceId?: string; driveId?: string }, nodeId: string, folder: string, names: string[], archive: string): string {
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: archive, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind, summary: kind === "zip" ? `Zip ${names.length === 1 ? names[0] : `${names.length} items`} into ${archive}` : `Unzip ${names[0]} into ${archive}`, request: { from: scope, path: folder } as MoveRequest, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: archive, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind, summary: kind === "zip" ? `Zip ${names.length === 1 ? names[0] : `${names.length} items`} into ${archive}` : `Unzip ${names[0]} into ${archive}`, request: { from: scope, path: folder } as MoveRequest, nodeId, phases: [] };
     job.onDone = () => {
       const dir = this.walk(this.tree(scope, nodeId), folder);
       if (!dir) return;
@@ -1069,7 +1116,7 @@ export class DemoFleet {
 
   /** Delete as a quick job: the entries go when it is done. */
   deleteJob(scope: { spaceId?: string; driveId?: string }, nodeId: string, folder: string, names: string[]): string {
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: folder, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "delete", summary: `Delete ${names.length === 1 ? names[0] : `${names.length} items`}`, request: { from: scope, path: folder } as MoveRequest, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: folder, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "delete", summary: `Delete ${names.length === 1 ? names[0] : `${names.length} items`}`, request: { from: scope, path: folder } as MoveRequest, nodeId, phases: [] };
     job.onDone = () => {
       const dir = this.walk(this.tree(scope, nodeId), folder);
       if (!dir) return;
@@ -1114,7 +1161,7 @@ export class DemoFleet {
     const parent = this.walk(this.tree({ spaceId: req.from?.spaceId, driveId: req.from?.driveId }, nodeId), req.path.split("/").slice(0, -1).join("/"));
     const item = parent?.find((n) => n.name === req.path.split("/").at(-1));
     const total = item && !item.dir ? BigInt(Math.round(item.size)) : u.bytes;
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "starting", bytesDone: 0n, bytesTotal: total || 1n, current: req.path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: total || 1n, current: req.path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, ...demoPhases(item && !item.dir ? 1n : u.files, total || 1n) };
     this.jobs.push(job);
     this.changed();
     return job.jobId;
@@ -1159,7 +1206,7 @@ export class DemoFleet {
     s.statusUnixMs = this.now;
     const path = `.Services/${name}/${volume}`;
     const req = { from: { spaceId: from, driveId: "" }, path, toSpace, toPath: path, toNodeId: "", toDriveId: "", fromNodeId: "" } as MoveRequest;
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "copying", bytesDone: 0n, bytesTotal: BigInt(Math.round(1.5 * GiB)), current: path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, onDone: () => {
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "copying", bytesDone: 0n, bytesTotal: BigInt(Math.round(1.5 * GiB)), current: path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, phases: [], onDone: () => {
       s.spec.volumeSpaces[volume] = toSpace;
       this.rebuildRecords();
       if (wasRunning) {

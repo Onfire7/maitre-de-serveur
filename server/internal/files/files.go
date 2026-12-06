@@ -103,6 +103,8 @@ type job struct {
 	// names them all; nil when it may touch any (through a Pool, the Space
 	// deciding, or another Node), which runs alone (decision 279).
 	drives []string
+	// phases are a move's steps (decision 331); nil for other jobs.
+	phases *tracker
 }
 
 func (j *job) state() string {
@@ -593,13 +595,17 @@ func walkCtx(ctx context.Context, dir string, progress func(bytes, files uint64)
 }
 
 // count sets a job's total from its source, reporting as it goes.
-func (m *Manager) count(ctx context.Context, j *job, src string, info fs.FileInfo) (uint64, error) {
+func (m *Manager) count(ctx context.Context, j *job, src string, info fs.FileInfo) (bytes, files uint64, err error) {
 	if !info.IsDir() {
-		return uint64(info.Size()), nil
+		j.advance(phaseCounting, 1, uint64(info.Size()))
+		return uint64(info.Size()), 1, nil
 	}
-	bytes, _, err := walkCtx(ctx, src, func(b, f uint64) { j.note("Counting", b, f, false) })
+	bytes, files, err = walkCtx(ctx, src, func(b, f uint64) {
+		j.note("Counting", b, f, false)
+		j.advance(phaseCounting, f, b)
+	})
 	j.note("", 0, 0, true)
-	return bytes, err
+	return bytes, files, err
 }
 
 // Move queues a move and returns its job.
@@ -753,6 +759,9 @@ func (m *Manager) Cancel(id string) error {
 func (m *Manager) snapshot(j *job) *maitrev1.Job {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if j.pb.State == "running" {
+		j.publish(time.Now())
+	}
 	return proto.Clone(j.pb).(*maitrev1.Job)
 }
 
@@ -904,11 +913,12 @@ func (m *Manager) move(ctx context.Context, j *job, req *maitrev1.MoveRequest) e
 			err := owner.As(srcOwner, func() error { return os.Rename(src, dst) })
 			if err == nil {
 				if sameDrive && !j.keepOwner {
+					j.planPhases(m.moveMedia(ctx, req), phaseOwning)
 					m.ownTreeProgress(dst, j) // the Space's owner takes them (decision 173)
 				}
 				// Moved; the count that follows is for the figures alone,
 				// so a cancel now ends it with the move still done.
-				bytes, _ := m.count(ctx, j, dst, info)
+				bytes, _, _ := m.count(ctx, j, dst, info)
 				j.mu.Lock()
 				j.pb.BytesTotal, j.pb.BytesDone = bytes, bytes
 				j.mu.Unlock()
@@ -919,26 +929,42 @@ func (m *Manager) move(ctx context.Context, j *job, req *maitrev1.MoveRequest) e
 			}
 		}
 	}
-	// Everything else copies: across Drives, Spaces or Nodes.
-	bytes, err := m.count(ctx, j, src, info)
+	// Everything else copies: across Drives, Spaces or Nodes. Its steps
+	// (decision 331): count, copy, check, give the files the Space's owner
+	// when the Space changes, remove the original unless the Node that
+	// handed this move over removes its own.
+	owning := !j.keepOwner && req.GetFrom().GetSpaceId() != req.GetToSpace()
+	pulled := req.GetFromNodeId() != "" && req.GetFromNodeId() != m.self
+	steps := []string{phaseCounting, phaseCopying, phaseVerifying}
+	if owning {
+		steps = append(steps, phaseOwning)
+	}
+	if !pulled {
+		steps = append(steps, phaseRemoving)
+	}
+	j.planPhases(m.moveMedia(ctx, req), steps...)
+	j.begin(phaseCounting)
+	bytes, files, err := m.count(ctx, j, src, info)
 	if err != nil {
 		return err
 	}
+	j.finish(phaseCounting)
+	j.sized(files, bytes)
 	j.mu.Lock()
 	j.pb.BytesTotal = bytes
 	j.mu.Unlock()
 	if err := m.rsync(ctx, j, src, dst, info.IsDir(), dstOwner); err != nil {
 		return err
 	}
-	if !j.keepOwner && req.GetFrom().GetSpaceId() != req.GetToSpace() {
+	if owning {
 		m.ownTreeProgress(dst, j)
 	}
-	// Copied and checked (rsync -c on the second pass); remove the source.
-	// Through a Pool, removal takes every branch's copy.
-	if req.GetFromNodeId() != "" && req.GetFromNodeId() != m.self {
+	if pulled {
 		return nil // the forwarding Node removes its own source
 	}
-	return owner.As(srcOwner, func() error { return os.RemoveAll(src) })
+	// Copied and checked; remove the source. Through a Pool, removal takes
+	// every branch's copy.
+	return m.removeOriginal(j, src, srcOwner)
 }
 
 func samePath(a, b string) (bool, error) {
@@ -953,18 +979,29 @@ func samePath(a, b string) (bool, error) {
 	return os.SameFile(ia, ib), nil
 }
 
-var progressRe = regexp.MustCompile(`^\s*([\d,]+)\s+\d+%`)
+var (
+	progressRe = regexp.MustCompile(`^\s*([\d,]+)\s+\d+%`)
+	// rsync's count of entries left to check of all it found:
+	// "xfr#12, to-chk=88/100".
+	checkedRe = regexp.MustCompile(`(?:ir|to)-chk=(\d+)/(\d+)`)
+)
 
-// rsync copies src to dst with progress, then verifies with a checksum pass.
+// rsync copies src to dst with progress, then checks the copy (verify).
 // It runs as as (owner.Credential, on Linux), root for 0.
 func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, as uint32) error {
 	s, d := src, dst
 	if dir {
 		s, d = src+"/", dst+"/"
 	}
-	run := func(verify bool, extra ...string) error {
-		args := append([]string{"-a", "--info=progress2", "--no-inc-recursive"}, extra...)
-		args = append(args, s, d)
+	j.begin(phaseCopying)
+	j.mu.Lock()
+	var files uint64
+	if p := j.phases.find(phaseCopying); p != nil {
+		files = p.FilesTotal
+	}
+	j.mu.Unlock()
+	run := func() error {
+		args := []string{"-a", "--info=progress2", "--no-inc-recursive", s, d}
 		cmd := exec.CommandContext(ctx, m.Rsync, args...)
 		cmd.SysProcAttr = sysProcAttr(as)
 		out, err := cmd.StdoutPipe()
@@ -982,11 +1019,20 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 			line := sc.Text()
 			if mm := progressRe.FindStringSubmatch(line); mm != nil {
 				n, _ := strconv.ParseUint(strings.ReplaceAll(mm[1], ",", ""), 10, 64)
-				j.mu.Lock()
-				if !verify {
-					j.pb.BytesDone = n
+				// Entries checked, as a share of the files counted
+				// (rsync counts folders too).
+				var done uint64
+				if c := checkedRe.FindStringSubmatch(line); c != nil {
+					left, _ := strconv.ParseUint(c[1], 10, 64)
+					all, _ := strconv.ParseUint(c[2], 10, 64)
+					if all > 0 && left <= all {
+						done = files * (all - left) / all
+					}
 				}
+				j.mu.Lock()
+				j.pb.BytesDone = n
 				j.mu.Unlock()
+				j.advance(phaseCopying, done, n)
 			} else if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "sending") && !strings.HasPrefix(t, "sent ") && !strings.HasPrefix(t, "total ") {
 				j.mu.Lock()
 				j.pb.Current = t
@@ -1001,16 +1047,21 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 		}
 		return nil
 	}
-	if err := run(false); err != nil {
+	if err := run(); err != nil {
 		return err
 	}
-	// Second pass with checksums: confirms every byte arrived. It transfers
-	// nothing, so it does not touch the byte count.
-	if err := run(true, "-c"); err != nil {
-		return err
-	}
+	j.finish(phaseCopying)
 	j.mu.Lock()
 	j.pb.BytesDone, j.pb.Current = j.pb.BytesTotal, ""
+	j.mu.Unlock()
+	// Check the copy before the original goes (decision 331).
+	j.begin(phaseVerifying)
+	if err := m.verify(ctx, j, src, dst, as); err != nil {
+		return err
+	}
+	j.finish(phaseVerifying)
+	j.mu.Lock()
+	j.pb.Current = ""
 	j.mu.Unlock()
 	return nil
 }
@@ -1053,6 +1104,8 @@ func (m *Manager) forward(ctx context.Context, j *job, req *maitrev1.MoveRequest
 		return fmt.Errorf("ask %s: %w", req.GetToNodeId(), err)
 	}
 	remote := res.GetJobId()
+	// The other Node counts, copies and checks; this one removes.
+	j.planPhases(m.mediaOf(ctx, req.GetFrom().GetDriveId(), req.GetFrom().GetSpaceId()), phaseRemoving)
 	for {
 		select {
 		case <-ctx.Done():
@@ -1071,9 +1124,10 @@ func (m *Manager) forward(ctx context.Context, j *job, req *maitrev1.MoveRequest
 			j.mu.Lock()
 			j.pb.BytesDone, j.pb.BytesTotal, j.pb.Current = rj.GetBytesDone(), rj.GetBytesTotal(), rj.GetCurrent()
 			j.mu.Unlock()
+			j.mirror(rj.GetPhases())
 			switch rj.GetState() {
 			case "done":
-				return owner.As(m.ownerOf(req.GetFrom().GetSpaceId()), func() error { return os.RemoveAll(src) })
+				return m.removeOriginal(j, src, m.ownerOf(req.GetFrom().GetSpaceId()))
 			case "failed", "cancelled":
 				return fmt.Errorf("%s: %s", req.GetToNodeId(), rj.GetMessage())
 			}
