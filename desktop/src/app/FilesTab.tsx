@@ -26,7 +26,7 @@ import { unzippable } from "@/files/kinds";
 import { demoUpload, download, pickAndUpload, uploadPaths, type Place } from "@/files/transfers";
 import { cn } from "@/lib/utils";
 import { formatBytes, ago } from "@/lib/format";
-import { FilesService, type Entry, type Job } from "@/gen/maitre/v1/files_pb";
+import { FilesService, type Entry, type Job, type Location as FileLocation } from "@/gen/maitre/v1/files_pb";
 import { transportFor, type Target } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { nodeDown, nodeWord } from "@/fleet/useFleet";
@@ -181,12 +181,7 @@ export function FilesTab({ snap, state, initial, services = [] }: { snap: FleetS
   const fleetName = state.fleet?.name ?? "Fleet";
   // Free space from the Drives' gossiped usage (decision 199): a place's
   // Drives, a Node's, or the whole Fleet's. Unknown until a Node reports.
-  const usage = (d: { nodeId: string; driveId: string }) => snap?.status.get(d.nodeId)?.metrics?.drives.find((u) => u.driveId === d.driveId);
-  const freeOf = (ds: { nodeId: string; driveId: string }[]) => {
-    const us = ds.map(usage).filter((u) => !!u);
-    if (us.length === 0) return undefined;
-    return { free: us.reduce((a, u) => a + Number(u.totalBytes - u.usedBytes), 0), total: us.reduce((a, u) => a + Number(u.totalBytes), 0), partial: us.length < ds.length };
-  };
+  const freeOf = (ds: { nodeId: string; driveId: string }[]) => freeOfDrives(snap, ds);
   const placeDrives = (s: (typeof scopes)[number]) => (s.kind === "drive" ? drives.filter((d) => d.nodeId === s.nodeId && d.driveId === s.driveId) : drivesOf(s.spaceId!, s.group === "fleet" ? undefined : s.nodeId));
   const groupDrives = (id: string) => (id === "fleet" ? drives : drives.filter((d) => d.nodeId === id));
   // The Fleet's and each Node's places, as rows that open them (198).
@@ -594,6 +589,7 @@ export function FilesTab({ snap, state, initial, services = [] }: { snap: FleetS
           scope={scope}
           path={path}
           names={[...selected]}
+          locations={(list.data ?? []).filter((e) => selected.has(e.name)).flatMap((e) => e.locations)}
           nodeName={nodeName}
           targets={serviceTargets(services.map((s) => s.spec))}
           listFolders={async (nodeId, spaceId, p) => {
@@ -638,6 +634,28 @@ interface FreeSpace {
   total: number;
   /** Some of the Drives have not reported yet. */
   partial: boolean;
+}
+
+/** Free space from the Drives' gossiped usage (decision 199), summed over
+ * the Drives given. Unknown until a Node reports. */
+function freeOfDrives(snap: FleetSnapshot | undefined, ds: { nodeId: string; driveId: string }[]): FreeSpace | undefined {
+  const us = ds.map((d) => snap?.status.get(d.nodeId)?.metrics?.drives.find((u) => u.driveId === d.driveId)).filter((u) => !!u);
+  if (us.length === 0) return undefined;
+  return { free: us.reduce((a, u) => a + Number(u.totalBytes - u.usedBytes), 0), total: us.reduce((a, u) => a + Number(u.totalBytes), 0), partial: us.length < ds.length };
+}
+
+/** How full, as a short bar and the share used, coloured as it runs out. */
+function Fill({ f }: { f?: FreeSpace }) {
+  if (!f || f.total === 0) return null;
+  const used = (1 - f.free / f.total) * 100;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <span className="h-1 w-10 rounded bg-muted">
+        <span className={cn("block h-1 rounded", used >= 95 ? "bg-destructive" : used >= 85 ? "bg-status-attention" : "bg-status-online")} style={{ width: `${Math.min(100, used)}%` }} />
+      </span>
+      <span className="w-8 text-right text-[10px] text-muted-foreground tabular-nums">{used.toFixed(0)}%</span>
+    </span>
+  );
 }
 
 /** Free space, coloured as it runs out; `long` adds "of" the total (199). */
@@ -969,7 +987,7 @@ function NewFolderDialog({ open, onClose, where, taken, onMake }: { open: boolea
  * destination; a Space that does not span Nodes is browsed on the Node
  * chosen, a spanning one through any Node that has it.
  */
-function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets, listFolders, makeFolder, onMove }: { open: boolean; onClose: () => void; snap: FleetSnapshot | undefined; scope: FileScope; path: string; names: string[]; nodeName: (id: string) => string; targets: ServiceTarget[]; listFolders: (nodeId: string, spaceId: string, path: string) => Promise<string[]>; makeFolder: (nodeId: string, spaceId: string, path: string) => Promise<void>; onMove: (req: { toSpace: string; toPath: string; toNodeId: string; toDriveId: string }) => Promise<void> }) {
+function MoveDialog({ open, onClose, snap, scope, path, names, locations, nodeName, targets, listFolders, makeFolder, onMove }: { open: boolean; onClose: () => void; snap: FleetSnapshot | undefined; scope: FileScope; path: string; names: string[]; locations: FileLocation[]; nodeName: (id: string) => string; targets: ServiceTarget[]; listFolders: (nodeId: string, spaceId: string, path: string) => Promise<string[]>; makeFolder: (nodeId: string, spaceId: string, path: string) => Promise<void>; onMove: (req: { toSpace: string; toPath: string; toNodeId: string; toDriveId: string }) => Promise<void> }) {
   // Same order as the file manager's list, so each Space keeps its colour.
   const spaces = [...(snap?.spaces ?? [])].sort((a, b) => b.priority - a.priority);
   const drives = snap?.drives ?? [];
@@ -978,7 +996,21 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
   const ownNodeOnly = !!scope.driveId;
   const holders = (spaceId: string) => nodes.filter((n) => drives.some((d) => d.nodeId === n.nodeId && spacesOf(d, spaces).includes(spaceId))).filter((n) => !ownNodeOnly || n.nodeId === scope.nodeId);
   const spaceChoices = spaces.filter((s) => holders(s.spaceId).length > 0);
-  const firstSpace = scope.spaceId ?? spaceChoices.find((s) => s.defaultForNew)?.spaceId ?? spaceChoices[0]?.spaceId ?? "";
+  // Where the items are now, so the choices start there. On a Drive, a
+  // Space's own folder (named by its id) is that Space; the rest of the
+  // path is its folder in it.
+  const browsedDrive = scope.driveId ? drives.find((d) => d.driveId === scope.driveId) : undefined;
+  const [head, ...rest] = path.split("/").filter(Boolean);
+  const driveSpace = browsedDrive && head && spacesOf(browsedDrive, spaces).includes(head) ? head : undefined;
+  const inSpace = scope.spaceId ?? driveSpace;
+  const inPath = scope.spaceId ? path : driveSpace ? rest.join("/") : path;
+  // The one Node, and the one Drive, holding every item; none when they
+  // are spread. Listings from an older Server name none: the browsed place.
+  const one = (xs: string[]) => (new Set(xs).size === 1 ? xs[0] : undefined);
+  const fromNode = locations.length ? one(locations.map((l) => l.nodeId)) : scope.nodeId;
+  const fromDrive = locations.length ? (locations.every((l) => l.driveId) ? one(locations.map((l) => l.driveId)) : undefined) : scope.driveId;
+  const holdsSome = (d: { nodeId: string; driveId: string }) => locations.some((l) => l.nodeId === d.nodeId && l.driveId === d.driveId);
+  const firstSpace = inSpace ?? spaceChoices.find((s) => s.defaultForNew)?.spaceId ?? spaceChoices[0]?.spaceId ?? "";
   const [toSpace, setToSpace] = useState(firstSpace);
   const [toNode, setToNode] = useState("");
   const [toDrive, setToDrive] = useState("");
@@ -986,19 +1018,21 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
   const [busy, setBusy] = useState(false);
   const space = spaces.find((s) => s.spaceId === toSpace);
   const spaceHolders = holders(toSpace);
-  // The Node a Space that does not span is on; "" for a spanning one lets
-  // the Space place it.
+  // The Node the items are on when it holds the Space; else, for a Space
+  // that does not span, the browsing Node or its first; "" for a spanning
+  // one lets the Space place it.
   const defaultNode = (spaceId: string) => {
     const sp = spaces.find((s) => s.spaceId === spaceId);
     const hs = holders(spaceId);
+    if (fromNode && hs.some((n) => n.nodeId === fromNode)) return fromNode;
     if (sp?.spanNodes) return "";
     return hs.some((n) => n.nodeId === scope.nodeId) ? scope.nodeId : (hs[0]?.nodeId ?? "");
   };
-  // Decision 280: files browsed on a Drive stay on it by default: that Drive
-  // is the destination when it holds the Space on the chosen Node and is
-  // not draining; else the Space decides.
+  // Decision 280: items stay on their Drive by default: that Drive is the
+  // destination when it holds the Space on the chosen Node and is not
+  // draining; else the Space decides.
   const defaultDrive = (spaceId: string, nodeId: string) => {
-    const d = scope.driveId ? drives.find((x) => x.driveId === scope.driveId) : undefined;
+    const d = fromDrive ? drives.find((x) => x.driveId === fromDrive && x.nodeId === (fromNode ?? scope.nodeId)) : undefined;
     return d && !d.draining && d.nodeId === (nodeId || scope.nodeId) && spacesOf(d, spaces).includes(spaceId) ? d.driveId : "";
   };
   // Decision 216: a Service's folder as the destination, in one pick. Its
@@ -1020,23 +1054,28 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
     setToSpace(id);
     setToNode(defaultNode(id));
     setToDrive(defaultDrive(id, defaultNode(id)));
-    setToPath(id === scope.spaceId ? path : "");
+    setToPath(id === inSpace ? inPath : "");
   }
   useEffect(() => {
     if (!open) return;
     setToSpace(firstSpace);
     setToNode(defaultNode(firstSpace));
     setToDrive(defaultDrive(firstSpace, defaultNode(firstSpace)));
-    setToPath(firstSpace === scope.spaceId ? path : "");
+    setToPath(firstSpace === inSpace ? inPath : "");
   }, [open]);
   // Browse on the chosen Node, else the one the files are on, else any holder.
   const browseNode = toNode || (spaceHolders.some((n) => n.nodeId === scope.nodeId) ? scope.nodeId : spaceHolders[0]?.nodeId) || "";
   const memberDrives = space ? drives.filter((d) => spacesOf(d, spaces).includes(space.spaceId)) : [];
   const driveChoices = memberDrives.filter((d) => d.nodeId === (toNode || scope.nodeId));
   const crumbs = toPath.split("/").filter(Boolean);
-  const sameNode = !toNode || toNode === scope.nodeId;
-  const here = toSpace === scope.spaceId && sameNode && !toDrive && toPath === path;
-  const into = (n: string) => toSpace === scope.spaceId && sameNode && [path, n].filter(Boolean).join("/");
+  // Staying in the Space, on the Node and the Drive the items are on, is
+  // a rename: the Space keeps them where they are (any Node, or the Space
+  // deciding, counts as staying).
+  const sameSpace = toSpace === inSpace;
+  const sameNode = !toNode || toNode === (fromNode ?? scope.nodeId);
+  const sameDrive = !toDrive || toDrive === fromDrive;
+  const here = sameSpace && sameNode && sameDrive && toPath === inPath;
+  const into = (n: string) => sameSpace && sameNode && [inPath, n].filter(Boolean).join("/");
   const intoItself = names.some((n) => {
     const self = into(n);
     return self && (toPath === self || toPath.startsWith(self + "/"));
@@ -1085,7 +1124,7 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
                     <SelectItem key={s.spaceId} value={s.spaceId}>
                       <span className="mr-1.5 inline-block size-2 rounded-full" style={{ background: colorOf(s, spaces) }} />
                       {s.name}
-                      {s.spaceId === scope.spaceId && <span className="text-muted-foreground"> (this one)</span>}
+                      {s.spaceId === inSpace && <span className="text-muted-foreground"> (where {names.length === 1 ? "it is" : "they are"})</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1102,7 +1141,7 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
                   {spaceHolders.map((n) => (
                     <SelectItem key={n.nodeId} value={n.nodeId}>
                       {n.name}
-                      {n.nodeId === scope.nodeId && <span className="text-muted-foreground"> (where it is)</span>}
+                      {n.nodeId === (fromNode ?? scope.nodeId) && <span className="text-muted-foreground"> (where {names.length === 1 ? "it is" : "they are"})</span>}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1118,10 +1157,23 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="any">the Space decides</SelectItem>
+                  <SelectItem value="any">
+                    <span className="flex w-full items-center gap-2">
+                      the Space decides
+                      <Free f={freeOfDrives(snap, driveChoices)} long className="ml-auto" />
+                    </span>
+                  </SelectItem>
                   {driveChoices.map((d) => (
                     <SelectItem key={d.driveId} value={d.driveId}>
-                      {d.name}
+                      <span className="flex w-full items-center gap-2">
+                        <HardDrive className="size-3.5" />
+                        {d.name}
+                        {d.driveId === fromDrive && d.nodeId === (fromNode ?? scope.nodeId) ? <span className="text-muted-foreground">(where {names.length === 1 ? "it is" : "they are"})</span> : holdsSome(d) ? <span className="text-muted-foreground">(holds some)</span> : d.draining ? <span className="text-muted-foreground">(draining)</span> : null}
+                        <span className="ml-auto flex items-center gap-3 pl-3">
+                          <Free f={freeOfDrives(snap, [d])} long />
+                          <Fill f={freeOfDrives(snap, [d])} />
+                        </span>
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -1154,7 +1206,11 @@ function MoveDialog({ open, onClose, snap, scope, path, names, nodeName, targets
             onClick={async () => {
               setBusy(true);
               try {
-                await onMove({ toSpace, toPath, toNodeId: toNode, toDriveId: toDrive });
+                // Unchanged Node and Drive within one Space of the browsing
+                // Node: no pin, so the move stays a rename where they are
+                // rather than a copy onto the same Drive.
+                const stay = sameSpace && !!scope.spaceId && sameNode && sameDrive;
+                await onMove({ toSpace, toPath, toNodeId: stay ? (space?.spanNodes ? "" : toNode) : toNode, toDriveId: stay ? "" : toDrive });
                 onClose();
               } catch (e) {
                 toast.error(String((e as Error).message ?? e));
