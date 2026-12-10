@@ -178,7 +178,7 @@ func (m *Manager) sameFile(ctx context.Context, j *job, a, b, rel string, size i
 // recopy copies one file again, as rsync would have.
 func (m *Manager) recopy(ctx context.Context, src, dst string, as uint32) error {
 	cmd := exec.CommandContext(ctx, m.Rsync, "-a", src, dst)
-	cmd.SysProcAttr = sysProcAttr(as)
+	cmd.SysProcAttr = sysProcAttr(as, 0)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
 	}

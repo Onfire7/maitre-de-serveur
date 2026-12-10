@@ -2,6 +2,7 @@ package owner
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +104,59 @@ func TestTreeProgress(t *testing.T) {
 	// root, a, f1, f2: the .maitre folder is skipped and not counted.
 	if len(seen) != 4 || seen[3] != 4 || chowned[filepath.Join(root, "a", "f2")] != 61003 {
 		t.Fatalf("seen %v chowned %v", seen, chowned)
+	}
+}
+
+// A tree is owned to the end whatever one entry says (decision 333): the
+// walk used to stop at the first refusal, leaving the rest as it was, and
+// an unreadable folder is opened by giving it the owner before it is read.
+func TestTreeProgressCarriesOn(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads anything")
+	}
+	chowned, _ := fake(t)
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "shut"), 0o755)
+	os.WriteFile(filepath.Join(root, "shut", "f"), []byte("x"), 0o000)
+	os.WriteFile(filepath.Join(root, "last"), []byte("x"), 0o644)
+	os.Chmod(filepath.Join(root, "shut"), 0o000)
+	t.Cleanup(func() { os.Chmod(filepath.Join(root, "shut"), 0o755) })
+	oc := Chown
+	Chown = func(p string, uid, gid int) error {
+		if filepath.Base(p) == "f" {
+			return errors.New("refused")
+		}
+		return oc(p, uid, gid)
+	}
+	err := TreeProgress(root, 61003, nil)
+	if err == nil || err.Error() != "refused" {
+		t.Fatalf("err %v", err)
+	}
+	if chowned[filepath.Join(root, "last")] != 61003 || chowned[filepath.Join(root, "shut")] != 61003 {
+		t.Fatalf("stopped early: %v", chowned)
+	}
+	if fi, _ := os.Stat(filepath.Join(root, "shut")); fi.Mode().Perm() != 0o775 || fi.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("shut mode %v", fi.Mode())
+	}
+}
+
+// A link swapped in for an entry is not followed: the mode change is
+// refused instead of landing where the link points.
+func TestApplyRefusesASwappedLink(t *testing.T) {
+	fake(t)
+	root := t.TempDir()
+	target := filepath.Join(root, "elsewhere")
+	os.Mkdir(target, 0o700)
+	// Lstat sees a folder; by the time it is held, a link is in its place.
+	link := filepath.Join(root, "entry")
+	os.Mkdir(link, 0o755)
+	info, _ := os.Lstat(link)
+	os.Remove(link)
+	os.Symlink(target, link)
+	if _, _, err := hold(link, info); err == nil {
+		t.Fatal("held a link as a folder")
+	}
+	if fi, _ := os.Stat(target); fi.Mode().Perm() != 0o700 {
+		t.Fatalf("the link's target changed: %v", fi.Mode())
 	}
 }

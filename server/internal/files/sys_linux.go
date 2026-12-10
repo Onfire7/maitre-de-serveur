@@ -46,9 +46,15 @@ func getxattr(p, name string) string {
 	return string(buf[:n])
 }
 
-// sysProcAttr starts a helper in its own process group, as the owner as.
-func sysProcAttr(as uint32) *syscall.SysProcAttr {
-	return &syscall.SysProcAttr{Setpgid: true, Credential: owner.Credential(as)}
+// sysProcAttr starts a helper in its own process group, as the owner as,
+// in the group of the owner from when that is another (decision 333: a
+// copy reads the source Space's files as their owner's group).
+func sysProcAttr(as, from uint32) *syscall.SysProcAttr {
+	cred := owner.Credential(as)
+	if cred != nil && from != 0 {
+		cred.Gid = from
+	}
+	return &syscall.SysProcAttr{Setpgid: true, Credential: cred}
 }
 
 // dropCache writes a copy's pages out and drops them from memory, so

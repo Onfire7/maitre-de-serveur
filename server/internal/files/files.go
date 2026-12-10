@@ -105,6 +105,11 @@ type job struct {
 	drives []string
 	// phases are a move's steps (decision 331); nil for other jobs.
 	phases *tracker
+	// restore, when set, gives the trees the job touches their Space's
+	// owner as root after the owner was refused somewhere in them, and the
+	// job runs once more (decision 333); nil when there is nothing to
+	// give (no owner, a Service's own folders, a peer's files).
+	restore func(j *job) error
 }
 
 func (j *job) state() string {
@@ -663,10 +668,22 @@ func (m *Manager) MoveThen(ctx context.Context, req *maitrev1.MoveRequest, done 
 		}
 		req.ToNodeId = rec.GetNodeId()
 	}
+	j := &job{pb: &maitrev1.Job{State: "queued", Request: req}, done: done, keepOwner: done != nil, drives: moveDrives(req, m.self)}
 	if req.GetFromNodeId() == "" {
 		// Our own source: it must resolve here.
-		if _, err := m.base(ctx, req.GetFrom()); err != nil {
+		base, err := m.base(ctx, req.GetFrom())
+		if err != nil {
 			return nil, err
+		}
+		// Refused somewhere in the source, the job gives it its Space's
+		// owner and goes again (decision 333); a Drive's own files, which
+		// have none, take the destination's, as they do once moved.
+		if done == nil {
+			id := m.ownerOf(req.GetFrom().GetSpaceId())
+			if req.GetFrom().GetSpaceId() == "" {
+				id = m.ownerOf(req.GetToSpace())
+			}
+			j.restore = m.restorer(m.mediaOf(ctx, req.GetFrom().GetDriveId(), req.GetFrom().GetSpaceId()), id, base, "", filepath.Join(base, req.GetPath()))
 		}
 	} else if req.GetFrom().GetSpaceId() == "" {
 		return nil, errors.New("a move from another Node must come from a Space")
@@ -674,7 +691,7 @@ func (m *Manager) MoveThen(ctx context.Context, req *maitrev1.MoveRequest, done 
 	if req.GetToNodeId() != "" && req.GetToNodeId() != m.self && req.GetFrom().GetDriveId() != "" {
 		return nil, errors.New("files on a Drive move to a Space on this Node first; then anywhere")
 	}
-	return m.enqueue(&job{pb: &maitrev1.Job{State: "queued", Request: req}, done: done, keepOwner: done != nil, drives: moveDrives(req, m.self)}), nil
+	return m.enqueue(j), nil
 }
 
 // CheckPeerMove limits a move another Node hands us (decision 189): it
@@ -796,11 +813,28 @@ func (m *Manager) execute(parent context.Context, j *job) {
 		m.mu.Unlock()
 	}()
 	m.setState(j, "running", "")
-	var err error
-	if j.run != nil {
-		err = owner.As(j.owner, func() error { return j.run(ctx, j) })
-	} else {
-		err = m.move(ctx, j, req)
+	once := func() error {
+		if j.run != nil {
+			return owner.As(j.owner, func() error { return j.run(ctx, j) })
+		}
+		return m.move(ctx, j, req)
+	}
+	err := once()
+	// Decision 333: the job acts as the Space's owner (189), and a Space's
+	// shared files are meant to be the owner's (173); where they are not (a
+	// container made them, an old system left them), the Node gives them
+	// the owner and tries once more.
+	restored := false
+	if errors.Is(err, fs.ErrPermission) && ctx.Err() == nil && j.restore != nil {
+		m.log.Info("job refused the Space's owner; giving the owner and trying again", "job", j.pb.JobId, "kind", j.pb.Kind, "err", err)
+		if rerr := j.restore(j); rerr != nil {
+			m.log.Warn("giving the Space's owner", "job", j.pb.JobId, "err", rerr)
+		}
+		restored = true
+		// The second run plans its own steps (decision 331); a job with
+		// none (zip, unzip) shows its bytes alone, as it did the first time.
+		j.planPhases(hdd)
+		err = once()
 	}
 	untouched := "; the source is untouched"
 	if j.run != nil {
@@ -816,7 +850,11 @@ func (m *Manager) execute(parent context.Context, j *job) {
 		msg := err.Error()
 		if errors.Is(err, fs.ErrPermission) {
 			// Decision 189: the file manager acts as the Space's owner.
-			msg += " (the Space's owner may not change this; a Service's container may own it)"
+			if restored {
+				msg += " (still refused after the Space's owner was given what it could be; a Service's container may own it)"
+			} else {
+				msg += " (the Space's owner may not change this; a Service's container may own it)"
+			}
 		}
 		m.setState(j, "failed", msg+untouched)
 		m.log.Warn("job failed", "job", j.pb.JobId, "kind", j.pb.Kind, "err", err)
@@ -953,7 +991,7 @@ func (m *Manager) move(ctx context.Context, j *job, req *maitrev1.MoveRequest) e
 	j.mu.Lock()
 	j.pb.BytesTotal = bytes
 	j.mu.Unlock()
-	if err := m.rsync(ctx, j, src, dst, info.IsDir(), dstOwner); err != nil {
+	if err := m.rsync(ctx, j, src, dst, info.IsDir(), dstOwner, srcOwner); err != nil {
 		return err
 	}
 	if owning {
@@ -987,8 +1025,11 @@ var (
 )
 
 // rsync copies src to dst with progress, then checks the copy (verify).
-// It runs as as (owner.Credential, on Linux), root for 0.
-func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, as uint32) error {
+// It runs as as (owner.Credential, on Linux), root for 0, with the group
+// of from (the source Space's owner, decision 333) so it reads what that
+// owner shares with its group; new files take the destination's group
+// from its setgid folders either way.
+func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, as, from uint32) error {
 	s, d := src, dst
 	if dir {
 		s, d = src+"/", dst+"/"
@@ -1003,12 +1044,15 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 	run := func() error {
 		args := []string{"-a", "--info=progress2", "--no-inc-recursive", s, d}
 		cmd := exec.CommandContext(ctx, m.Rsync, args...)
-		cmd.SysProcAttr = sysProcAttr(as)
+		cmd.SysProcAttr = sysProcAttr(as, from)
 		out, err := cmd.StdoutPipe()
 		if err != nil {
 			return err
 		}
-		cmd.Stderr = nil
+		// What went wrong, if anything: "exit status 23" alone said
+		// nothing (decision 333).
+		var stderr tail
+		cmd.Stderr = &stderr
 		if err := cmd.Start(); err != nil {
 			return err
 		}
@@ -1043,7 +1087,7 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			return fmt.Errorf("rsync: %w", err)
+			return stderr.explain(err)
 		}
 		return nil
 	}
@@ -1129,7 +1173,13 @@ func (m *Manager) forward(ctx context.Context, j *job, req *maitrev1.MoveRequest
 			case "done":
 				return m.removeOriginal(j, src, m.ownerOf(req.GetFrom().GetSpaceId()))
 			case "failed", "cancelled":
-				return fmt.Errorf("%s: %s", req.GetToNodeId(), rj.GetMessage())
+				err := fmt.Errorf("%s: %s", req.GetToNodeId(), rj.GetMessage())
+				if strings.Contains(strings.ToLower(rj.GetMessage()), "permission denied") {
+					// The peer read our Pool as the Space's owner and was
+					// refused: our files to give the owner (decision 333).
+					return &permError{err}
+				}
+				return err
 			}
 		}
 	}
