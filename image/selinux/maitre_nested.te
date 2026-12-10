@@ -1,0 +1,89 @@
+policy_module(maitre_nested, 1.0.0)
+
+########################################
+#
+# maitre_nested_container_t is container_t with what a rootless Podman
+# inside the container needs to run containers of its own: managing the
+# cgroups in the container's own cgroup namespace, and the mounts each of
+# its containers gets. Maître runs a Service under it only when the
+# Service holds the grant Unmask=/sys/fs/cgroup (ADR 0013). It carries
+# container_t's attributes and container_t's own rules, so everything
+# else is exactly container_t's; check.sh holds the build to that.
+#
+
+gen_require(`
+	type container_t, container_file_t, container_var_run_t;
+	type proc_t, sysfs_t, tmpfs_t, xserver_misc_device_t;
+	type cgroup_t, devpts_t, null_device_t, sysctl_t, sysctl_irq_t, fusefs_t;
+	attribute proc_type;
+	class capability { audit_write chown dac_read_search fowner kill mknod net_admin net_bind_service net_raw setfcap setgid setpcap setuid sys_admin sys_chroot };
+	class cap_userns { audit_write chown dac_override dac_read_search fowner kill mknod net_admin net_bind_service net_raw setfcap setgid setpcap setuid sys_admin sys_chroot };
+	class netlink_audit_socket { nlmsg_read nlmsg_relay nlmsg_tty_audit };
+	attribute container_domain, container_net_domain, container_user_domain;
+	attribute sandbox_net_domain, svirt_sandbox_domain;
+	attribute corenet_unconfined_type, corenet_unlabeled_type;
+	attribute kernel_system_state_reader, syslog_client_type;
+	attribute can_dump_kernel, can_receive_kernel_messages;
+	attribute mcs_constrained_type, process_user_target;
+	role system_r;
+')
+
+type maitre_nested_container_t;
+domain_type(maitre_nested_container_t)
+role system_r types maitre_nested_container_t;
+typeattribute maitre_nested_container_t container_domain, container_net_domain, container_user_domain;
+typeattribute maitre_nested_container_t sandbox_net_domain, svirt_sandbox_domain;
+typeattribute maitre_nested_container_t corenet_unconfined_type, corenet_unlabeled_type;
+typeattribute maitre_nested_container_t kernel_system_state_reader, syslog_client_type;
+typeattribute maitre_nested_container_t can_dump_kernel, can_receive_kernel_messages;
+typeattribute maitre_nested_container_t mcs_constrained_type, process_user_target;
+
+# container_t's own rules, which name it rather than an attribute
+# (container-selinux's container.te).
+allow maitre_nested_container_t container_file_t:{ blk_file fifo_file lnk_file sock_file } { map relabelfrom relabelto };
+allow maitre_nested_container_t container_file_t:chr_file { execute map relabelfrom relabelto watch watch_reads };
+allow maitre_nested_container_t container_file_t:dir map;
+allow maitre_nested_container_t container_file_t:filesystem { mount unmount };
+allow maitre_nested_container_t container_var_run_t:dir { ioctl lock mounton read };
+allow maitre_nested_container_t proc_t:filesystem remount;
+allow maitre_nested_container_t proc_type:file { ioctl lock open read };
+allow maitre_nested_container_t sysfs_t:dir mounton;
+type_transition maitre_nested_container_t tmpfs_t:{ dir file lnk_file } container_file_t;
+allow maitre_nested_container_t self:capability { audit_write chown dac_read_search fowner kill mknod net_admin net_bind_service net_raw setfcap setgid setpcap setuid sys_chroot };
+allow maitre_nested_container_t self:cap_userns { audit_write chown dac_override dac_read_search fowner kill mknod net_admin net_bind_service net_raw setfcap setgid setpcap setuid sys_admin sys_chroot };
+tunable_policy(`virt_sandbox_use_sys_admin',`
+	allow maitre_nested_container_t self:capability sys_admin;
+')
+tunable_policy(`virt_sandbox_use_audit',`
+	allow maitre_nested_container_t self:netlink_audit_socket { nlmsg_read nlmsg_relay nlmsg_tty_audit };
+')
+tunable_policy(`container_use_xserver_devices',`
+	allow maitre_nested_container_t xserver_misc_device_t:chr_file { append getattr ioctl lock map open read write };
+')
+
+optional_policy(`
+	gen_require(`
+		type pasta_t;
+	')
+	allow pasta_t maitre_nested_container_t:lnk_file read;
+')
+
+# The additions, all for the rootless Podman inside and each one seen
+# denied while it started a container (ADR 0013): its own cgroups, the
+# cgroup, /dev/pts and /sys mounts each of its containers gets, and the
+# masks it puts over /proc/sys and the like (a bind of /dev/null or of a
+# directory read-only), which make its containers narrower, not wider.
+fs_manage_cgroup_dirs(maitre_nested_container_t)
+fs_manage_cgroup_files(maitre_nested_container_t)
+allow maitre_nested_container_t cgroup_t:filesystem { mount remount };
+allow maitre_nested_container_t devpts_t:filesystem { mount remount };
+allow maitre_nested_container_t sysfs_t:filesystem mount;
+allow maitre_nested_container_t null_device_t:chr_file mounton;
+allow maitre_nested_container_t sysctl_t:{ dir file } mounton;
+allow maitre_nested_container_t sysctl_irq_t:dir mounton;
+
+# Podman's storage probes whether the kernel's overlay can make a
+# whiteout on a volume. On a Pool (mergerfs, FUSE) it cannot, and Podman
+# goes on with fuse-overlayfs through /dev/fuse; the probe stays denied,
+# and only its audit line is silenced.
+dontaudit maitre_nested_container_t fusefs_t:chr_file create;

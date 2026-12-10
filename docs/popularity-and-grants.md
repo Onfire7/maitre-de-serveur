@@ -97,6 +97,8 @@ Supported:
 | `Sysctl=<key>` | Podman applies it inside the container's namespaces. |
 | `Volume=<host path>` | Any folder of the Node, named in the warning, except the two below. |
 | `UserNS=host`, `NoNewPrivileges=false` | Podman applies them. |
+| `AddDevice=/dev/kvm`, `AddDevice=/dev/fuse` | container-selinux lets every container use both, and rootful Podman makes the node inside as `container_file_t` (ADR 0013). For a Service's own virtual machines, and fuse-overlayfs for a Podman inside it. |
+| `Unmask=/sys/fs/cgroup` | Only this value. The Node runs the container under `maitre_nested_container_t`, `container_t` plus what a rootless Podman inside needs (ADR 0013). |
 
 Unsupported, with what they need:
 
@@ -107,7 +109,8 @@ Unsupported, with what they need:
 | `AddDevice=` other devices (serial sticks, `/dev/video*`) | SELinux letting a container use the device: container-selinux's `container_use_devices` boolean, off on Fedora, or a narrower rule, set in the Node image and checked on a Node with the device plugged in. Home Assistant's Zigbee and Z-Wave sticks wait for it. |
 | `Network=container:...`, `Network=ns:...` | Maître to manage the other container's lifecycle with this one. |
 | `PodmanArgs=...`, `GlobalArgs=...` | Nothing in Maître can check raw arguments; ask for the specific capability, device or folder instead, or teach `protect.go` the Quadlet key that says it. |
-| `SecurityLabelDisable`, `SeccompProfile`, `SecurityLabel*` | A design for weakening SELinux or seccomp per Service. |
+| `SecurityLabelNested` | Nothing: a Podman inside the container runs without it (ADR 0013). Remove it. |
+| `SecurityLabelDisable`, `SeccompProfile`, `SecurityLabel*`, `Mask`, other `Unmask` values | A design for weakening SELinux or seccomp per Service. |
 | `[Service]`, `[Unit]` and other sections | A design for Node-side commands; they run as root outside any container. |
 | Any key `protect.go` does not know | Classifying the key in `protect.go`. |
 

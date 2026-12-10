@@ -268,6 +268,15 @@ func renderContainer(spec *maitrev1.ServiceSpec, c comp, vols map[string]string,
 			add(fmt.Sprintf("GroupAdd=%d", g))
 		}
 	}
+	if delegatesCgroups(parsed) {
+		// ADR 0013: a granted Unmask=/sys/fs/cgroup runs under the Node
+		// image's maitre_nested_container_t, container_t with the
+		// cgroup and mount rules a rootless Podman inside needs. Added
+		// here, after the body the grant check reads, because it is
+		// the Node's half of that one grant rather than an option of
+		// its own; an entry cannot name a label (catalog.Support).
+		add("SecurityLabelType=" + NestedLabelType)
+	}
 	add("Label=dev.maitre.service=" + spec.GetName())
 	if multi {
 		add("Label=dev.maitre.component=" + c.Name)
@@ -325,4 +334,19 @@ func splitUnit(u unit) (container, rest unit) {
 		return u
 	}
 	return trim(container), trim(rest)
+}
+
+// NestedLabelType is the SELinux type a Service that delegates cgroups to
+// its own containers runs under, from image/selinux/maitre_nested.te.
+const NestedLabelType = "maitre_nested_container_t"
+
+// delegatesCgroups says whether a container unmasks /sys/fs/cgroup, the
+// one Unmask value Maître supports (ADR 0013).
+func delegatesCgroups(u *parser.UnitFile) bool {
+	for _, v := range u.LookupAllStrv("Container", "Unmask") {
+		if v == "/sys/fs/cgroup" {
+			return true
+		}
+	}
+	return false
 }

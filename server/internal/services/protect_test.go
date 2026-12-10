@@ -229,6 +229,30 @@ func TestRenderNamesTheHost(t *testing.T) {
 	}
 }
 
+func TestRenderLabelsANestedEngine(t *testing.T) {
+	spec := &maitrev1.ServiceSpec{Name: "t3", Image: "img", Quadlet: "[Container]\nImage={{ .Image }}\nUnmask=/sys/fs/cgroup\n"}
+	unit, err := services.Render(spec, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(unit), "\nSecurityLabelType="+services.NestedLabelType+"\n") {
+		t.Fatalf("no nested label:\n%s", unit)
+	}
+	// The label is the Node's half of the Unmask grant, never one to ask for.
+	got := services.Protected("[Container]\nImage=img\nUnmask=/sys/fs/cgroup\n", nil)
+	if len(got) != 1 || got[0] != "Unmask=/sys/fs/cgroup" {
+		t.Fatalf("protected: %v", got)
+	}
+	// Any other Unmask, or none, keeps container_t.
+	for _, body := range []string{"Unmask=/proc/sys\n", "Unmask=ALL\n", ""} {
+		spec.Quadlet = "[Container]\nImage={{ .Image }}\n" + body
+		unit, _ = services.Render(spec, nil)
+		if strings.Contains(string(unit), "SecurityLabelType") {
+			t.Errorf("%q: unit labels the container:\n%s", body, unit)
+		}
+	}
+}
+
 func TestInstallRefusesLineBreaks(t *testing.T) {
 	st, _ := store.Open(filepath.Join(t.TempDir(), "fleet.db"), "node-a")
 	defer st.Close()
