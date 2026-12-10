@@ -512,6 +512,154 @@ esac
 	}
 }
 
+// Decision 333: an array's content file is on its Parity Drives and on two
+// data Drives, the ones with the most room, and stays where it is while
+// there is room for the next save.
+func TestContentFilesOnTwoDataDrives(t *testing.T) {
+	ctx := context.Background()
+	m, st, _, mounted := setup(t)
+	addParity(t, st, "p1")
+	for _, id := range []string{"x2", "x3"} {
+		st.Put(ctx, storage.KindDrive, id, &maitrev1.DriveRecord{DriveId: id, NodeId: "a", Name: "Drive " + id, AutoTags: []string{"hdd"}, AddedUnixMs: 3}, false)
+		os.MkdirAll(filepath.Join(m.Mounts, id), 0o755)
+		mounted[id] = true
+	}
+	mounted["p1"] = true
+	os.MkdirAll(filepath.Join(m.Mounts, "p1"), 0o755)
+	free := map[string]uint64{"b1": 10 << 30, "c1": 1 << 30, "x2": 300 << 30, "x3": 200 << 30, "eeee": 5 << 30}
+	m.Free = func(dir string) uint64 { return free[filepath.Base(dir)] }
+	content := func() string {
+		t.Helper()
+		arrays, err := m.Arrays(ctx)
+		if err != nil || len(arrays) == 0 || arrays[0].Level != 1 {
+			t.Fatalf("arrays: %v, %v", arrays, err)
+		}
+		var ids []string
+		for _, line := range strings.Split(m.Config(arrays[0]), "\n") {
+			if rest, ok := strings.CutPrefix(line, "content "); ok {
+				ids = append(ids, filepath.Base(filepath.Dir(filepath.Dir(filepath.Dir(rest)))))
+			}
+		}
+		return strings.Join(ids, ",")
+	}
+	// The Parity Drive first, then the two data Drives with the most room.
+	if got := content(); got != "p1,x2,x3" {
+		t.Fatalf("content on %s", got)
+	}
+	// A Drive that holds a copy keeps it, though others have more room.
+	hold := func(id string, size int) string {
+		path := m.contentPath(id, 1)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, make([]byte, size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	hold("p1", 1<<20)
+	hold("b1", 1<<20)
+	if got := content(); got != "p1,b1,x2" {
+		t.Fatalf("a holder was not kept: %s", got)
+	}
+	// Until it has no room for the next save.
+	free["b1"] = 1 << 20
+	if got := content(); got != "p1,x2,x3" {
+		t.Fatalf("a full holder was kept: %s", got)
+	}
+	// A Drive that is not connected is not chosen.
+	mounted["x2"] = false
+	if got := content(); got != "p1,x3,c1" {
+		t.Fatalf("a missing Drive was chosen: %s", got)
+	}
+}
+
+// A Node from before decision 333 holds a copy on every Drive. The copies
+// on Drives no longer named go once the named ones are as new, and not
+// before; a Drive that has never held protected files does not hold a sync.
+func TestOldContentFilesAreDropped(t *testing.T) {
+	ctx := context.Background()
+	m, st, _, mounted := setup(t)
+	var journal bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&journal, nil))
+	addParity(t, st, "p1")
+	for _, id := range []string{"x2", "x3"} {
+		st.Put(ctx, storage.KindDrive, id, &maitrev1.DriveRecord{DriveId: id, NodeId: "a", Name: "Drive " + id, AutoTags: []string{"hdd"}, AddedUnixMs: 3}, false)
+		os.MkdirAll(filepath.Join(m.Mounts, id), 0o755)
+		mounted[id] = true
+	}
+	mounted["p1"] = true
+	free := map[string]uint64{"b1": 10 << 30, "c1": 1 << 30, "x2": 300 << 30, "x3": 200 << 30, "eeee": 5 << 30}
+	m.Free = func(dir string) uint64 { return free[filepath.Base(dir)] }
+	os.MkdirAll(filepath.Join(m.Mounts, "b1", "media"), 0o755)
+	os.WriteFile(filepath.Join(m.Mounts, "b1", "media", "a.mkv"), []byte("x"), 0o644)
+	saved := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	hold := func(id string, at time.Time) string {
+		path := m.contentPath(id, 1)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		os.WriteFile(path, []byte("content"), 0o600)
+		os.Chtimes(path, at, at)
+		return path
+	}
+	has := func(path string) bool {
+		_, err := os.Stat(path)
+		return err == nil
+	}
+	paths := map[string]string{}
+	for _, id := range []string{"b1", "c1", "x2", "x3"} {
+		paths[id] = hold(id, saved)
+	}
+	// A save that ran out of room on the fullest Drive.
+	tmp := paths["c1"] + ".tmp"
+	os.WriteFile(tmp, []byte("half"), 0o600)
+
+	// The Parity Drive's copy is missing: nothing is deleted on a guess.
+	if err := m.Sync(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	for id, path := range paths {
+		if !has(path) {
+			t.Fatalf("%s lost its copy while the Parity Drive had none", id)
+		}
+	}
+	if has(tmp) {
+		t.Fatal("the unfinished save was kept")
+	}
+
+	// A copy newer than the named ones is the newest state: it stays.
+	paths["p1"] = hold("p1", saved)
+	hold("b1", saved.Add(time.Hour))
+	if err := m.Sync(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if !has(paths["b1"]) || has(paths["c1"]) {
+		t.Fatalf("b1 kept %v (want true), c1 kept %v (want false)", has(paths["b1"]), has(paths["c1"]))
+	}
+	// Once the named copies are as new, it goes too. x2 and x3 have the
+	// most room and keep theirs.
+	for _, id := range []string{"p1", "x2", "x3"} {
+		hold(id, saved.Add(2*time.Hour))
+	}
+	if err := m.Sync(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	if has(paths["b1"]) || !has(paths["x2"]) || !has(paths["x3"]) || !has(paths["p1"]) {
+		t.Fatalf("after the save: b1 %v, x2 %v, x3 %v, p1 %v", has(paths["b1"]), has(paths["x2"]), has(paths["x3"]), has(paths["p1"]))
+	}
+	if !strings.Contains(journal.String(), "deleted a content file no longer kept on this Drive") {
+		t.Fatalf("journal: %s", journal.String())
+	}
+
+	// x2 holds a copy and no protected files, as an empty Drive with the
+	// most room will. That is not a Drive that "looks empty".
+	if err := m.Sync(ctx, false); err != nil {
+		t.Fatalf("an empty Drive holding a copy held the sync: %v", err)
+	}
+	// b1 held files at the last sync and holds none now: that is one.
+	os.RemoveAll(filepath.Join(m.Mounts, "b1", "media"))
+	if err := m.Sync(ctx, false); err == nil || !strings.Contains(err.Error(), "Atlas looks empty") {
+		t.Fatalf("a Drive emptied since the last sync: %v", err)
+	}
+}
+
 func TestReplace(t *testing.T) {
 	ctx := context.Background()
 	m, st, run, mounted := setup(t)

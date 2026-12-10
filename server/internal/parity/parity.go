@@ -7,6 +7,8 @@
 // parity file, Parity Drive 2 the level-2 array's second. Syncs run on a
 // schedule and are held when a Drive is missing or empty or too many files
 // were deleted (231); scrubs check a share of the data each time (230).
+// An array's content file is kept on each of its Parity Drives and on two
+// of its data Drives, not on all of them (333).
 package parity
 
 import (
@@ -46,6 +48,11 @@ const (
 	MaxParityDrives   = 2
 	HeldDeletedShare  = 0.05
 	SuggestSecondFrom = 5
+	// ContentCopies is how many of an array's data Drives hold a copy of
+	// its content file, beside its Parity Drives (decision 333). SnapRAID
+	// asks for one copy more than the array has parity levels, on separate
+	// disks; this gives it two more.
+	ContentCopies = 2
 )
 
 // ValidateSchedule is what a Node accepts as a ProtectionSchedule record.
@@ -91,6 +98,9 @@ type Manager struct {
 	Mounted func(dir string) bool
 	// Used reports a mounted Drive's used bytes (decision 227's measure).
 	Used func(dir string) uint64
+	// Free reports a mounted Drive's free bytes, for choosing the Drives
+	// that hold content files (decision 333).
+	Free func(dir string) uint64
 	// Now is the clock.
 	Now func() time.Time
 	// Nice runs commands at idle IO priority when true (false in tests).
@@ -114,6 +124,11 @@ type state struct {
 	Missing         []string `json:"missing"`
 	LastError       string   `json:"last_error"`
 	LastAttemptSync int64    `json:"last_attempt_sync"`
+	// HadFiles is, for each array ("1", "2"), the data Drives that held
+	// protected files when it last synced: the Drives the guard expects
+	// files on. Absent for an array last synced before decision 333, when
+	// a content file on the Drive itself said the same.
+	HadFiles map[string][]string `json:"had_files,omitempty"`
 }
 
 // New builds a Manager over the storage and drain managers.
@@ -121,7 +136,7 @@ func New(st *store.Store, log *slog.Logger, self string, stor *storage.Manager, 
 	m := &Manager{
 		st: st, log: log, self: self, stor: stor, drains: drains,
 		Mounts: pool.DrivesDir, ConfigDir: "/run/maitre/snapraid", Run: storage.ExecRunner{},
-		Mounted: pool.Mounted, Used: storage.UsedBytes, Now: time.Now, Nice: true,
+		Mounted: pool.Mounted, Used: storage.UsedBytes, Free: storage.FreeBytes, Now: time.Now, Nice: true,
 	}
 	if drains != nil {
 		drains.Then = m.afterDrain
@@ -130,11 +145,13 @@ func New(st *store.Store, log *slog.Logger, self string, stor *storage.Manager, 
 }
 
 // Array is one SnapRAID array: a level, its Spaces and its data Drives.
+// Content are the data Drives that hold a copy of its content file.
 type Array struct {
 	Level    int
 	Spaces   []*maitrev1.Space
 	Drives   []*maitrev1.DriveRecord
 	Parity   []*maitrev1.DriveRecord
+	Content  []*maitrev1.DriveRecord
 	LevelGot int
 }
 
@@ -198,9 +215,136 @@ func (m *Manager) Arrays(ctx context.Context) ([]Array, error) {
 		if len(a.Drives) == 0 || a.LevelGot == 0 {
 			continue
 		}
+		a.Content = m.contentDrives(a)
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+func contentName(level int) string { return fmt.Sprintf("level%d.content", level) }
+
+// contentPath is where a Drive keeps an array's content file.
+func (m *Manager) contentPath(driveID string, level int) string {
+	return filepath.Join(m.Mounts, driveID, storage.ParityDir, contentName(level))
+}
+
+// contentDrives chooses the data Drives that hold a copy of an array's
+// content file (decision 333): ContentCopies of them. The file grows with
+// the array (3 GB on Avalon), is rewritten whole at every save, and a save
+// fails when any one copy has no room, so a copy on every Drive made the
+// fullest Drive decide whether parity could be updated at all.
+//
+// A Drive that holds a copy keeps it while it has room for the next save,
+// which is written beside the old one before it replaces it; otherwise the
+// Drives with the most free space are taken. Keeping the same Drives is
+// what makes the choice safe to repeat: SnapRAID loads the first copy it
+// finds, so a copy must never be left behind on a Drive that may be chosen
+// again (see dropOldContent). The Parity Drives' copies come first in the
+// config for the same reason.
+func (m *Manager) contentDrives(a Array) []*maitrev1.DriveRecord {
+	var size uint64
+	for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Parity...), a.Drives...) {
+		if info, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err == nil && uint64(info.Size()) > size {
+			size = uint64(info.Size())
+		}
+	}
+	// Room for the next save, a little larger than the last.
+	need := size + size/4
+	type candidate struct {
+		d     *maitrev1.DriveRecord
+		holds bool
+		free  uint64 // what is left once it holds a copy
+	}
+	var cs []candidate
+	for _, d := range a.Drives {
+		dir := filepath.Join(m.Mounts, d.GetDriveId())
+		if !m.Mounted(dir) {
+			continue
+		}
+		c := candidate{d: d, free: m.Free(dir)}
+		if _, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err == nil {
+			c.holds = true
+		} else if c.free > size {
+			c.free -= size
+		} else {
+			c.free = 0
+		}
+		cs = append(cs, c)
+	}
+	sort.SliceStable(cs, func(i, j int) bool {
+		ki, kj := cs[i].holds && cs[i].free >= need, cs[j].holds && cs[j].free >= need
+		if ki != kj {
+			return ki
+		}
+		if cs[i].free != cs[j].free {
+			return cs[i].free > cs[j].free
+		}
+		return cs[i].d.GetDriveId() < cs[j].d.GetDriveId()
+	})
+	var out []*maitrev1.DriveRecord
+	for _, c := range cs[:min(ContentCopies, len(cs))] {
+		out = append(out, c.d)
+	}
+	return out
+}
+
+// dropOldContent deletes the copies of an array's content file on data
+// Drives that no longer hold one: every Drive but two, the first time a
+// Node from before decision 333 runs this. A copy goes only once every
+// copy the config names exists and is at least as new, so the newest
+// state of the array is never the one deleted. A save that was cut short
+// leaves a .tmp file, which nothing reads.
+func (m *Manager) dropOldContent(a Array) {
+	named := map[string]bool{}
+	var oldest time.Time
+	complete := true
+	for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Parity[:min(a.LevelGot, len(a.Parity))]...), a.Content...) {
+		named[d.GetDriveId()] = true
+		info, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level))
+		if err != nil {
+			complete = false
+			continue
+		}
+		if oldest.IsZero() || info.ModTime().Before(oldest) {
+			oldest = info.ModTime()
+		}
+	}
+	for _, d := range a.Drives {
+		if named[d.GetDriveId()] || !m.Mounted(filepath.Join(m.Mounts, d.GetDriveId())) {
+			continue
+		}
+		path := m.contentPath(d.GetDriveId(), a.Level)
+		_ = os.Remove(path + ".tmp")
+		info, err := os.Stat(path)
+		if err != nil || !complete || info.ModTime().After(oldest) {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			m.log.Warn("old content file", "drive", d.GetName(), "err", err)
+			continue
+		}
+		m.log.Info("deleted a content file no longer kept on this Drive", "drive", d.GetName(), "level", a.Level, "bytes", info.Size())
+	}
+}
+
+// keepHadFiles records which of an array's Drives hold protected files,
+// after a sync that covered them, for the next sync's guard.
+func (m *Manager) keepHadFiles(a Array) {
+	had := []string{}
+	for _, d := range a.Drives {
+		for _, s := range a.Spaces {
+			if storage.HasFiles(filepath.Join(m.Mounts, d.GetDriveId(), s.GetSpaceId())) {
+				had = append(had, d.GetDriveId())
+				break
+			}
+		}
+	}
+	m.mu.Lock()
+	if m.state.HadFiles == nil {
+		m.state.HadFiles = map[string][]string{}
+	}
+	m.state.HadFiles[strconv.Itoa(a.Level)] = had
+	m.mu.Unlock()
 }
 
 func contains(xs []string, x string) bool {
@@ -232,11 +376,12 @@ func (m *Manager) Config(a Array) string {
 		}
 		fmt.Fprintf(&b, "%s %s\n", key, filepath.Join(m.Mounts, a.Parity[i].GetDriveId(), storage.ParityDir, tag+"."+key))
 	}
+	// The Parity Drives' copies first: SnapRAID loads the first it finds.
 	for _, p := range a.Parity[:min(a.LevelGot, len(a.Parity))] {
-		fmt.Fprintf(&b, "content %s\n", filepath.Join(m.Mounts, p.GetDriveId(), storage.ParityDir, tag+".content"))
+		fmt.Fprintf(&b, "content %s\n", m.contentPath(p.GetDriveId(), a.Level))
 	}
-	for _, d := range a.Drives {
-		fmt.Fprintf(&b, "content %s\n", filepath.Join(m.Mounts, d.GetDriveId(), storage.ParityDir, tag+".content"))
+	for _, d := range a.Content {
+		fmt.Fprintf(&b, "content %s\n", m.contentPath(d.GetDriveId(), a.Level))
 	}
 	for _, d := range a.Drives {
 		fmt.Fprintf(&b, "data %s %s/\n", Name(d), filepath.Join(m.Mounts, d.GetDriveId()))
@@ -268,7 +413,7 @@ func (m *Manager) WriteConfigs(ctx context.Context) ([]Array, error) {
 		if err := os.WriteFile(m.configPath(a.Level), []byte(m.Config(a)), 0o644); err != nil {
 			return nil, err
 		}
-		for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Drives...), a.Parity...) {
+		for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Content...), a.Parity...) {
 			dir := filepath.Join(m.Mounts, d.GetDriveId())
 			if m.Mounted(dir) {
 				_ = os.MkdirAll(filepath.Join(dir, storage.ParityDir), 0o700)
@@ -747,10 +892,15 @@ func (m *Manager) Sync(ctx context.Context, force bool) error {
 		}
 	}
 	for _, a := range arrays {
-		if err := m.snapraid(ctx, a.Level, nil, "sync"); err != nil {
+		err := m.snapraid(ctx, a.Level, nil, "sync")
+		// Also after a sync that failed: one that ends with file errors
+		// has saved its content all the same.
+		m.dropOldContent(a)
+		if err != nil {
 			m.failed(fmt.Sprintf("sync of level %d", a.Level), err)
 			return err
 		}
+		m.keepHadFiles(a)
 	}
 	m.mu.Lock()
 	m.state.LastSync, m.state.Held, m.state.Unprotected, m.state.LastError = m.Now().UnixMilli(), "", 0, ""
@@ -772,10 +922,16 @@ func (m *Manager) hold(why string) error {
 // included folders are all gone (mounted, but empty: a filesystem that
 // came back blank), or deletions above the threshold.
 func (m *Manager) guard(ctx context.Context, a Array) string {
+	m.mu.Lock()
+	had, known := m.state.HadFiles[strconv.Itoa(a.Level)]
+	m.mu.Unlock()
 	for _, d := range a.Drives {
 		dir := filepath.Join(m.Mounts, d.GetDriveId())
-		content := filepath.Join(dir, storage.ParityDir, fmt.Sprintf("level%d.content", a.Level))
-		if _, err := os.Stat(content); err != nil {
+		if known {
+			if !contains(had, d.GetDriveId()) {
+				continue // held no protected files at the last sync: nothing to lose
+			}
+		} else if _, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err != nil {
 			continue // never synced: nothing to lose
 		}
 		any := false
