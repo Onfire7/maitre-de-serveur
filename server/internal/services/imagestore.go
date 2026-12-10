@@ -108,8 +108,18 @@ func (m *Manager) EnsureImageStore(ctx context.Context) {
 		m.storeMu.Unlock()
 		return
 	}
-	// Already arranged: leave it alone.
+	// Already arranged: leave it where it is, but not unlabelled. A store
+	// set up before issue 30 was fixed has no SELinux labels, and no
+	// container in it can start.
 	if cur := imagestore.Configured(); cur != "" {
+		if !imagestore.Mounted(imagestore.DefaultRoot) {
+			return
+		}
+		if did, err := imagestore.Label(ctx, m.run); err != nil {
+			m.logf("image store at %s: %v", cur, err)
+		} else if did {
+			m.logf("the image store at %s had no SELinux labels, so no container could start; it is labelled now", cur)
+		}
 		return
 	}
 	to, err := m.cfg.ImageStore(ctx)

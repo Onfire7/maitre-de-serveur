@@ -291,7 +291,9 @@ const OriginInternal = "internal"
 // AdoptInternal records the Installer's data partition as a Drive of this
 // Node if it is not one yet, so it shows in the Console, takes a name and
 // tags, and Tier rules can select it. Idempotent; returns whether a record
-// was written.
+// was written. Only the agent calls it, once the Node has its letter and
+// DataPoolEligible is set: the name and the no-pool tag are decided here
+// and never again.
 func (m *Manager) AdoptInternal(ctx context.Context) (bool, error) {
 	drives, err := m.List(ctx)
 	if err != nil {
