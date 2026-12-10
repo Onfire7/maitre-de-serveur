@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package maitre.v1;
+
+option go_package = "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1;maitrev1";
+
+// A Terminal (ADR 0011) is a shell or command inside one of a Service's
+// containers, held by the Service's Node. It is not a Connect RPC: the
+// Console opens a WebSocket on the Service tunnel (the request carries
+// X-Maitre-Service and goes to TERMINAL_PATH, "/__maitre/terminal") and
+// every binary message either way is one TerminalFrame. A Node that offers
+// it lists "terminal" in NodeInfo.features.
+//
+// The Console's first frame is `start`, for a new Terminal, or `attach`,
+// to one the Node holds already; then it sends `input`, `resize`, and `end`
+// to End it. The Node answers `started` once the process runs, then
+// `resize` with the session's size (on an attach, its recent output
+// follows, replayed), then `output` and `resize` as they come, and `exit`
+// last, after which it closes the WebSocket. Closing the WebSocket only
+// detaches: the Terminal runs on (ADR 0011).
+//
+// Terminals are shared: any number of views may attach to one, each sees
+// its output and may type into it. The view that last typed or resized
+// sets the session's size, and the Node sends every view the new size in a
+// `resize`, so the others show the session at that size. A view attaching
+// while others are attached takes their size until it types or resizes. A
+// container holds at most 10 running Terminals; a `start` for an 11th ends
+// in an `exit` (REASON_FAILED) saying so.
+//
+// The Node keeps the session between the agent and the unit that holds the
+// PTY (`maitre terminal-hold`) in these frames too, length-prefixed. The
+// holder's first frame on every connection is `info`. The agent's first
+// frame is `attach` (a view: the replay, then output and the exit), `info`
+// (empty: the holder answers with its info and closes) or `end`. An `end`
+// on an attached connection after the exit says a Device has seen it.
+message TerminalFrame {
+  oneof frame {
+    TerminalStart start = 1;
+    TerminalInput input = 2;
+    TerminalResize resize = 3;
+    TerminalStarted started = 4;
+    TerminalOutput output = 5;
+    TerminalExit exit = 6;
+    TerminalAttach attach = 7;
+    TerminalEnd end = 8;
+    Terminal info = 9;
+  }
+}
+
+// TerminalService lists a Service's Terminals and Ends them. Only a full
+// Trusted Device may call it (ADR 0011).
+service TerminalService {
+  // ListTerminals returns the Service's running and finished Terminals.
+  rpc ListTerminals(ListTerminalsRequest) returns (ListTerminalsResponse) {}
+  // EndTerminal Ends a running Terminal (SIGHUP, then SIGKILL after 5
+  // seconds) or forgets a finished one.
+  rpc EndTerminal(EndTerminalRequest) returns (EndTerminalResponse) {}
+}
+
+message ListTerminalsRequest {
+  // The Service whose Terminals to list; empty for every Terminal on the
+  // Node, as a Node's Update and Reboot warn about them (#9).
+  string service = 1;
+}
+
+message ListTerminalsResponse {
+  // Oldest first.
+  repeated Terminal terminals = 1;
+}
+
+message EndTerminalRequest {
+  string service = 1;
+  string id = 2;
+}
+
+message EndTerminalResponse {}
+
+// Terminal is one Terminal: what its holder answers, what ListTerminals
+// returns, and the body of the Node's record of it (ADR 0011, #8), a Fleet
+// Record of kind "terminal", id the Terminal's id, owned and signed by the
+// Node that held it. It says where the Terminal runs, with what argv and
+// user, who opened it and who attached, when it started and ended, and its
+// exit code. It has no field for keystrokes or output, which include
+// passwords typed at prompts: the holder keeps a finished Terminal's output
+// to replay, apart from this, until a Device has seen it or for 24 hours.
+message Terminal {
+  string id = 1;
+  string service = 2;
+  // As in TerminalStarted.
+  string container = 3;
+  string user = 4;
+  repeated string argv = 5;
+  // Started with Run as root (#8): Run again starts it as root too.
+  bool root = 6;
+  // The Trusted Device that opened it; the Console's list says "Opened by
+  // Laptop, 14:02, exit 0" with its name, or its fingerprint without one.
+  TerminalVisit opened = 7;
+  // Each later attach, oldest first: in the record only.
+  repeated TerminalVisit attaches = 8;
+  int64 started_unix_ms = 9;
+  bool running = 10;
+  // Once finished: when, and its exit code (128+n for signal n).
+  int64 ended_unix_ms = 11;
+  int32 code = 12;
+  // In the record only: the Node lost the Terminal without seeing it end
+  // (it restarted, or the holder went away); ended_unix_ms is when the Node
+  // noticed, and code means nothing.
+  bool lost = 13;
+}
+
+// TerminalVisit is a Trusted Device opening or attaching to a Terminal.
+message TerminalVisit {
+  // The Device's key fingerprint, and its name when the Node knows it.
+  string device = 1;
+  string device_name = 2;
+  int64 unix_ms = 3;
+}
+
+// TerminalAttach attaches to a Terminal the Node holds, by its id, beside
+// any other views of it; size is the view's.
+message TerminalAttach {
+  string id = 1;
+  TerminalSize size = 2;
+}
+
+// TerminalEnd Ends the attached Terminal: SIGHUP, then SIGKILL after 5
+// seconds.
+message TerminalEnd {}
+
+// TerminalSize is a size in character cells: a view's, or the session's.
+message TerminalSize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+// TerminalStart opens a new Terminal: the shell of one of the Service's
+// containers, as the image's default user or as root.
+message TerminalStart {
+  // The Service; it must be the one the WebSocket's X-Maitre-Service names.
+  string service = 1;
+  TerminalSize size = 2;
+  // The component, in a Service of several; "" is the Service's first.
+  string component = 3;
+  // Run as root (uid 0) instead of the image's default user.
+  bool root = 4;
+}
+
+// TerminalInput is what was typed, as the bytes a terminal sends.
+message TerminalInput {
+  bytes data = 1;
+}
+
+// TerminalResize, from the Console, is the view's new size, which becomes
+// the session's; from the Node, it is the session's size, which every view
+// shows.
+message TerminalResize {
+  TerminalSize size = 1;
+}
+
+// TerminalStarted says the process runs, and where: the view's label.
+message TerminalStarted {
+  // The Node's id for this Terminal (its transient unit is named after it).
+  string id = 1;
+  // The container's name as the Console says it: the component's name, or
+  // the Service's for a Service of one container.
+  string container = 2;
+  // Who the process runs as: the image's default user ("root" when it
+  // names none, or when the start asked for root).
+  string user = 3;
+  // The command that runs: the first shell the container has, of the
+  // Catalog's `shell:`, the one set in Setup, /bin/bash and /bin/sh.
+  repeated string argv = 4;
+  // When it started; on an attach, possibly long ago.
+  int64 started_unix_ms = 5;
+}
+
+// TerminalOutput is what the process wrote to its terminal.
+message TerminalOutput {
+  bytes data = 1;
+}
+
+// TerminalExit is the last frame: the process ended, or none could run.
+message TerminalExit {
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // The process exited; code is its exit code (128+n for signal n).
+    REASON_EXITED = 1;
+    // The container has none of the shells tried.
+    REASON_NO_SHELL = 2;
+    // No process could start; message says why.
+    REASON_FAILED = 3;
+  }
+  Reason reason = 1;
+  int32 code = 2;
+  // In the Console's words, for REASON_NO_SHELL and REASON_FAILED.
+  string message = 3;
+}

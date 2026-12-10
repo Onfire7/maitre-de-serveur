@@ -8,10 +8,23 @@ import (
 	"testing"
 )
 
-type runner struct{ cmds []string }
+// runner records what was run. unlabelled makes it answer restorecon's
+// dry run as a Node does whose store has no SELinux labels, until the
+// store is relabelled.
+type runner struct {
+	cmds       []string
+	unlabelled bool
+}
 
 func (r *runner) Run(_ context.Context, name string, args ...string) (string, error) {
-	r.cmds = append(r.cmds, name+" "+strings.Join(args, " "))
+	cmd := name + " " + strings.Join(args, " ")
+	r.cmds = append(r.cmds, cmd)
+	switch {
+	case cmd == "restorecon -n -v "+DefaultRoot && r.unlabelled:
+		return "Would relabel " + DefaultRoot + " from system_u:object_r:unlabeled_t:s0 to system_u:object_r:container_var_lib_t:s0\n", nil
+	case cmd == "restorecon -R "+DefaultRoot:
+		r.unlabelled = false
+	}
 	return "", nil
 }
 
@@ -203,28 +216,87 @@ func TestEnsureMountsTheStoreAndConfiguresNothing(t *testing.T) {
 	if !run.ran("systemctl daemon-reload") || !run.ran("systemctl enable "+unitName(s.drive)) || !run.ran("systemctl start "+BindUnit()) {
 		t.Errorf("the units were written but not enabled and started: %v", run.cmds)
 	}
-	// No SELinux work at all. The store is reached by the path the policy
-	// already knows, so there is nothing to equate and nothing to relabel.
+	// The store is reached by the path the policy already knows, so there
+	// is nothing to equate: its label is only looked at, and it is right.
 	for _, c := range run.cmds {
 		if strings.HasPrefix(c, "semanage") {
 			t.Errorf("semanage is no longer needed, and the image does not ship it: %q", c)
+		}
+		if strings.HasPrefix(c, "restorecon -R") {
+			t.Errorf("a store whose label is right was relabelled: %q", c)
 		}
 	}
 	if Configured() != s.store {
 		t.Errorf("Configured() = %q, want %q", Configured(), s.store)
 	}
 
-	// Idempotent, and once the mount is up it is not started again.
+	// Idempotent, and once the mount is up it is not started again: all
+	// that is left to do is look at the label.
 	s.setMounts(s.root)
 	run.cmds = nil
 	if changed, err := Ensure(context.Background(), run, s.store); err != nil || changed {
 		t.Fatalf("changed=%v err=%v", changed, err)
 	}
-	if len(run.cmds) != 0 {
+	if len(run.cmds) != 1 || run.cmds[0] != "restorecon -n -v "+s.root {
 		t.Fatalf("ran commands with nothing to do: %v", run.cmds)
 	}
 	if Backing() != s.store {
 		t.Errorf("Backing() = %q, want %q", Backing(), s.store)
+	}
+}
+
+// A directory made on a Drive that was only ever formatted has no SELinux
+// label, and neither has anything podman then writes under it: on Cinder
+// every container died loading libc, because a container may not map
+// unlabeled code (issue 30). The mount labels nothing by itself, so Ensure
+// does, once the store is where the policy knows it.
+func TestEnsureLabelsAStoreThatHasNoLabels(t *testing.T) {
+	s := newSandbox(t).withDevice(t)
+	run := &runner{unlabelled: true}
+
+	changed, err := Ensure(context.Background(), run, s.store)
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	var mounted, labelled int
+	for i, c := range run.cmds {
+		switch c {
+		case "systemctl start " + BindUnit():
+			mounted = i + 1
+		case "restorecon -R " + s.root:
+			labelled = i + 1
+		}
+	}
+	// By the mounted path, never the Drive's: the policy has labels for
+	// podman's graphroot and none for a directory under /var/mnt.
+	if labelled == 0 {
+		t.Fatalf("the store was not labelled: %v", run.cmds)
+	}
+	if labelled < mounted {
+		t.Errorf("the store was labelled before it was mounted, which labels the empty mount point instead: %v", run.cmds)
+	}
+	for _, c := range run.cmds {
+		if strings.HasPrefix(c, "restorecon") && strings.Contains(c, s.drive) {
+			t.Errorf("restorecon was given the Drive's path: %q", c)
+		}
+	}
+
+	// A Node whose store was set up before this is repaired the same way,
+	// and only once: the next look finds the label right.
+	s.setMounts(s.root)
+	run = &runner{unlabelled: true}
+	if did, err := Label(context.Background(), run); err != nil || !did {
+		t.Fatalf("did=%v err=%v", did, err)
+	}
+	if !run.ran("restorecon -R " + s.root) {
+		t.Fatalf("the store was not relabelled: %v", run.cmds)
+	}
+	run.cmds = nil
+	if did, err := Label(context.Background(), run); err != nil || did {
+		t.Fatalf("did=%v err=%v", did, err)
+	}
+	if run.ran("restorecon -R") {
+		t.Fatalf("a labelled store was relabelled again: %v", run.cmds)
 	}
 }
 

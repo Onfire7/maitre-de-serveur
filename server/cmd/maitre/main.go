@@ -33,13 +33,16 @@ import (
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 	"github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1/maitrev1connect"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/debugsurface"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/gate"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/identity"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/mtls"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/nodeservice"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/peer"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/relay"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/services"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/store"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/svcproxy"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/terminal"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/trust"
 )
 
@@ -63,6 +66,10 @@ func main() {
 		err = runInfo(append([]string{"-metrics"}, os.Args[2:]...))
 	case "drives":
 		err = runInfo(append([]string{"-drives"}, os.Args[2:]...))
+	case "terminal-hold":
+		err = runTerminalHold(os.Args[2:])
+	case "terminal-bridge":
+		os.Exit(terminal.BridgeMain(os.Args[2:]))
 	case "agent":
 		err = runAgent(os.Args[2:])
 	case "installer":
@@ -127,6 +134,16 @@ func runDev(args []string) error {
 	listen := fs.String("listen", "127.0.0.1:7443", "address to listen on")
 	name := fs.String("name", hostname(), "Node name to report")
 	fake := fs.String("fake-service", "", "register a Service of this name backed by a built-in echo server (HTTP and WebSocket), to exercise the Console's tunnel")
+	relayNodes := map[string][]string{}
+	fs.Func("relay-node", "`id=host:port`: another dev Node of this pretend Fleet, which the Relay (ADR 0012) reaches at that address and accepts relayed connections from; repeatable", func(v string) error {
+		nodeID, addr, ok := strings.Cut(v, "=")
+		if !ok || nodeID == "" || addr == "" {
+			return fmt.Errorf("want id=host:port, got %q", v)
+		}
+		nodeID = strings.ToLower(strings.TrimSpace(nodeID))
+		relayNodes[nodeID] = append(relayNodes[nodeID], addr)
+		return nil
+	})
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -139,6 +156,14 @@ func runDev(args []string) error {
 	trustDir := filepath.Join(*state, "trusted")
 	if err := list.LoadDir(trustDir); err != nil {
 		return err
+	}
+
+	if len(relayNodes) > 0 {
+		nodes := make([]string, 0, len(relayNodes))
+		for n := range relayNodes {
+			nodes = append(nodes, n)
+		}
+		list.ReplaceRoles(list.Fingerprints(), nil, nodes)
 	}
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -157,9 +182,14 @@ func runDev(args []string) error {
 		// answers the debug procedures while telling every caller it
 		// cannot, which is the one thing that tier must never do.
 		DebugBuild: debugsurface.Enabled,
+		Features:   devFeatures(*fake),
 	}, nil))
 	mux := http.NewServeMux()
-	connecthttp.Mount(mux, rpc)
+	rl := relay.New(relay.Config{Log: log, Self: id.Fingerprint(), Roles: list, HTTP: NewHTTPClient(mtls.ClientConfig(id, list)),
+		Addresses: func(nodeID string) []string { return relayNodes[nodeID] }})
+	defer rl.Close()
+	mux.Handle(relay.Path, rl.Anchor())
+	mux.Handle(relay.InPath, rl.Target())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -178,9 +208,18 @@ func runDev(args []string) error {
 			return err
 		}
 		log.Info("fake service registered", "name", *fake, "port", port)
-		h = svcproxy.Handler(st, mux)
+		// Terminals into it (ADR 0011): podman is whatever MAITRE_PODMAN
+		// names (a stand-in, where there is none), and each session is a
+		// process of its own, a dev Node having no systemd to ask.
+		self, _ := os.Executable()
+		terms := terminal.New(terminal.Config{Store: st, Roles: list, Log: log, Podman: os.Getenv("MAITRE_PODMAN"),
+			Launcher: terminal.Process{Self: self}, Dir: filepath.Join(*state, "terminals")})
+		maitrev1connect.RegisterTerminalServiceHandler(rpc, terms)
+		h = terms.Wrap(svcproxy.Header, svcproxy.Handler(st, mux))
 	}
-	return serve(ctx, log, *listen, peer.Middleware(h), mtls.ServerConfig(id, list))
+	// Every procedure is registered by now: Mount routes only those.
+	connecthttp.Mount(mux, rpc)
+	return serve(ctx, log, *listen, peer.Middleware(gate.Handler(list, svcproxy.Header, h)), mtls.ServerConfig(id, list), rl.Listener())
 }
 
 // startEchoService serves a stand-in Service on a loopback port: GET /path
@@ -234,7 +273,7 @@ func runInfo(args []string) error {
 	rename := fs.String("rename", "", "give the Node this name instead")
 	hist := fs.Duration("history", 0, "print the Node's stored metrics over this long (e.g. 1h, 168h) instead: each series' step, latest average and peak")
 	series := fs.String("series", "", "with --history: comma-separated series or prefixes ending in / (default node/ and drive/)")
-	logs := fs.String("logs", "", "print the Node's logs from this source instead (\"agent\", \"pool\", \"caddy\", \"health\", \"panic\", \"kernel\", \"kernel-prev\", \"system\", \"system-prev\"); --lines says how many")
+	logs := fs.String("logs", "", "print the Node's logs from this source instead (\"agent\", \"pool\", \"caddy\", \"health\", \"panic\", \"kernel\", \"kernel-prev\", \"selinux\", \"selinux-prev\", \"system\", \"system-prev\"); --lines says how many")
 	logLines := fs.Uint("lines", 300, "with --logs: how many lines, at most 5000")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -377,3 +416,15 @@ func hostname() string {
 	}
 	return h
 }
+
+// devFeatures: a dev Node serves Terminals only into its fake Service.
+func devFeatures(fake string) []string {
+	if fake == "" {
+		return nil
+	}
+	return []string{terminal.Feature}
+}
+
+// runTerminalHold is what a Terminal's transient unit runs (ADR 0011): it
+// holds the PTY of `-- argv...` and serves the Terminal on --socket.
+func runTerminalHold(args []string) error { return terminal.HoldMain(args) }

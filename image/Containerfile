@@ -23,6 +23,16 @@ RUN CGO_ENABLED=0 go build -tags "${GOTAGS}" -ldflags "-X main.version=${VERSION
 COPY catalog/ /catalog/
 RUN /maitre catalog-index --out /catalog.json /catalog/entries
 
+# The image's own SELinux policy (ADR 0013), compiled against the same base
+# the Node runs, and checked there: maitre_nested_container_t must stay
+# container_t plus exactly the additions listed beside it, or the build
+# fails rather than ship a type that drifted with container-selinux.
+FROM registry.fedoraproject.org/fedora-bootc:42 AS selinux
+RUN dnf -y install selinux-policy-devel setools-console && dnf clean all
+COPY image/selinux/ /src/
+RUN cd /src && make -f /usr/share/selinux/devel/Makefile maitre_nested.pp \
+    && semodule -i maitre_nested.pp && sh check.sh
+
 # Fedora's own registry; quay.io mirrors the same image but has had outages.
 FROM registry.fedoraproject.org/fedora-bootc:42
 
@@ -83,6 +93,9 @@ COPY image/sysctl.d/10-maitre.conf /usr/lib/sysctl.d/10-maitre.conf
 # print them to and nobody is watching the one it has.
 COPY image/ramoops.conf /usr/lib/modules-load.d/ramoops.conf
 COPY image/maitre-panic.sh /usr/libexec/maitre-panic.sh
+# ADR 0013: the SELinux type a Service that runs its own containers gets.
+COPY --from=selinux /src/maitre_nested.pp /usr/share/selinux/packages/maitre/maitre_nested.pp
+RUN semodule -i /usr/share/selinux/packages/maitre/maitre_nested.pp
 # Nothing should ever suspend a Node, lid or no lid.
 RUN systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
 COPY image/maitre-agent.service image/maitre-installer.service image/maitre-pool.service image/maitre-panic.service image/var-lib-maitre.mount /usr/lib/systemd/system/

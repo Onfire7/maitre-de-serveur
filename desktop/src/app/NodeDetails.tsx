@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HoldButton } from "@/components/hold-button";
+import { TimedBar } from "@/components/timed-bar";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { ago, formatUptime } from "@/lib/format";
@@ -23,12 +24,17 @@ import type { Node } from "@/gen/maitre/v1/fleet_pb";
 import { transportFor, type Target } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { useFleetServices } from "@/fleet/useFleet";
+import { wayLine } from "@/fleet/reach";
 import { busy, describe, enqueue, onQueue, queued, remove, type Job, type Maintenance } from "@/fleet/updateQueue";
 import type { Found } from "@/state";
 import { ServiceIcon, StatusWord } from "./status";
 import { useRoute } from "./routes";
 import { useNodeLogs } from "./LogsTab";
 import { NodeUsage } from "./Usage";
+import { servicesStopFor, updateTimesLine } from "./updateTimes";
+import { EndsTerminals } from "@/terminal/warning";
+import type { HeldTerminal } from "@/terminal/terminals";
+import { UpdateProgress } from "./UpdateProgress";
 
 export function NodeDetails({ node, target, snap, unreachable, askUpdate, onAsked }: { node: Node; target: Target | undefined; snap: FleetSnapshot; unreachable: boolean; askUpdate?: boolean; onAsked?: () => void }) {
   const { go } = useRoute();
@@ -57,6 +63,12 @@ export function NodeDetails({ node, target, snap, unreachable, askUpdate, onAske
           <dd>{i ? `${i.version}${i.devMode ? " (dev mode)" : ""}` : unreachable || info.error ? "unreachable" : "…"}</dd>
           <dt className="text-muted-foreground">Up for</dt>
           <dd>{i ? formatUptime(Number(i.uptimeSeconds)) : "…"}</dd>
+          {wayLine(snap, node.nodeId, Date.now()) && (
+            <>
+              <dt className="text-muted-foreground">Reached</dt>
+              <dd>{wayLine(snap, node.nodeId, Date.now())}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Addresses</dt>
           <dd className="font-mono text-xs">{node.addresses.join(", ")}</dd>
           {snap.status.get(node.nodeId)?.timeZone && (
@@ -192,7 +204,9 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
   function run(fn: () => Promise<unknown>, m: Maintenance) {
     if (!client) return;
     const wait = busy(snap);
-    enqueue(node.nodeId, node.name, m, { start: fn, status: async () => (await client.getUpdateStatus({})).status });
+    // The Node's typical times, kept on the job: it cannot be asked while it is down.
+    const typical = { updateMs: Number(st?.typicalUpdateMs ?? 0n), downtimeMs: Number(st?.typicalDowntimeMs ?? 0n) };
+    enqueue(node.nodeId, node.name, m, { start: fn, status: async () => (await client.getUpdateStatus({})).status }, typical);
     if (wait) toast(`${node.name}: ${describe(m)} queued`, { description: "It starts once no Node is updating." });
   }
 
@@ -247,6 +261,7 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
             {st.rollback && <Deployment label={st.rollbackQueued ? "Rollback, boots next" : "Previous"} d={st.rollback} />}
           </div>
         )}
+        {st?.supported && <p className="text-xs text-muted-foreground">{updateTimesLine(st)}</p>}
         {st?.state === UpdateStatus_State.UPDATING && (
           <div className="space-y-1">
             <div className="h-1.5 overflow-hidden rounded bg-muted">
@@ -258,14 +273,7 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
           </div>
         )}
         {st?.state === UpdateStatus_State.FAILED && <p className="text-xs text-destructive">Update to {st.target} failed: {st.message}</p>}
-        {st?.staged && st.state !== UpdateStatus_State.UPDATING && !job && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            An update is staged. Restart the Node to run it.
-            <Button size="sm" variant="outline" className="h-7" onClick={() => client && run(() => client.reboot({}), { kind: "reboot" })}>
-              <RotateCw /> Restart now
-            </Button>
-          </p>
-        )}
+        {st?.staged && st.state !== UpdateStatus_State.UPDATING && !job && <RestartStaged name={node.name} target={target} status={st} onRestart={() => client && run(() => client.reboot({}), { kind: "reboot" })} />}
         {st?.available && st.state !== UpdateStatus_State.UPDATING && <p className="text-xs text-muted-foreground">The registry has a newer build of {st.booted?.image || "this Node's image"}.</p>}
         {st?.rollout && <p className="text-xs text-muted-foreground">Automatic updates: {st.rollout}.</p>}
         {st?.lastRollback && <p className="text-xs text-status-attention">The last update was rolled back: {st.lastRollback}. The Node runs the image from before it.</p>}
@@ -276,16 +284,17 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
         )}
       </section>
 
-      {client && st && <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} status={st} queue={busy(snap)} onRun={async (image, reboot, insecure) => run(() => client.updateImage({ image, reboot, insecureRegistry: insecure }), { kind: "update", target: image, reboot })} />}
+      {client && st && <UpdateDialog open={updateOpen} onClose={() => setUpdateOpen(false)} status={st} target={target} queue={busy(snap)} onRun={async (image, reboot, insecure) => run(() => client.updateImage({ image, reboot, insecureRegistry: insecure }), { kind: "update", target: image, reboot })} />}
       <AlertDialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Roll {node.name} back?</AlertDialogTitle>
             <AlertDialogDescription>
               It restarts into {st?.rollback?.version ? `version ${st.rollback.version}` : "its previous image"}
-              {st?.rollback?.timestamp && `, built ${new Date(st.rollback.timestamp).toLocaleDateString()}`}. Its Services stop for a minute or two.
+              {st?.rollback?.timestamp && `, built ${new Date(st.rollback.timestamp).toLocaleDateString()}`}. Its Services stop for {servicesStopFor(st)}.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {rollbackOpen && <EndsTerminals target={target} downtime={servicesStopFor(st)} />}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <HoldButton
@@ -295,6 +304,45 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
               }}
             >
               {busy(snap) ? "Hold to queue the roll back" : "Hold to roll back and restart"}
+            </HoldButton>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+/**
+ * "Restart now" for a staged update. It restarts the Node, so it asks
+ * first, as the Node's Restart does (#9, #22): how long its Services stop
+ * and the Terminals the restart ends; holding the button goes ahead.
+ */
+export function RestartStaged({ name, target, status, onRestart, list }: { name: string; target: Target | undefined; status: Pick<UpdateStatus, "typicalDowntimeMs">; onRestart: () => void; list?: (t: Target, service: string) => Promise<HeldTerminal[]> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        An update is staged. Restart the Node to run it.
+        <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(true)}>
+          <RotateCw /> Restart now
+        </Button>
+      </p>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart {name}?</AlertDialogTitle>
+            <AlertDialogDescription>It restarts into the staged update. Its Services stop for {servicesStopFor(status)} while it comes back.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {open && <EndsTerminals target={target} downtime={servicesStopFor(status)} list={list} />}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <HoldButton
+              onConfirm={() => {
+                setOpen(false);
+                onRestart();
+              }}
+            >
+              Hold to restart
             </HoldButton>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -334,7 +382,7 @@ function buildTime(created: string, now = new Date()) {
 }
 
 /** Decisions 82, 91, 96: pick an image (Depots on the LAN offer theirs), restart now or later. */
-function UpdateDialog({ open, onClose, status, queue, onRun }: { open: boolean; onClose: () => void; status: UpdateStatus; queue: boolean; onRun: (image: string, reboot: boolean, insecure: boolean) => Promise<void> }) {
+function UpdateDialog({ open, onClose, status, target, queue, onRun }: { open: boolean; onClose: () => void; status: UpdateStatus; target: Target | undefined; queue: boolean; onRun: (image: string, reboot: boolean, insecure: boolean) => Promise<void> }) {
   const [image, setImage] = useState(status.booted?.image ?? "");
   const [reboot, setReboot] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -411,6 +459,8 @@ function UpdateDialog({ open, onClose, status, queue, onRun }: { open: boolean; 
             </span>
             <Switch checked={reboot} onCheckedChange={setReboot} />
           </label>
+          <p className="text-xs text-muted-foreground">{updateTimesLine(status, reboot)}</p>
+          {open && reboot && <EndsTerminals target={target} downtime={servicesStopFor(status)} />}
           {queue && <p className="text-xs text-muted-foreground">Another Node is updating. This one joins the queue and starts once none is.</p>}
         </div>
         <DialogFooter>
@@ -462,18 +512,23 @@ function QueuedLine({ job, queue }: { job: Job; queue: Job[] }) {
  */
 function MaintenanceCard({ job }: { job: Job }) {
   const { name, m, phase } = job;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const seconds = Math.max(0, Math.round((now - job.started) / 1000));
   const waiting = useUpdateQueue().filter((j) => j.phase === "waiting").length;
   const what = m.kind === "update" ? `Updating ${name} to ${m.target}` : m.kind === "rollback" ? `Rolling ${name} back` : `Restarting ${name}`;
+  // A Restart, or a Roll back that restarts, is one timed section from the
+  // moment it is asked: against the Node's typical downtime. An update is
+  // the three-section bar.
+  const restarts = m.kind === "reboot" || (m.kind === "rollback" && m.reboot);
   return (
     <div className="space-y-3">
       <h3 className="text-sm font-semibold">{what}</h3>
-      {phase === "working" && (
+      {restarts && (phase === "working" || phase === "down") && (
+        <>
+          <TimedBar since={job.started} sections={[{ label: "Restarting", typicalMs: job.typical.downtimeMs, since: job.started }]} />
+          <p className="text-sm text-muted-foreground">{phase === "down" ? "The Node is restarting. Its monitor shows the Maître banner when it is back." : "Asking the Node to restart."}</p>
+        </>
+      )}
+      {m.kind === "update" && (phase === "working" || phase === "down") && <UpdateProgress job={job} />}
+      {m.kind === "rollback" && !m.reboot && phase === "working" && (
         <>
           <div className="h-1.5 overflow-hidden rounded bg-muted">
             <div className="h-full rounded bg-status-starting transition-[width]" style={{ width: `${Math.round(job.progress * 100)}%` }} />
@@ -481,13 +536,10 @@ function MaintenanceCard({ job }: { job: Job }) {
           <p className="text-sm text-muted-foreground">{job.message || "starting"}</p>
         </>
       )}
-      {phase === "down" && (
+      {m.kind === "rollback" && !m.reboot && phase === "down" && (
         <>
-          <div className="h-1.5 overflow-hidden rounded bg-muted">
-            <div className="h-full w-1/3 animate-pulse rounded bg-status-starting" />
-          </div>
-          <p className="text-sm">The Node is restarting. Waiting for it to answer again ({seconds}s).</p>
-          <p className="text-xs text-muted-foreground">A Node normally takes under a minute. Its monitor shows the Maître banner when it is back.</p>
+          <TimedBar since={job.started} sections={[{ label: "Restarting", typicalMs: 0, since: null }]} />
+          <p className="text-sm">The Node is restarting. Its monitor shows the Maître banner when it is back.</p>
         </>
       )}
       {phase === "back" && <p className="text-sm">{name} is back.</p>}

@@ -12,8 +12,10 @@ ifndef VERSION
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 endif
 TAG     ?= dev
+# DEBUG=1: publish and depot use the image-debug build (localhost/maitre-server:$(VERSION)-debug).
+IMAGE_TAG = $(VERSION)$(if $(DEBUG),-debug)
 
-.PHONY: help gen gen-check build sidecar test lint dev dev-trust vm desktop info m0-check m1-check m3-check tunnel-check image image-boot publish depot clean
+.PHONY: help gen gen-check build sidecar test lint dev dev-trust vm desktop info m0-check m1-check m3-check tunnel-check relay-check image image-debug image-boot publish depot depot-debug depot-serve clean
 
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -65,8 +67,11 @@ desktop: sidecar ## Run Maître Desktop with live reload
 info: build ## Call GetNodeInfo as the CLI device in $(STATE)/device
 	MAITRE_STATE=$(STATE) ./server/bin/maitre info
 
-tunnel-check: sidecar ## End-to-end: Console's Service tunnel (HTTP + WebSocket) against a dev Node with an echo Service
+tunnel-check: sidecar ## End-to-end: Console's Service tunnel (HTTP + WebSocket) against a dev Node with an echo Service, directly and through another's Relay
 	./scripts/tunnel-check.sh
+
+relay-check: sidecar ## End-to-end: a Node the Desktop cannot reach, used through the anchor's Relay (two Nodes of one Fleet)
+	./scripts/relay-check.sh ./server/bin/maitre
 
 m0-check: sidecar ## End-to-end: Go dev Node <-> Rust client over mTLS, both directions of refusal
 	./scripts/m0-check.sh ./server/bin/maitre
@@ -87,11 +92,22 @@ image-debug: build ## Build the image with the debug console's remote surface (d
 	@echo 'and "maitre debug run" over the network, and the Console and the Desktop both say so in'
 	@echo 'amber. Install a normal image once the diagnosis is done.'
 
-publish: build ## Publish the local image build into the Depot as maitre-server:$(TAG) (TAG=dev; NETBOOT=1 also builds netboot files; they are rebuilt anyway when the Depot already has some)
-	./server/bin/maitre depot publish localhost/maitre-server:$(VERSION) --tag $(TAG) $(if $(NETBOOT),--netboot)
+publish: build ## Publish the local image build into the Depot as maitre-server:$(TAG) (TAG=dev; DEBUG=1 publishes the image-debug build; NETBOOT=1 also builds netboot files; they are rebuilt anyway when the Depot already has some)
+	./server/bin/maitre depot publish localhost/maitre-server:$(IMAGE_TAG) --tag $(TAG) $(if $(NETBOOT),--netboot)
 
-depot: build ## Serve the Depot (image registry + netboot files) to Nodes on the LAN (NETBOOT=1 answers PXE, asks for sudo; SERIAL=1 gives netbooted VMs a serial console)
-	$(if $(NETBOOT),sudo ./server/bin/maitre depot serve --netboot --dir $(HOME)/.maitre/depot,./server/bin/maitre depot serve) $(if $(SERIAL),--serial) --rebuild "$(MAKE) -C $(CURDIR) image publish NETBOOT=$(NETBOOT) TAG=$(TAG)"
+depot: build ## Build the image, publish it, and serve the Depot to Nodes on the LAN; Enter rebuilds and republishes. With a Depot already serving, only builds and publishes (DEBUG=1 for the debug image, as depot-debug; NETBOOT=1 answers PXE, asks for sudo; SERIAL=1 gives netbooted VMs a serial console)
+	$(MAKE) image$(if $(DEBUG),-debug) publish VERSION=$(VERSION) DEBUG=$(DEBUG) TAG=$(TAG) NETBOOT=$(NETBOOT)
+	@if curl -sf -o /dev/null http://localhost:8080/v2/; then \
+		echo; echo 'A Depot is already serving on :8080, and now serves maitre-server:$(TAG) = $(IMAGE_TAG).'; \
+	else \
+		$(MAKE) depot-serve DEBUG=$(DEBUG) TAG=$(TAG) NETBOOT=$(NETBOOT) SERIAL=$(SERIAL); \
+	fi
+
+depot-debug: ## make depot with the debug image (decision 323): build, publish, serve
+	$(MAKE) depot DEBUG=1
+
+depot-serve: build ## Only serve the Depot, publishing nothing first; Enter builds and publishes (DEBUG=1 for the debug image)
+	$(if $(NETBOOT),sudo ./server/bin/maitre depot serve --netboot --dir $(HOME)/.maitre/depot,./server/bin/maitre depot serve) $(if $(SERIAL),--serial) --rebuild "$(MAKE) -C $(CURDIR) image$(if $(DEBUG),-debug) publish NETBOOT=$(NETBOOT) TAG=$(TAG) DEBUG=$(DEBUG)"
 
 image-boot: build ## Install from the image in QEMU and reboot into a Node (needs rootful podman, qemu, KVM)
 	MAITRE=./server/bin/maitre ./image/boot-test.sh localhost/maitre-server:$(VERSION)

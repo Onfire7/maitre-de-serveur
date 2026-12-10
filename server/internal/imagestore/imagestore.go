@@ -47,9 +47,22 @@
 //
 // A bind mount removes all of it by construction. Nothing records a path
 // that can disagree; bootc sees exactly the configuration it expects; the
-// files are labelled for the path they are reached by, which is the path
-// the policy already knows; and libpod's recorded graphroot and static dir
-// are unchanged by a move, so its database comes along.
+// store is reached by the path the policy already knows, so restorecon
+// gives it the right labels with nothing to equate; and libpod's recorded
+// graphroot and static dir are unchanged by a move, so its database comes
+// along.
+//
+// # Labels
+//
+// The mount does not label anything by itself. A label is stored on the
+// file, and a new file takes its parent directory's. A directory made on
+// a Drive that was only ever formatted has none, so everything podman
+// wrote under it was unlabeled_t, and no container may map unlabeled code:
+// on Cinder, the first Node installed with the store on its data
+// partition, every container died loading libc (issue 30). So Ensure
+// labels the store once it is mounted, and Label repairs a store a Node
+// already has. From the store's own directory down, podman's files get
+// their labels the way they do on the root partition.
 //
 // What is left to configure is one setting that no longer depends on where
 // the store is: containers.conf's image_copy_tmp_dir, pointed at
@@ -235,9 +248,9 @@ func unescapeMountInfo(s string) string {
 }
 
 // Ensure makes dir the image store, idempotently: the directories, the
-// two mount units, and the mount itself. It returns whether anything
-// changed, and it does not move a single byte — see Move for that, which
-// is the part that cannot be silent.
+// two mount units, the mount itself, and the store's SELinux labels. It
+// returns whether anything changed, and it does not move a single byte —
+// see Move for that, which is the part that cannot be silent.
 //
 // dir == DefaultRoot takes the arrangement away again, which is how a
 // Node gets back to podman's own store.
@@ -275,7 +288,35 @@ func Ensure(ctx context.Context, run Runner, dir string) (bool, error) {
 		}
 		changed = true
 	}
-	return changed, nil
+	labelled, err := Label(ctx, run)
+	return changed || labelled, err
+}
+
+// Label gives a store mounted from a Drive the SELinux labels the policy
+// has for DefaultRoot, and returns whether it had to (issue 30).
+//
+// Only the store's own directory is looked at. When that carries the
+// policy's label, so does everything podman made under it, and a store
+// that was copied here by Move brought its labels along. When it does
+// not, nothing under it was ever labelled either and no container in it
+// can start, so the whole store is relabelled: by the path it is mounted
+// at, which is the one the policy knows.
+func Label(ctx context.Context, run Runner) (bool, error) {
+	if run == nil {
+		return false, nil
+	}
+	// -n changes nothing and -v says what would change.
+	out, err := run.Run(ctx, "restorecon", "-n", "-v", DefaultRoot)
+	if err != nil {
+		return false, fmt.Errorf("check the image store's SELinux label at %s: %w (%s)", DefaultRoot, err, strings.TrimSpace(out))
+	}
+	if !strings.Contains(out, "Would relabel") {
+		return false, nil
+	}
+	if out, err := run.Run(ctx, "restorecon", "-R", DefaultRoot); err != nil {
+		return false, fmt.Errorf("label the image store at %s: %w (%s)", DefaultRoot, err, strings.TrimSpace(out))
+	}
+	return true, nil
 }
 
 func dropIn() string {

@@ -1,6 +1,6 @@
 //! Loopback proxy for the built-in browser (decision 71). Each opened
 //! Page of a Service gets a port on 127.0.0.1; the webview talks plain
-//! HTTP to it and every request is relayed over mutual TLS to the Node's
+//! HTTP to it and every request is forwarded over mutual TLS to the Node's
 //! agent with the X-Maitre-Service and X-Maitre-Page headers, which the
 //! agent routes to that Page of that Service (ADR 0010). HTTP/1.1 end to
 //! end so WebSocket upgrades (chat-style apps, dashboards) work.
@@ -8,7 +8,7 @@
 //! A Service's page is a document of its own, which the Console cannot
 //! read where it has gone, and so cannot move back and forward (decision
 //! 286). So a page proxy serves a small script at /__maitre/frame.js and
-//! adds a tag for it to every HTML document it relays (asked for without
+//! adds a tag for it to every HTML document it forwards (asked for without
 //! compression, so the document can be edited). The script sends the
 //! page's address to /__maitre/nav on each load and on pushState,
 //! replaceState and popstate, which the proxy hands to the Console
@@ -16,6 +16,15 @@
 //! back; going, reloading and stopping are the view's own). A page whose
 //! Content-Security-Policy refuses the script works as before, without
 //! the history controls.
+//!
+//! A Terminal (ADR 0011) is a WebSocket to the Node's Terminal endpoint on
+//! the Service tunnel, through a proxy of its own per Node. Any program on
+//! this computer can reach 127.0.0.1, so that proxy forwards nothing without
+//! a one-time token in the URL, which the Desktop hands only to the
+//! Console: `ws://127.0.0.1:<port>/<token>`, good for one upgrade or 30 s.
+//! A page proxy never forwards a `/__maitre/` path, however spelled, and
+//! always names its Page, which the Node refuses there, so a Service's own page
+//! cannot open one either.
 //!
 //! A Page's port is the same from one launch to the next and whichever
 //! way its Node is reached (decision 288): the webview's HTTP cache, cookies
@@ -25,8 +34,7 @@
 //! the Console's saved state; a running proxy follows a change of Node
 //! address rather than opening a new origin.
 
-use crate::identity::Identity;
-use crate::rpc::pinned_tls_config;
+use crate::dial::{Dialer, Proto};
 use bytes::Bytes;
 use http_body_util::{combinators::BoxBody, BodyExt};
 use hyper::body::Incoming;
@@ -36,8 +44,8 @@ use hyper_util::rt::TokioIo;
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, RwLock};
-use tokio::net::{TcpListener, TcpStream};
-use tokio_rustls::TlsConnector;
+use std::time::{Duration, Instant};
+use tokio::net::TcpListener;
 
 #[derive(Clone)]
 struct Target {
@@ -51,10 +59,41 @@ struct Target {
     /// or for anything but GET/HEAD of file contents, the proxy refuses, so
     /// other programs on this computer cannot use the device's identity.
     token: String,
+    /// A Terminal proxy's one-time tokens (ADR 0011), each naming the
+    /// Service it opens a Terminal into; None for any other proxy.
+    terminals: Option<Tokens>,
 }
 
-/// Where a running proxy relays to; swapped when the Node is reached another way.
-type Upstream = Arc<RwLock<(Target, Arc<rustls::ClientConfig>)>>;
+/// How long a Terminal's token is good for, if it is not used first.
+pub const TERMINAL_TOKEN_TTL: Duration = Duration::from_secs(30);
+
+/// Where the Node's Terminal endpoint is on the Service tunnel.
+const TERMINAL_PATH: &str = "/__maitre/terminal";
+
+/// One-time tokens for Terminal connections, each for one Service.
+#[derive(Clone, Default)]
+pub struct Tokens(Arc<Mutex<HashMap<String, (String, Instant)>>>);
+
+impl Tokens {
+    /// A new token for a Terminal into `service`, minted at `now`.
+    pub fn mint_at(&self, service: &str, now: Instant) -> String {
+        let token = format!("{:032x}", rand::random::<u128>());
+        let mut m = self.0.lock().unwrap();
+        m.retain(|_, (_, at)| now.duration_since(*at) < TERMINAL_TOKEN_TTL);
+        m.insert(token.clone(), (service.to_string(), now));
+        token
+    }
+
+    /// The Service a token was minted for, if it is still good at `now`;
+    /// either way it is spent.
+    pub fn take_at(&self, token: &str, now: Instant) -> Option<String> {
+        let (service, at) = self.0.lock().unwrap().remove(token)?;
+        (now.duration_since(at) < TERMINAL_TOKEN_TTL).then_some(service)
+    }
+}
+
+/// Where a running proxy forwards to; swapped when the Node is reached another way.
+type Upstream = Arc<RwLock<(Target, Arc<Dialer>)>>;
 
 struct Live {
     port: u16,
@@ -70,6 +109,7 @@ pub type Reporter = Arc<dyn Fn(&str, &str, &str) + Send + Sync>;
 pub struct Proxies {
     ports: Mutex<HashMap<String, Live>>,
     files: Mutex<HashMap<String, String>>,
+    terminals: Mutex<HashMap<String, (String, Tokens)>>,
     reporter: Mutex<Option<Reporter>>,
 }
 
@@ -107,8 +147,8 @@ impl Proxies {
     /// else on a port from `view`, the Page's host name. A proxy already
     /// running for that Page is pointed at `addr` if it was reaching the
     /// Node another way.
-    pub async fn open(&self, id: Arc<Identity>, addr: String, fingerprint: String, view: String, service: String, page: String, remembered: Option<u16>) -> Result<(String, u16), String> {
-        let target = Target { addr, fingerprint, service, page, token: String::new() };
+    pub async fn open(&self, dialer: Arc<Dialer>, addr: String, fingerprint: String, view: String, service: String, page: String, remembered: Option<u16>) -> Result<(String, u16), String> {
+        let target = Target { addr, fingerprint, service, page, token: String::new(), terminals: None };
         let live = self.ports.lock().unwrap().get(&view).map(|l| (l.port, l.upstream.clone()));
         if let Some((port, upstream)) = live {
             let same = {
@@ -116,33 +156,62 @@ impl Proxies {
                 cur.0.addr == target.addr && cur.0.fingerprint == target.fingerprint
             };
             if !same {
-                let tls = Arc::new(pinned_tls_config(&id, &target.fingerprint, &[b"http/1.1".to_vec()])?);
-                *upstream.write().unwrap() = (target, tls);
+                *upstream.write().unwrap() = (target, dialer);
             }
             return Ok((format!("http://127.0.0.1:{port}/"), port));
         }
         let candidates = port_candidates(&view, remembered);
-        self.serve(id, view, target, &candidates).await
+        self.serve(dialer, view, target, &candidates).await
     }
 
     /// Returns the local base URL (ending in the token, no slash) for a
     /// Node's file contents, starting a proxy if needed.
-    pub async fn open_files(&self, id: Arc<Identity>, addr: String, fingerprint: String) -> Result<String, String> {
+    pub async fn open_files(&self, dialer: Arc<Dialer>, addr: String, fingerprint: String) -> Result<String, String> {
         let key = format!("{fingerprint}@{addr}#files");
         if let Some(base) = self.files.lock().unwrap().get(&key) {
             return Ok(base.clone());
         }
         let token = format!("{:032x}", rand::random::<u128>());
-        let target = Target { addr, fingerprint, service: String::new(), page: String::new(), token: token.clone() };
-        let (root, _) = self.serve(id, key.clone(), target, &[]).await?;
+        let target = Target { addr, fingerprint, service: String::new(), page: String::new(), token: token.clone(), terminals: None };
+        let (root, _) = self.serve(dialer, key.clone(), target, &[]).await?;
         let base = format!("{root}{token}");
         self.files.lock().unwrap().insert(key, base.clone());
         Ok(base)
     }
 
+    /// A URL for one Terminal connection into `service` (ADR 0011):
+    /// `ws://127.0.0.1:<port>/<token>`, the token good for one upgrade or
+    /// 30 s. The Node's Terminal proxy is started if needed, and follows
+    /// the Node to `addr`.
+    pub async fn open_terminal(&self, dialer: Arc<Dialer>, addr: String, fingerprint: String, service: String) -> Result<String, String> {
+        let key = format!("{fingerprint}#terminal");
+        let live = self.terminals.lock().unwrap().get(&key).cloned();
+        let (root, tokens) = match live {
+            Some((root, tokens)) => {
+                if let Some(l) = self.ports.lock().unwrap().get(&key) {
+                    let mut up = l.upstream.write().unwrap();
+                    if up.0.addr != addr {
+                        up.0.addr = addr;
+                        up.1 = dialer;
+                    }
+                }
+                (root, tokens)
+            }
+            None => {
+                let tokens = Tokens::default();
+                let target = Target { addr, fingerprint, service: String::new(), page: String::new(), token: String::new(), terminals: Some(tokens.clone()) };
+                let (root, _) = self.serve(dialer, key.clone(), target, &[]).await?;
+                self.terminals.lock().unwrap().insert(key, (root.clone(), tokens.clone()));
+                (root, tokens)
+            }
+        };
+        let token = tokens.mint_at(&service, Instant::now());
+        Ok(format!("{}{token}", root.replacen("http://", "ws://", 1)))
+    }
+
     /// Listens on the first free port of `prefer`, or on any free port when
-    /// none of them is (another program has them), and relays to `target`.
-    async fn serve(&self, id: Arc<Identity>, key: String, target: Target, prefer: &[u16]) -> Result<(String, u16), String> {
+    /// none of them is (another program has them), and forwards to `target`.
+    async fn serve(&self, dialer: Arc<Dialer>, key: String, target: Target, prefer: &[u16]) -> Result<(String, u16), String> {
         let mut listener = None;
         for &p in prefer {
             if let Ok(l) = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], p))).await {
@@ -155,8 +224,7 @@ impl Proxies {
             None => TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await.map_err(|e| e.to_string())?,
         };
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-        let tls = Arc::new(pinned_tls_config(&id, &target.fingerprint, &[b"http/1.1".to_vec()])?);
-        let upstream: Upstream = Arc::new(RwLock::new((target, tls)));
+        let upstream: Upstream = Arc::new(RwLock::new((target, dialer)));
         let up = upstream.clone();
         let reporter = self.reporter.lock().unwrap().clone();
         tokio::spawn(async move {
@@ -166,8 +234,8 @@ impl Proxies {
                 let reporter = reporter.clone();
                 tokio::spawn(async move {
                     let svc = hyper::service::service_fn(move |req| {
-                        let (target, tls) = up.read().unwrap().clone();
-                        relay(req, target, tls, reporter.clone())
+                        let (target, dialer) = up.read().unwrap().clone();
+                        forward(req, target, dialer, reporter.clone())
                     });
                     let _ = hyper::server::conn::http1::Builder::new()
                         .preserve_header_case(true)
@@ -182,11 +250,11 @@ impl Proxies {
     }
 }
 
-/// Relay one request (and, for upgrades, the resulting byte stream).
-async fn relay(
+/// Forward one request (and, for upgrades, the resulting byte stream).
+async fn forward(
     mut req: Request<Incoming>,
     target: Target,
-    tls: Arc<rustls::ClientConfig>,
+    dialer: Arc<Dialer>,
     reporter: Option<Reporter>,
 ) -> Result<Response<BoxBody<Bytes, hyper::Error>>, hyper::Error> {
     if !target.token.is_empty() {
@@ -198,8 +266,33 @@ async fn relay(
         let pq = req.uri().path_and_query().map(|p| p.as_str().to_string()).unwrap_or_default();
         *req.uri_mut() = pq[target.token.len() + 1..].parse().unwrap();
     }
-    let is_page = !target.service.is_empty();
-    if is_page && req.uri().path() == FRAME_SCRIPT_PATH {
+    // A Terminal proxy forwards only an upgrade bearing a good token, to the
+    // Node's Terminal endpoint for the token's Service; the token is spent
+    // before anything is forwarded.
+    let mut target = target;
+    if let Some(tokens) = &target.terminals {
+        let token = req.uri().path().trim_start_matches('/');
+        let upgrade = req.headers().contains_key(hyper::header::UPGRADE);
+        let service = if token.is_empty() { None } else { tokens.take_at(token, Instant::now()) };
+        let Some(service) = service.filter(|_| upgrade) else {
+            return Ok(text(403, "not allowed".into()));
+        };
+        *req.uri_mut() = TERMINAL_PATH.parse().unwrap();
+        target.service = service;
+        target.page.clear();
+    }
+    let is_terminal = target.terminals.is_some();
+    let is_page = !target.service.is_empty() && !is_terminal;
+    // The Console's own paths on a page's proxy (frame.js and nav, below)
+    // are answered here; no other /__maitre/ path goes to the Node, so a
+    // page cannot reach the Terminal endpoint (ADR 0011). The path is read
+    // as the Node reads it, decoded and with its dot segments resolved, so
+    // no spelling of it gets past.
+    let path = normal_path(req.uri().path());
+    if is_page && (path == "/__maitre" || path.starts_with("/__maitre/")) && path != FRAME_SCRIPT_PATH && path != NAV_PATH {
+        return Ok(text(404, "not found".into()));
+    }
+    if is_page && path == FRAME_SCRIPT_PATH {
         return Ok(Response::builder()
             .status(200)
             .header("content-type", "application/javascript; charset=utf-8")
@@ -207,7 +300,7 @@ async fn relay(
             .body(http_body_util::Full::new(Bytes::from_static(FRAME_SCRIPT.as_bytes())).map_err(|never| match never {}).boxed())
             .unwrap());
     }
-    if is_page && req.uri().path() == NAV_PATH {
+    if is_page && path == NAV_PATH {
         if req.method() == hyper::Method::POST {
             let body = req.into_body().collect().await.map(|b| b.to_bytes()).unwrap_or_default();
             if let (Some(report), Some((event, url))) = (reporter, parse_nav(&body)) {
@@ -225,20 +318,25 @@ async fn relay(
     if document {
         req.headers_mut().remove(hyper::header::ACCEPT_ENCODING);
     }
-    match connect(&target, tls).await {
+    match connect(&target, &dialer).await {
         Ok(mut sender) => {
             let client_upgrade = hyper::upgrade::on(&mut req);
             let wants_upgrade = req.headers().contains_key(hyper::header::UPGRADE);
-            if is_page {
+            if is_page || is_terminal {
                 req.headers_mut().insert(
                     HeaderName::from_static("x-maitre-service"),
                     HeaderValue::from_str(&target.service).unwrap(),
                 );
-                if !target.page.is_empty() {
+                // A page's request always names its Page, the first as
+                // empty, so the Node refuses it at the Terminal endpoint
+                // (ADR 0011); the Terminal proxy's never does.
+                if is_page {
                     req.headers_mut().insert(
                         HeaderName::from_static("x-maitre-page"),
                         HeaderValue::from_str(&target.page).unwrap(),
                     );
+                } else {
+                    req.headers_mut().remove("x-maitre-page");
                 }
             }
             // Origin-form URI; the agent routes by header, not host.
@@ -278,13 +376,48 @@ async fn relay(
     }
 }
 
+/// `path` as the Node will read it: percent-decoded, with empty and `.`
+/// segments dropped and `..` taking the one before it away. A trailing
+/// slash is kept.
+fn normal_path(path: &str) -> String {
+    let raw = path.as_bytes();
+    let mut bytes = Vec::with_capacity(raw.len());
+    let hex = |b: u8| (b as char).to_digit(16);
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == b'%' && i + 2 < raw.len() {
+            if let (Some(h), Some(l)) = (hex(raw[i + 1]), hex(raw[i + 2])) {
+                bytes.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        bytes.push(raw[i]);
+        i += 1;
+    }
+    let decoded = String::from_utf8_lossy(&bytes);
+    let mut segs: Vec<&str> = Vec::new();
+    for seg in decoded.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                segs.pop();
+            }
+            s => segs.push(s),
+        }
+    }
+    let mut out = format!("/{}", segs.join("/"));
+    if decoded.ends_with('/') && out != "/" {
+        out.push('/');
+    }
+    out
+}
+
 async fn connect(
     target: &Target,
-    tls: Arc<rustls::ClientConfig>,
+    dialer: &Dialer,
 ) -> Result<hyper::client::conn::http1::SendRequest<Incoming>, String> {
-    let tcp = TcpStream::connect(&target.addr).await.map_err(|e| e.to_string())?;
-    let name = rustls::pki_types::ServerName::try_from("maitre").map_err(|e| e.to_string())?;
-    let stream = TlsConnector::from(tls).connect(name, tcp).await.map_err(|e| e.to_string())?;
+    let stream = dialer.dial(&target.addr, &target.fingerprint, Proto::Http1).await?;
     let (sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream)).await.map_err(|e| e.to_string())?;
     tokio::spawn(async move {
         let _ = conn.with_upgrades().await;
@@ -388,6 +521,182 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dial::fake;
+    use crate::identity::Identity;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
+
+    #[tokio::test]
+    async fn a_page_request_reaches_its_node_through_the_dialer() {
+        let node = fake::start(|tls| async move {
+            let svc = hyper::service::service_fn(|req: Request<Incoming>| async move {
+                let service = req.headers().get("x-maitre-service").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                let body = format!("{} {} service={service}", req.method(), req.uri());
+                Ok::<_, hyper::Error>(Response::new(http_body_util::Full::new(Bytes::from(body))))
+            });
+            let _ = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(tls), svc).await;
+        })
+        .await;
+        let me = fake::temp_identity("device");
+        let proxies = Proxies::default();
+        let (_, port) = proxies
+            .open(Arc::new(Dialer::new(me.clone())), node.addr.clone(), node.fingerprint.clone(), "echo".into(), "echo".into(), String::new(), None)
+            .await
+            .unwrap();
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        s.write_all(b"GET /a?b=1 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.ends_with("GET /a?b=1 service=echo"), "{out}");
+        assert_eq!(*node.clients.lock().unwrap(), vec![me.fingerprint()]);
+    }
+
+    /// A stand-in Node that answers every request with its method, path
+    /// and the Service it names, and counts them.
+    async fn echo_node() -> fake::FakeNode {
+        fake::start(|tls| async move {
+            let svc = hyper::service::service_fn(|req: Request<Incoming>| async move {
+                let service = req.headers().get("x-maitre-service").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+                let body = format!("{} {} service={service}", req.method(), req.uri());
+                Ok::<_, hyper::Error>(Response::new(http_body_util::Full::new(Bytes::from(body))))
+            });
+            let _ = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(tls), svc).await;
+        })
+        .await
+    }
+
+    /// A WebSocket upgrade request to the proxy, read to its end.
+    async fn get(port: u16, path: &str) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade, close\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes()).await.unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).await.unwrap();
+        out
+    }
+
+    fn port_and_path(url: &str) -> (u16, String) {
+        let rest = url.strip_prefix("ws://127.0.0.1:").expect(url);
+        let (port, path) = rest.split_once('/').unwrap();
+        (port.parse().unwrap(), format!("/{path}"))
+    }
+
+    // ADR 0011: other programs on this computer may reach the loopback
+    // proxy, so a Terminal connection carries a one-time token from the
+    // Desktop. Without it, or with one already used, the proxy refuses and
+    // the Node never hears of it; with it, the request goes to the Node's
+    // Terminal endpoint on the Service tunnel.
+    #[tokio::test]
+    async fn a_terminal_connection_needs_a_token_that_works_once() {
+        let node = echo_node().await;
+        let me = fake::temp_identity("device");
+        let proxies = Proxies::default();
+        let dialer = Arc::new(Dialer::new(me.clone()));
+        let url = proxies.open_terminal(dialer.clone(), node.addr.clone(), node.fingerprint.clone(), "kuma".into()).await.unwrap();
+        let (port, path) = port_and_path(&url);
+        for bad in ["/", "/0123456789abcdef0123456789abcdef", "/__maitre/terminal"] {
+            let out = get(port, bad).await;
+            assert!(out.starts_with("HTTP/1.1 403"), "{bad}: {out}");
+        }
+        assert!(node.clients.lock().unwrap().is_empty(), "the Node heard of a refused connection");
+        let out = get(port, &path).await;
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.ends_with("GET /__maitre/terminal service=kuma"), "{out}");
+        let out = get(port, &path).await;
+        assert!(out.starts_with("HTTP/1.1 403"), "a token used twice: {out}");
+        // Each Terminal gets a token of its own, on the same Node's proxy.
+        let again = proxies.open_terminal(dialer, node.addr.clone(), node.fingerprint.clone(), "kuma".into()).await.unwrap();
+        let (port2, path2) = port_and_path(&again);
+        assert_eq!(port2, port);
+        assert_ne!(path2, path);
+    }
+
+    #[test]
+    fn a_terminal_token_lasts_thirty_seconds() {
+        let tokens = Tokens::default();
+        let t0 = Instant::now();
+        let a = tokens.mint_at("kuma", t0);
+        let b = tokens.mint_at("memos", t0);
+        assert_eq!(tokens.take_at(&a, t0 + Duration::from_secs(29)), Some("kuma".to_string()));
+        assert_eq!(tokens.take_at(&b, t0 + Duration::from_secs(31)), None);
+    }
+
+    // A Service's own page is on the same kind of proxy; it never reaches
+    // the Terminal endpoint, token or not, however it spells the path.
+    #[tokio::test]
+    async fn a_page_proxy_does_not_forward_the_terminal_path() {
+        let node = echo_node().await;
+        let me = fake::temp_identity("device");
+        let proxies = Proxies::default();
+        let (_, port) = proxies
+            .open(Arc::new(Dialer::new(me)), node.addr.clone(), node.fingerprint.clone(), "kuma".into(), "kuma".into(), String::new(), None)
+            .await
+            .unwrap();
+        for path in [
+            "/__maitre/terminal",
+            "/%5F%5Fmaitre/terminal",
+            "/%5f%5fmaitre/terminal",
+            "/__maitre%2Fterminal",
+            "/__maitre%2fterminal",
+            "/%5F_maitre%2fterminal",
+            "//__maitre/terminal",
+            "/./__maitre/terminal",
+            "/x/../__maitre/terminal",
+            "/x/%2E%2E/__maitre/terminal",
+            "/__maitre/./terminal",
+            "/__maitre",
+            "/%5F%5Fmaitre",
+        ] {
+            let out = get(port, path).await;
+            assert!(out.starts_with("HTTP/1.1 404"), "{path}: {out}");
+        }
+        assert!(node.clients.lock().unwrap().is_empty());
+    }
+
+    // A page proxy always names the Page, the first one as an empty
+    // X-Maitre-Page, so the Node can tell a page's request from a
+    // Terminal's (ADR 0011); the Terminal proxy never does.
+    #[tokio::test]
+    async fn a_page_request_always_names_its_page() {
+        let node = fake::start(|tls| async move {
+            let svc = hyper::service::service_fn(|req: Request<Incoming>| async move {
+                let page = match req.headers().get("x-maitre-page") {
+                    Some(v) => format!("page={:?}", v.to_str().unwrap_or("")),
+                    None => "no page".to_string(),
+                };
+                Ok::<_, hyper::Error>(Response::new(http_body_util::Full::new(Bytes::from(page))))
+            });
+            let _ = hyper::server::conn::http1::Builder::new().serve_connection(TokioIo::new(tls), svc).await;
+        })
+        .await;
+        let me = fake::temp_identity("device");
+        let proxies = Proxies::default();
+        let dialer = Arc::new(Dialer::new(me));
+        for (page, want) in [("", "page=\"\""), ("admin", "page=\"admin\"")] {
+            let (_, port) = proxies
+                .open(dialer.clone(), node.addr.clone(), node.fingerprint.clone(), format!("kuma-{page}"), "kuma".into(), page.into(), None)
+                .await
+                .unwrap();
+            let mut s = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+            s.write_all(b"GET /a HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+            let mut out = String::new();
+            s.read_to_string(&mut out).await.unwrap();
+            assert!(out.ends_with(want), "{page:?}: {out}");
+        }
+        let url = proxies.open_terminal(dialer, node.addr.clone(), node.fingerprint.clone(), "kuma".into()).await.unwrap();
+        let (port, path) = port_and_path(&url);
+        let out = get(port, &path).await;
+        assert!(out.ends_with("no page"), "{out}");
+    }
+
+    #[test]
+    fn a_path_is_read_as_the_node_reads_it() {
+        assert_eq!(normal_path("/a/b"), "/a/b");
+        assert_eq!(normal_path("/%5F%5Fmaitre%2Fnav"), "/__maitre/nav");
+        assert_eq!(normal_path("//a/./b/../c/"), "/a/c/");
+        assert_eq!(normal_path("/../../a"), "/a");
+        assert_eq!(normal_path("/%zz%2"), "/%zz%2");
+    }
 
     #[test]
     fn script_goes_after_head_whatever_its_case() {
@@ -410,7 +719,7 @@ mod tests {
 
     #[test]
     fn a_pages_view_key_is_its_host_name() {
-        let t = |service: &str, page: &str| view_key(&Target { addr: String::new(), fingerprint: String::new(), service: service.into(), page: page.into(), token: String::new() });
+        let t = |service: &str, page: &str| view_key(&Target { addr: String::new(), fingerprint: String::new(), service: service.into(), page: page.into(), token: String::new(), terminals: None });
         assert_eq!(t("immich", ""), "immich");
         assert_eq!(t("immich", "admin"), "immich-admin");
     }
@@ -429,7 +738,7 @@ mod tests {
     #[tokio::test]
     async fn a_page_keeps_its_port_and_origin_when_its_node_is_reached_another_way() {
         let dir = std::env::temp_dir().join(format!("maitre-proxy-test-{:x}", rand::random::<u64>()));
-        let id = Arc::new(Identity::load_or_generate(&dir.join("device")).unwrap());
+        let id = Arc::new(crate::dial::Dialer::new(Arc::new(Identity::load_or_generate(&dir.join("device")).unwrap())));
         let fp = "ab".repeat(32);
         let proxies = Proxies::default();
         let (url, port) = proxies.open(id.clone(), "192.168.1.5:7443".into(), fp.clone(), "jellyfin".into(), "jellyfin".into(), String::new(), None).await.unwrap();

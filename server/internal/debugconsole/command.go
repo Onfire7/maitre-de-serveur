@@ -26,7 +26,7 @@ With no command: the Debug Console, a screen for one Node.
   space                  the image store: how full, and which Service names each image
   services               every Service: state, health, restarts, network and image
   logs [source]          a journal: agent (the default), pool, caddy, health, kernel,
-                         system, or service:<name>
+                         selinux (what SELinux denied), system, or service:<name>
   read <path>            a file on the Node, under its allowlist     (debug build only)
   run <command> [args]   a command on the Node, arguments passed through exactly
                                                                      (debug build only)

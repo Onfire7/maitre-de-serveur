@@ -603,7 +603,7 @@ function NodeDrives({ nodeId, name, target, unreachable, spaces, allDrives, stat
                     </Badge>
                   ))}
                   {d.adopted && d.record && (
-                    <Button size="icon" variant="ghost" className="size-5" aria-label={`Change ${d.record.name}'s tags`} title="Add or change your tags" onClick={() => setTagging(d)}>
+                    <Button size="icon" variant="ghost" className="size-5" aria-label={`Change ${d.record.name}'s name and tags`} title="Change its name or your tags" onClick={() => setTagging(d)}>
                       <Pencil className="size-3" />
                     </Button>
                   )}
@@ -649,8 +649,9 @@ function NodeDrives({ nodeId, name, target, unreachable, spaces, allDrives, stat
       </ul>
       {client && tagging?.record && (
         <TagsDialog
-          title={`Tags for ${tagging.record.name}`}
+          title={`Name and tags for ${tagging.record.name}`}
           description="Spaces take Drives by tag. The Node's own tags stay; add yours."
+          name={tagging.record.name}
           initial={tagging.record.tags}
           fixed={tagging.autoTags}
           suggestions={allTags}
@@ -659,9 +660,10 @@ function NodeDrives({ nodeId, name, target, unreachable, spaces, allDrives, stat
             const ids = spacesOf(rec, spaces);
             return `It would be in: ${ids.length ? ids.map((id) => spaces.find((s) => s.spaceId === id)?.name ?? id).join(", ") : "no Space"}.`;
           }}
-          onSave={async (tags) => {
-            await client.setDriveTags({ driveId: tagging.driveId, tags, name: "" });
-            toast.success(`${tagging.record!.name}'s tags saved`);
+          onSave={async (tags, name) => {
+            // The Node keeps the name it has when it is sent none.
+            await client.setDriveTags({ driveId: tagging.driveId, tags, name: name ?? "" });
+            toast.success(name && name !== tagging.record!.name ? `${tagging.record!.name} is now ${name}` : `${tagging.record!.name}'s tags saved`);
             refresh();
           }}
           onClose={() => setTagging(null)}
@@ -762,9 +764,13 @@ function DriveDialog({ kind, drive, client, onDone }: { kind: "adopt" | "format"
 /**
  * Edit a list of tags (decision 201): chips for the tags the Fleet's Drives
  * have, toggled with a click, and a field for new ones. `preview` says what
- * the tags would mean.
+ * the tags would mean. Given a `name`, it is edited too: a Drive's, which
+ * the Node chose when it adopted the Drive and nothing else could change
+ * (issue 30). onSave then gets the new name, never an empty one.
  */
-function TagsDialog({ title, description, initial, suggestions, fixed = [], preview, problem, onSave, onClose }: { title: string; description: string; initial: string[]; suggestions: string[]; fixed?: string[]; preview?: (tags: string[]) => React.ReactNode; problem?: (tags: string[]) => string; onSave: (tags: string[]) => Promise<void>; onClose: () => void }) {
+export function TagsDialog({ title, description, name, initial, suggestions, fixed = [], preview, problem, onSave, onClose }: { title: string; description: string; name?: string; initial: string[]; suggestions: string[]; fixed?: string[]; preview?: (tags: string[]) => React.ReactNode; problem?: (tags: string[]) => string; onSave: (tags: string[], name?: string) => Promise<void>; onClose: () => void }) {
+  const [named, setNamed] = useState(name ?? "");
+  const renamed = name !== undefined && named.trim() !== name;
   const [tags, setTags] = useState<string[]>(initial);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -783,6 +789,12 @@ function TagsDialog({ title, description, initial, suggestions, fixed = [], prev
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
+          {name !== undefined && (
+            <div className="space-y-1">
+              <Label htmlFor="tags-dialog-name">Name</Label>
+              <Input id="tags-dialog-name" value={named} onChange={(e) => setNamed(e.target.value)} />
+            </div>
+          )}
           {fixed.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
               Automatic:
@@ -822,11 +834,11 @@ function TagsDialog({ title, description, initial, suggestions, fixed = [], prev
             Cancel
           </Button>
           <Button
-            disabled={busy || !!why || JSON.stringify([...tags].sort()) === JSON.stringify([...initial].sort())}
+            disabled={busy || !!why || (name !== undefined && !named.trim()) || (!renamed && JSON.stringify([...tags].sort()) === JSON.stringify([...initial].sort()))}
             onClick={async () => {
               setBusy(true);
               try {
-                await onSave(tags);
+                await onSave(tags, name === undefined ? undefined : named.trim());
                 onClose();
               } catch (e) {
                 toast.error(String((e as Error).message ?? e));

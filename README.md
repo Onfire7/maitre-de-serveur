@@ -66,16 +66,18 @@ On Linux the Desktop disables WebKitGTK's DMA-BUF renderer by default, because i
 To run a build of your own on Nodes, publish it to the Depot and serve it (no containers, no registry daemon: the Depot is `maitre depot`, serving OCI layouts from `~/.maitre/depot/images` as a read-only registry over plain HTTP):
 
 ```
-make image               # build localhost/maitre-server:<git describe> with podman
-make publish             # copy it into the Depot as maitre-server:dev
-make depot               # serve it; prints the reference to type into the Console
+make depot               # build localhost/maitre-server:<git describe>, publish it as maitre-server:dev, serve it;
+                         # prints the reference to type into the Console. Enter rebuilds and republishes.
+make depot-debug         # the same with the debug image (`maitre debug read` and `run` answer; decision 323)
 ```
+
+With a Depot already serving, `make depot` and `make depot-debug` only build and publish, and the running Depot serves the new image. The steps are still there on their own: `make image` or `make image-debug` builds, `make publish` (`DEBUG=1` for the debug build) copies it into the Depot, and `make depot-serve` serves without building.
 
 To install new machines over the network instead of from media, build the netboot files once per image and let the Depot answer PXE (decisions 79 to 91; Secure Boot may stay on, shim and GRUB come from the image):
 
 ```
-make publish NETBOOT=1   # also builds kernel, live initramfs, squashed root and GRUB into ~/.maitre/depot/boot
-make depot NETBOOT=1     # asks for sudo: proxyDHCP on 67/4011 and TFTP on 69, next to the registry on 8080
+make depot NETBOOT=1     # also builds kernel, live initramfs, squashed root and GRUB into ~/.maitre/depot/boot;
+                         # asks for sudo: proxyDHCP on 67/4011 and TFTP on 69, next to the registry on 8080
 make vm PXE=1 FRESH=1    # a VM that boots from the network; without the bridge QEMU's own TFTP hands out shim and GRUB
                          # (add SERIAL=1 to make depot so the VM keeps its serial log; real machines get no serial console)
 ```

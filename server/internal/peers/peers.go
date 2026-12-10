@@ -7,19 +7,17 @@ package peers
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
-	"golang.org/x/net/http2"
 	"google.golang.org/protobuf/proto"
 
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
@@ -35,9 +33,12 @@ import (
 var ReconcileEvery = 20 * time.Second
 
 type peer struct {
-	id       string
-	name     string
-	addrs    []string // host:port, most recently working first
+	id    string
+	name  string
+	addrs []string // host:port, most recently working first
+	// recorded are the addresses the peer's Node record gives (addrs
+	// also holds what mDNS reported).
+	recorded []string
 	online   bool
 	lastSeen time.Time
 	client   maitrev1connect.NodeServiceClient
@@ -79,13 +80,7 @@ type Manager struct {
 func New(st *store.Store, id *identity.Identity, list *trust.List, log *slog.Logger) *Manager {
 	cfg := mtls.ClientConfig(id, list)
 	m := &Manager{st: st, id: id, list: list, log: log, peers: map[string]*peer{}, heard: map[string]*maitrev1.FleetNodeStatus{}, installs: map[string]*maitrev1.Provisioning{}}
-	m.http = &http.Client{Transport: &http2.Transport{
-		TLSClientConfig: cfg,
-		DialTLSContext: func(ctx context.Context, network, addr string, c *tls.Config) (net.Conn, error) {
-			d := &tls.Dialer{Config: c, NetDialer: &net.Dialer{Timeout: 5 * time.Second}}
-			return d.DialContext(ctx, network, addr)
-		},
-	}}
+	m.http = mtls.NodeClient(cfg)
 	return m
 }
 
@@ -111,6 +106,7 @@ func (m *Manager) Refresh(ctx context.Context) error {
 		}
 		p.name = n.GetName()
 		p.provisioned = time.UnixMilli(n.GetProvisionedUnixMs())
+		p.recorded = append([]string(nil), n.GetAddresses()...)
 		for _, a := range n.GetAddresses() {
 			p.addAddr(a, false)
 		}
@@ -160,6 +156,25 @@ func (m *Manager) Addresses() map[string][]string {
 	out := map[string][]string{}
 	for id, p := range m.peers {
 		out[id] = append([]string(nil), p.addrs...)
+	}
+	return out
+}
+
+// RecordedAddresses returns the addresses the Fleet's records give the
+// Node id, best first, leaving out any only mDNS reported: what the Relay
+// may dial (ADR 0012).
+func (m *Manager) RecordedAddresses(id string) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.peers[id]
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, a := range p.addrs {
+		if slices.Contains(p.recorded, a) {
+			out = append(out, a)
+		}
 	}
 	return out
 }

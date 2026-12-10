@@ -23,7 +23,7 @@ import { api, type ConsoleState, type DeviceInfo, type Found, type KnownNode } f
 import { gapLine, nodeDown, nodeWord, syncGaps, useFleet, useFleetServices, type FleetService } from "@/fleet/useFleet";
 import { controlService, installEntry, listDevices, needComponents, removeService, targetFor, type ServiceAction } from "@/fleet/actions";
 import { assignOwners } from "@/fleet/owners";
-import { declined } from "@/fleet/grants";
+import { declined, grantsOf } from "@/fleet/grants";
 import { useIntroduce } from "@/fleet/introduce";
 import type { CatalogEntry } from "@/services";
 import type { ServiceSpec } from "@/gen/maitre/v1/service_pb";
@@ -33,12 +33,16 @@ import { SIDEBAR_COLLAPSED, SIDEBAR_WIDTH, Sidebar, sidebarNodes } from "./Sideb
 import type { FlyoutItem } from "./ServiceFlyout";
 import { ServicePage } from "./ServicePage";
 import { ServiceViews } from "./ServiceViews";
+import { TerminalLayer, TerminalList } from "./TerminalPane";
+import { closeServiceTerminals, getTerminal, listTerminals, openTerminal, terminalsOf, useTerminals } from "@/terminal/terminals";
+import { EndsTerminals, useEndingConfirm } from "@/terminal/warning";
 import { ToastRoom } from "./ToastRoom";
 import { forgetService } from "./frames";
 import { pageViewOf } from "@/fleet/pages";
 import { SetupPage } from "./SetupPage";
 import { TOAST_GAP, TOAST_WIDTH } from "./layout";
 import { MoveServiceDialog } from "./MoveServiceDialog";
+import { OpenTerminalDialog } from "./OpenTerminalDialog";
 import { CatalogPage } from "./CatalogPage";
 import { useCatalogs } from "@/fleet/catalogs";
 import { registerEntries } from "./status";
@@ -55,6 +59,8 @@ const AUTO_COLLAPSE_PX = 900;
 
 export function Shell({ device, state, save }: { device: DeviceInfo; state: ConsoleState; save: (s: ConsoleState) => Promise<void> }) {
   const { route, go } = useRoute();
+  // Open Terminals (ADR 0011): the route to one that was closed says so.
+  useTerminals();
   const fleet = useFleet(state.nodes);
   const snap = fleet.data;
   // The Overview's trend lines (209) follow every sample, whichever tab is open.
@@ -146,6 +152,8 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
   }, []);
   const [removing, setRemoving] = useState<FleetService | null>(null);
   const [moving, setMoving] = useState<FleetService | null>(null);
+  // The Service a Terminal is being opened in: where and as whom (#7).
+  const [terminalFor, setTerminalFor] = useState<FleetService | null>(null);
   const [deleteData, setDeleteData] = useState(false);
   const [typed, setTyped] = useState("");
   // `?sheet=ports:minecraft` opens a sheet on load (screenshot fixture).
@@ -156,6 +164,8 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
   const sheetService = sheet ? services.find((s) => s.spec.name === sheet.service) : undefined;
 
   const target = (s: FleetService) => targetFor(snap, state.nodes, s.spec.nodeId);
+  // ADR 0011: Stop, Restart, Update and Roll back name the running Terminals they end.
+  const [confirmEnding, endingDialog] = useEndingConfirm();
 
   async function act(s: FleetService, item: FlyoutItem) {
     const t = target(s);
@@ -188,12 +198,28 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
         // Its network, Pages, address and container options (ADR 0010).
         go({ name: "setup", service: s.spec.name });
         return;
+      case "terminal":
+        // ADR 0011: a shell in its container, beside its Pages.
+        if (!t) return toast.error(`No address for ${s.node?.name ?? "the Node"}`);
+        // An open view, else the Service's Terminals on the Node (#5), else
+        // a new one, which asks where and as whom (#7).
+        {
+          const view = terminalsOf(s.spec.name)[0];
+          if (view) return go({ name: "terminal", service: s.spec.name, view: view.key });
+          if ((await listTerminals(t, s.spec.name).catch(() => [])).length) return go({ name: "terminal", service: s.spec.name });
+          setTerminalFor(s);
+        }
+        return;
       case "ports":
       case "grants":
         setSheet({ kind: item, service: s.spec.name });
         return;
       default:
         if (!t) return toast.error(`No address for ${s.node?.name ?? "the Node"}`);
+        if (item !== "start") {
+          const verb = ({ stop: "Stop", restart: "Restart", update: "Update", rollback: "Roll back" } as Record<string, string>)[item] ?? "Go ahead";
+          if (!(await confirmEnding({ title: `${verb} ${s.spec.name}?`, action: verb, groups: [{ target: t, services: [s.spec.name] }] }))) return;
+        }
         try {
           await controlService(t, s.spec.name, item as ServiceAction);
           toast.success(`${s.spec.name}: ${item === "update" ? "updating" : item === "rollback" ? "rolling back" : item === "restart" ? "restarting" : item === "stop" ? "stopped" : "starting"}`);
@@ -281,6 +307,15 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
                 ) : (
                   <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{snap ? `There is no Service named ${route.service}.` : "Reaching the Fleet…"}</div>
                 ))}
+              {route.name === "terminal" && !(route.view && getTerminal(route.view)) && (() => {
+                const s = services.find((x) => x.spec.name === route.service);
+                const t = s && target(s);
+                return t ? (
+                  <TerminalList service={route.service} target={t} containers={s.spec.components.map((c) => c.name)} onOpen={(view) => go({ name: "terminal", service: route.service, view })} />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{snap ? `There is no Service named ${route.service}.` : "Reaching the Fleet…"}</div>
+                );
+              })()}
               {route.name === "catalog" && <CatalogPage snap={snap} deviceId={device.fingerprint} onInstall={install} devices={(nodeId, kind) => { const t = targetFor(snap, state.nodes, nodeId); return t ? listDevices(t, kind) : Promise.resolve(undefined); }} target={(nodeId) => targetFor(snap, state.nodes, nodeId)} />}
               {route.name === "fleet" && <FleetPage tab={route.tab} nodeId={route.nodeId} files={route.files} logs={route.logs} snap={snap} state={state} device={device} found={found} notices={noticeList} onState={save} onPromote={() => go({ name: "code" })} scoped={!!scope.data} services={services} onAct={act} now={now} onRefresh={() => fleet.refresh()} connection={connectionLine(snap, state.nodes)} onConnection={() => setConnecting(true)} />}
               {route.name === "add-node" && addFound && (
@@ -315,6 +350,22 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
             </motion.div>
           </AnimatePresence>
           <ServiceViews />
+          <TerminalLayer
+            shown={route.name === "terminal" ? route.view : undefined}
+            onClose={({ service, key }) => {
+              // Another of its open Terminals, else its first Page, else its list.
+              if (route.name === "terminal" && route.view !== key) return;
+              const other = terminalsOf(service)[0];
+              const s = services.find((x) => x.spec.name === service);
+              go(other ? { name: "terminal", service, view: other.key } : s && pageViewOf(s, "") ? { name: "page", service, page: "" } : { name: "fleet", tab: "services" });
+            }}
+            onList={(service) => go({ name: "terminal", service })}
+            grants={(service) => {
+              // The grants of the Service on its own Node (#8).
+              const nodeId = services.find((x) => x.spec.name === service)?.spec.nodeId;
+              return grantsOf(snap?.records, service).map((g) => g.grant).filter((g) => !g.nodeId || g.nodeId === nodeId);
+            }}
+          />
           </div>
         </main>
       </div>
@@ -335,13 +386,29 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
         onUnpin={fleet.unpin}
         onAddAddress={addAddress}
       />
+      {endingDialog}
       <MoveServiceDialog service={moving} snap={snap} state={state} onClose={() => setMoving(null)} onDone={() => fleet.refresh()} />
+      {terminalFor && (
+        <OpenTerminalDialog
+          service={terminalFor.spec.name}
+          containers={terminalFor.spec.components.map((c) => c.name)}
+          onClose={() => setTerminalFor(null)}
+          onOpen={(choice) => {
+            const s = terminalFor;
+            const t = target(s);
+            setTerminalFor(null);
+            if (!t) return void toast.error(`No address for ${s.node?.name ?? "the Node"}`);
+            go({ name: "terminal", service: s.spec.name, view: openTerminal(s.spec.name, t, undefined, choice).key });
+          }}
+        />
+      )}
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && (setRemoving(null), setDeleteData(false), setTyped(""))}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removing?.spec.name}?</AlertDialogTitle>
             <AlertDialogDescription>It stops and its page goes away. Its data stays in its Storage Space unless you also delete it.</AlertDialogDescription>
           </AlertDialogHeader>
+          {removing && <EndsTerminals target={target(removing)} services={[removing.spec.name]} />}
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={deleteData} onCheckedChange={(v) => setDeleteData(v === true)} /> Also delete its data
           </label>
@@ -370,7 +437,8 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
                   await removeService(t, s.spec.name, deleteData);
                   toast(`${s.spec.name} was removed`);
                   forgetService(s.spec.name);
-                  if ((route.name === "page" || route.name === "setup") && route.service === s.spec.name) go({ name: "fleet", tab: "overview" });
+                  closeServiceTerminals(s.spec.name);
+                  if ((route.name === "page" || route.name === "setup" || route.name === "terminal") && route.service === s.spec.name) go({ name: "fleet", tab: "overview" });
                   fleet.refresh();
                 } catch (e) {
                   toast.error(String((e as Error).message ?? e));
@@ -398,6 +466,8 @@ function routeKey(r: ReturnType<typeof useRoute>["route"]) {
       return `service:${r.service}`;
     case "setup":
       return `setup:${r.service}`;
+    case "terminal":
+      return `terminal:${r.service}`;
     case "fleet":
       return `fleet:${r.tab}`;
     default:

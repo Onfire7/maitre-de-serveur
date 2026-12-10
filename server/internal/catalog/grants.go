@@ -127,6 +127,15 @@ func Support(option string) (ok bool, needs string) {
 			// riskier in the meantime.
 			return true, ""
 		}
+		if host == "/dev/kvm" || host == "/dev/fuse" {
+			// ADR 0013: container-selinux lets every container use both
+			// (kvm_device_t, fuse_device_t), and rootful Podman makes the
+			// node inside the container as container_file_t anyway. KVM
+			// is for a Service's own virtual machines; FUSE for
+			// fuse-overlayfs, which a rootless Podman inside needs on a
+			// Pool, since the kernel's overlay cannot use mergerfs.
+			return true, ""
+		}
 		return false, "SELinux letting a container use the device (container-selinux's container_use_devices boolean, off on Fedora, or a narrower rule) set in the Node image, checked on a Node with the device plugged in"
 	case "AddCapability", "Sysctl", "UserNS", "NoNewPrivileges":
 		return true, ""
@@ -146,7 +155,23 @@ func Support(option string) (ok bool, needs string) {
 		return true, ""
 	case "PodmanArgs", "GlobalArgs":
 		return false, "nothing in Maître can check raw Podman arguments; ask for the specific capability, device or folder instead, or teach protect.go the Quadlet key that says it"
-	case "SecurityLabelDisable", "SecurityLabelType", "SecurityLabelLevel", "SecurityLabelFileType", "SecurityLabelNested", "SeccompProfile", "Mask", "Unmask":
+	case "Unmask":
+		if value == "/sys/fs/cgroup" {
+			// ADR 0013: the container's own cgroup namespace, writable,
+			// so it can delegate a subtree to a rootless Podman inside.
+			// The Node runs it under maitre_nested_container_t
+			// (services.NestedLabelType); the kernel still refuses
+			// writes to the namespace root's own limits.
+			return true, ""
+		}
+		return false, "a design for weakening SELinux or seccomp per Service (Unmask=" + value + "); only Unmask=/sys/fs/cgroup is supported"
+	case "SecurityLabelNested":
+		// ADR 0013: not needed. A rootless Podman inside a container
+		// runs with SELinux off for its own containers, which stay
+		// inside the outer container's label; label=nested instead
+		// left Nix unable to open a terminal under enforcing.
+		return false, "no support for it: a Podman inside the container runs without SecurityLabelNested (ADR 0013), so remove the option"
+	case "SecurityLabelDisable", "SecurityLabelType", "SecurityLabelLevel", "SecurityLabelFileType", "SeccompProfile", "Mask":
 		return false, "a design for weakening SELinux or seccomp per Service (" + key + ")"
 	case "Mount":
 		return false, "protect.go to classify this kind of mount (" + value + ")"
