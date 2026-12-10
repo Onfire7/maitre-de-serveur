@@ -48,9 +48,12 @@ func runPoolUp(args []string) error {
 	}
 	defer db.Close()
 	sm := storage.New(db, nil)
-	if _, err := sm.AdoptInternal(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "pool-up: built-in drive:", err)
-	}
+	// The Installer's data partition is not adopted here. It was, and on a
+	// Node's first boot this runs before the agent has given the Node its
+	// letter or read the Installer's Pool flag, so the built-in Drive was
+	// recorded as "Internal" and tagged no-pool whatever the flag said
+	// (issue 30). The agent adopts it; from the second boot on it has a
+	// record and is mounted here like any other Drive.
 	_, errs := sm.MountAll(ctx)
 	for _, e := range errs {
 		fmt.Fprintln(os.Stderr, "pool-up:", e)
