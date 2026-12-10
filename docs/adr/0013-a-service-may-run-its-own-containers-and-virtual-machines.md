@@ -19,6 +19,8 @@ The Node's render adds `SecurityLabelType=maitre_nested_container_t` to a contai
 
 **A writable cgroup namespace cannot raise the Service's limits.** The kernel refuses writes to the namespace root's own resource files from inside the namespace, even for root, and even with SELinux permissive. Only `cgroup.procs`, `cgroup.threads` and `cgroup.subtree_control` are writable there. A `Memory=` set on the Service holds, and the Podman inside can only divide what the Service has.
 
+**A fresh `/proc` stays refused, so Nix inside builds without its sandbox.** Added 2026-12-10 (issue 30). Nix tests at startup whether it can mount a new `/proc` in a user and PID namespace of its own. Under `maitre_nested_container_t`, as under `container_t`, SELinux denies it (`{ mount }` on `proc_t:filesystem`), and Nix turns its build sandbox off; builds still work. The rule is not added, because it would not give Nix its sandbox. Tried on Boulder with SELinux off for the container (`label=disable`): the kernel itself refuses the mount, "Operation not permitted", while Podman's masks cover parts of `/proc`. It allows the mount only with every mask removed as well (`unmask=ALL`), which uncovers `/proc/kcore`, `/proc/keys` and a writable `/proc/sys` in the Service. That is a much wider grant than this ADR's, for one program's sandbox inside a container that already confines it. The Podman inside is not affected: it starts containers without that mount and was never seen denied it. The denial stays in the kernel's journal each time Nix starts.
+
 ## Considered options
 
 - **`container_manage_cgroup` on.** One line in the image, but every container on every Node could then manage its cgroups.
