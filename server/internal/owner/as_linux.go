@@ -22,15 +22,23 @@ import (
 // thread of its own, which exits with it instead of going back to the
 // pool. Child processes fn starts inherit them; set SysProcAttr.Credential
 // on those anyway (Credential) to be explicit.
-func As(id uint32, fn func() error) error {
+func As(id uint32, fn func() error) error { return AsGroup(id, 0, fn) }
+
+// AsGroup is As in the group of another owner (0: id's own): a move
+// between Spaces reads the source as the destination's owner and the
+// source owner's group, as its rsync does (decision 333).
+func AsGroup(id, gid uint32, fn func() error) error {
 	if id == 0 || os.Geteuid() != 0 {
 		return fn()
+	}
+	if gid == 0 {
+		gid = id
 	}
 	done := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread()
 		// No UnlockOSThread: the thread is discarded when this returns.
-		if err := become(id); err != nil {
+		if err := become(id, gid); err != nil {
 			done <- err
 			return
 		}
@@ -39,20 +47,20 @@ func As(id uint32, fn func() error) error {
 	return <-done
 }
 
-func become(id uint32) error {
+func become(id, gid uint32) error {
 	// Raw syscalls: they change this thread only, where the libc and Go
 	// wrappers change every thread of the process.
 	if _, _, e := unix.RawSyscall(unix.SYS_SETGROUPS, 0, 0, 0); e != 0 {
 		return fmt.Errorf("setgroups: %w", e)
 	}
-	unix.RawSyscall(unix.SYS_SETFSGID, uintptr(id), 0, 0)
+	unix.RawSyscall(unix.SYS_SETFSGID, uintptr(gid), 0, 0)
 	unix.RawSyscall(unix.SYS_SETFSUID, uintptr(id), 0, 0)
 	// setfsuid and setfsgid report the previous value, never an error;
 	// asking with an invalid id returns the current one without a change.
 	cur, _, _ := unix.RawSyscall(unix.SYS_SETFSUID, ^uintptr(0), 0, 0)
 	curg, _, _ := unix.RawSyscall(unix.SYS_SETFSGID, ^uintptr(0), 0, 0)
-	if uint32(cur) != id || uint32(curg) != id {
-		return fmt.Errorf("could not act as owner %d", id)
+	if uint32(cur) != id || uint32(curg) != gid {
+		return fmt.Errorf("could not act as owner %d in group %d", id, gid)
 	}
 	return nil
 }

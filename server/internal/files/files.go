@@ -1100,7 +1100,7 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 	j.mu.Unlock()
 	// Check the copy before the original goes (decision 331).
 	j.begin(phaseVerifying)
-	if err := m.verify(ctx, j, src, dst, as); err != nil {
+	if err := m.verify(ctx, j, src, dst, as, from); err != nil {
 		return err
 	}
 	j.finish(phaseVerifying)
