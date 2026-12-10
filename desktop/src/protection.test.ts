@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { FleetNodeStatusSchema, type FleetNodeStatus } from "@/gen/maitre/v1/node_pb";
 import { DriveRecordSchema, DriveSchema, SpaceSchema } from "@/gen/maitre/v1/storage_pb";
-import { coverage, heldParity, maxCopies, nextSync, scheduleWords } from "./protection";
+import { coverage, heldParity, maxCopies, nextSync, parityFailure, scheduleWords } from "./protection";
 
 const spaces = [
   create(SpaceSchema, { spaceId: "media", name: "Media", requireTags: ["hdd"], parityLevel: 1, spanNodes: true, priority: 10 }),
@@ -40,6 +40,22 @@ describe("coverage", () => {
     const m = coverage(spaces[0], "A", spaces, drives, missing, "Alder")!;
     expect(m.word).toBe("Drive missing");
     expect(m.why).toContain("Atlas stopped answering");
+  });
+  it("says a first parity update that failed is not protection (issue 34)", () => {
+    const failed = st({ parity: { parityDriveIds: ["ap"], lastSyncUnixMs: 0n, job: "", progress: 0, held: "", missingDriveIds: [], lastError: "sync of level 1: snapraid sync: exit status 1: 2250 file errors" } });
+    const c = coverage(spaces[0], "A", spaces, drives, failed, "Alder")!;
+    expect(c.word).toBe("Not protected");
+    expect(c.why).toBe("The first parity update failed on Alder, so there is no parity yet");
+    expect(parityFailure(failed.parity)).toEqual({ title: "first parity update failed", detail: "sync of level 1: snapraid sync: exit status 1: 2250 file errors" });
+    // While it is tried again, the Space is building parity as before.
+    const again = st({ parity: { ...failed.parity!, job: "sync", progress: 0.1 } });
+    expect(coverage(spaces[0], "A", spaces, drives, again, "Alder")!.word).toBe("Building parity");
+    expect(parityFailure(again.parity)).toBeUndefined();
+    // After a sync that worked, a failure leaves the older parity in place.
+    const later = st({ parity: { ...failed.parity!, lastSyncUnixMs: 5n, lastError: "scrub of level 1: snapraid scrub: exit status 1" } });
+    expect(coverage(spaces[0], "A", spaces, drives, later, "Alder")!.word).toBe("Protected");
+    expect(parityFailure(later.parity)!.title).toBe("check for damage failed");
+    expect(parityFailure(st({}).parity)).toBeUndefined();
   });
   it("treats a Mirrored Space by its disks, and Off as off", () => {
     expect(coverage(spaces[2], "B", spaces, drives, st({}), "Basalt")!.word).toBe("Protected");

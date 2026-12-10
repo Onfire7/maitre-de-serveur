@@ -1,7 +1,10 @@
 package parity
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -33,6 +36,10 @@ type fakeRunner struct {
 	formatted bool
 	label     string
 	diff      string
+	// What `snapraid sync` and `snapraid diff` print and how they end.
+	syncOut string
+	syncErr error
+	diffErr error
 }
 
 func (f *fakeRunner) Run(_ context.Context, name string, args ...string) (string, error) {
@@ -50,7 +57,10 @@ func (f *fakeRunner) Run(_ context.Context, name string, args ...string) (string
 		f.formatted, f.label = true, args[2]
 	case "snapraid":
 		if len(args) >= 3 && args[2] == "diff" {
-			return f.diff, nil
+			return f.diff, f.diffErr
+		}
+		if len(args) >= 3 && args[2] == "sync" {
+			return f.syncOut, f.syncErr
 		}
 	}
 	return "", nil
@@ -350,6 +360,155 @@ func TestSyncGuards(t *testing.T) {
 	m2.load()
 	if m2.state.LastSync != m.state.LastSync || m2.state.LastScrub == 0 {
 		t.Fatal("state not kept")
+	}
+}
+
+// Issue 34: SnapRAID's own words survive a failure. An abort is followed
+// by a backtrace that asks for addr2line once per frame, and a sync over
+// files that change names thousands of them, three lines each.
+func TestFailureKeepsWhatSnapraidSaid(t *testing.T) {
+	ctx := context.Background()
+	m, st, run, mounted := setup(t)
+	var journal bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&journal, nil))
+	addParity(t, st, "p1")
+	mounted["p1"] = true
+	os.MkdirAll(filepath.Join(m.Mounts, "p1"), 0o755)
+
+	abort := "Loading state from /drives/b1/.maitre/snapraid/level1.content...\nScanning...\n" +
+		"Internal inode '5512' inconsistency for file '/drives/b1/olddata/overlay2/x' already present\n"
+	for i := 0; i < 12; i++ {
+		abort += fmt.Sprintf("[bt] %02d: snapraid(+0x1f2a) [0x55d0]\nsh: line 1: addr2line: command not found\nexit:127\n", i)
+	}
+	abort += "Please report this error to the SnapRAID Forum:\nhttps://sourceforge.net/p/snapraid/discussion/1677233/\n"
+	run.syncOut, run.syncErr = abort, errors.New("signal: aborted (core dumped)")
+	err := m.Sync(ctx, true)
+	if err == nil {
+		t.Fatal("the sync did not fail")
+	}
+	last := m.Status(ctx).GetLastError()
+	if !strings.Contains(last, "sync of level 1: snapraid sync: signal: aborted (core dumped)") || !strings.HasSuffix(last, "Internal inode '5512' inconsistency for file '/drives/b1/olddata/overlay2/x' already present") {
+		t.Fatalf("an abort's reason was lost: %q", last)
+	}
+	if strings.Contains(last, "addr2line") || strings.Contains(last, "[bt]") {
+		t.Fatalf("the backtrace was kept: %q", last)
+	}
+	if !strings.Contains(journal.String(), "Internal inode '5512' inconsistency") || strings.Contains(journal.String(), "addr2line") {
+		t.Fatalf("journal: %s", journal.String())
+	}
+
+	// Thousands of file errors: the ending says how many, the digest which.
+	journal.Reset()
+	var many strings.Builder
+	many.WriteString("Scanning...\n")
+	for i := 0; i < 400; i++ {
+		fmt.Fprintf(&many, "WARNING! Ignoring special 'character-device' file '/drives/b1/olddata/overlay2/%d/dev/null'\n", i)
+	}
+	for i := 0; i < 2250; i++ {
+		fmt.Fprintf(&many, "Missing file '/drives/b1/media/%d.mkv'.\nWARNING! You cannot modify data disk during a sync.\nRerun the sync command when finished.\n", i)
+	}
+	many.WriteString("100% completed, 81234 MB accessed in 2:11\n\n    2250 file errors\n       0 io errors\n       0 data errors\nWARNING! Unexpected file errors!\n")
+	run.syncOut, run.syncErr = many.String(), errors.New("exit status 1")
+	if err := m.Sync(ctx, true); err == nil {
+		t.Fatal("the sync did not fail")
+	}
+	last = m.Status(ctx).GetLastError()
+	for _, want := range []string{"2250 file errors / 0 io errors / 0 data errors / WARNING! Unexpected file errors!", "Missing file '/drives/b1/media/0.mkv'. (2250 times)", "WARNING! You cannot modify data disk during a sync. (2250 times)"} {
+		if !strings.Contains(last, want) {
+			t.Fatalf("missing %q in %q", want, last)
+		}
+	}
+	if len(last) > 2000 {
+		t.Fatalf("the Console is sent %d bytes of error", len(last))
+	}
+	if !strings.Contains(journal.String(), "Ignoring special 'character-device' file '/drives/b1/olddata/overlay2/0/dev/null' (and 399 more like it)") {
+		t.Fatalf("journal: %s", journal.String())
+	}
+	if m.Status(ctx).GetLastSyncUnixMs() != 0 {
+		t.Fatal("a failed sync counted as one")
+	}
+
+	// A sync that was stopped is not a failure to report.
+	run.syncOut, run.syncErr = "", context.Canceled
+	_ = m.Sync(ctx, true)
+	if got := m.Status(ctx).GetLastError(); got != last {
+		t.Fatalf("a stopped sync replaced the error: %q", got)
+	}
+
+	// A sync that works clears it.
+	run.syncOut, run.syncErr = "Everything OK\n", nil
+	if err := m.Sync(ctx, true); err != nil || m.Status(ctx).GetLastError() != "" {
+		t.Fatalf("after a good sync: %v, %q", err, m.Status(ctx).GetLastError())
+	}
+}
+
+// Issue 34: the hourly count ran `snapraid diff` and dropped its failure.
+func TestDiffFailureIsLogged(t *testing.T) {
+	ctx := context.Background()
+	m, st, run, mounted := setup(t)
+	var journal bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&journal, nil))
+	addParity(t, st, "p1")
+	mounted["p1"] = true
+	// A first sync that never finished: every file is a line of its own.
+	var out strings.Builder
+	for i := 0; i < 5000; i++ {
+		fmt.Fprintf(&out, "add media/%d.mkv\n", i)
+	}
+	out.WriteString("Path too long '/drives/b1/olddata/overlay2/deep'\nsh: line 1: addr2line: command not found\n")
+	run.diff, run.diffErr = out.String(), errors.New("signal: aborted (core dumped)")
+	m.countUnprotected(ctx)
+	if got := journal.String(); !strings.Contains(got, "counting unprotected files") || !strings.Contains(got, "Path too long") || strings.Contains(got, "media/17.mkv") || strings.Contains(got, "addr2line") {
+		t.Fatalf("journal: %s", got)
+	}
+	// With differences, diff ends with status 2 and its summary counts.
+	journal.Reset()
+	run.diff, run.diffErr = "add media/a.mkv\n   100 equal\n     3 added\n     1 removed\n     2 updated\n", errors.New("exit status 2")
+	m.countUnprotected(ctx)
+	// Two arrays (levels 1 and 2), six files each.
+	if got := m.Status(ctx).GetUnprotectedFiles(); got != 12 || journal.Len() != 0 {
+		t.Fatalf("unprotected %d, journal %q", got, journal.String())
+	}
+}
+
+// The path a Node takes: a real process, here a script named snapraid.
+// SnapRAID's fatal line goes to stderr and its backtrace asks a shell for
+// addr2line; diff ends with status 2 when there are differences.
+func TestRealCommandOutput(t *testing.T) {
+	ctx := context.Background()
+	m, st, _, mounted := setup(t)
+	addParity(t, st, "p1")
+	mounted["p1"] = true
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case "$3" in
+diff)
+	echo "add media/a.mkv"
+	echo "     100 equal"
+	echo "       1 added"
+	exit 2;;
+sync)
+	echo "Scanning..."
+	echo "Internal inconsistency in path for file '/x/y' matching and already present" >&2
+	for i in 1 2 3 4 5 6 7; do echo "sh: line 1: addr2line: command not found" >&2; done
+	kill -ABRT $$;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "snapraid"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	m.Run = storage.ExecRunner{}
+	if _, err := m.WriteConfigs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c, err := m.diff(ctx, 1)
+	if err != nil || c.equal != 100 || c.added != 1 {
+		t.Fatalf("diff: %+v, %v", c, err)
+	}
+	err = m.snapraid(ctx, 1, nil, "sync")
+	if err == nil || !strings.Contains(err.Error(), "signal: aborted") || !strings.HasSuffix(err.Error(), "Scanning... / Internal inconsistency in path for file '/x/y' matching and already present") {
+		t.Fatalf("sync: %v", err)
 	}
 }
 

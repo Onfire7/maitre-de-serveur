@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -674,7 +675,10 @@ func (m *Manager) Schedule(ctx context.Context) {
 				if every == 0 {
 					every = 7
 				}
-				if m.state.Held == "" && now.Sub(time.UnixMilli(m.state.LastScrub)) >= time.Duration(every)*24*time.Hour {
+				// An array that has never finished a sync has nothing to
+				// scrub; trying would put "The array appears to be empty"
+				// over the reason the sync failed.
+				if m.state.LastSync != 0 && m.state.Held == "" && now.Sub(time.UnixMilli(m.state.LastScrub)) >= time.Duration(every)*24*time.Hour {
 					if err := m.Scrub(ctx, int(sched.GetScrubPercent())); err != nil {
 						m.log.Warn("scheduled scrub", "err", err)
 					}
@@ -743,11 +747,8 @@ func (m *Manager) Sync(ctx context.Context, force bool) error {
 		}
 	}
 	for _, a := range arrays {
-		if err := m.snapraid(ctx, a.Level, "sync"); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("sync of level %d: %v", a.Level, err)
-			m.mu.Unlock()
-			m.save()
+		if err := m.snapraid(ctx, a.Level, nil, "sync"); err != nil {
+			m.failed(fmt.Sprintf("sync of level %d", a.Level), err)
 			return err
 		}
 	}
@@ -789,6 +790,7 @@ func (m *Manager) guard(ctx context.Context, a Array) string {
 	}
 	diff, err := m.diff(ctx, a.Level)
 	if err != nil {
+		m.warn("parity check before the sync", err)
 		return ""
 	}
 	total := diff.equal + diff.removed + diff.updated + diff.moved + diff.copied + diff.restored
@@ -802,16 +804,21 @@ type diffCounts struct{ equal, added, removed, updated, moved, copied, restored 
 
 var diffRe = regexp.MustCompile(`^\s*(\d+)\s+(equal|added|removed|updated|moved|copied|restored)\b`)
 
+// changeRe is one line of `snapraid diff` per changed file. A first sync
+// that never finished lists every file of the array this way, so the
+// lines are passed over, not kept.
+var changeRe = regexp.MustCompile(`^(add|remove|update|move|copy|restore) `)
+
 // diff runs `snapraid diff` and reads its summary.
 func (m *Manager) diff(ctx context.Context, level int) (diffCounts, error) {
 	var c diffCounts
-	out, err := m.Run.Run(ctx, "snapraid", "-c", m.configPath(level), "diff")
-	// Exit status 2 means "there are differences"; the summary is printed anyway.
-	for _, line := range strings.Split(out, "\n") {
+	summary := false
+	err := m.snapraid(ctx, level, func(line string) bool {
 		mm := diffRe.FindStringSubmatch(line)
 		if mm == nil {
-			continue
+			return changeRe.MatchString(line)
 		}
+		summary = true
 		n, _ := strconv.Atoi(mm[1])
 		switch mm[2] {
 		case "equal":
@@ -829,8 +836,10 @@ func (m *Manager) diff(ctx context.Context, level int) (diffCounts, error) {
 		case "restored":
 			c.restored = n
 		}
-	}
-	if err != nil && c.equal == 0 && c.added == 0 && c.removed == 0 && c.updated == 0 {
+		return true
+	}, "diff")
+	// Exit status 2 means "there are differences"; the summary is printed anyway.
+	if err != nil && !summary {
 		return c, err
 	}
 	return c, nil
@@ -850,9 +859,14 @@ func (m *Manager) countUnprotected(ctx context.Context) {
 	}
 	var n int
 	for _, a := range arrays {
-		if d, err := m.diff(ctx, a.Level); err == nil {
-			n += d.added + d.removed + d.updated
+		d, err := m.diff(ctx, a.Level)
+		if err != nil {
+			if ctx.Err() == nil {
+				m.warn("counting unprotected files", err)
+			}
+			continue
 		}
+		n += d.added + d.removed + d.updated
 	}
 	m.mu.Lock()
 	m.state.Unprotected = uint32(n)
@@ -875,11 +889,8 @@ func (m *Manager) Scrub(ctx context.Context, percent int) error {
 	defer end()
 	ctx = joined(ctx, jctx)
 	for _, a := range arrays {
-		if err := m.snapraid(ctx, a.Level, "scrub", "-p", strconv.Itoa(percent), "-o", "10"); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("scrub of level %d: %v", a.Level, err)
-			m.mu.Unlock()
-			m.save()
+		if err := m.snapraid(ctx, a.Level, nil, "scrub", "-p", strconv.Itoa(percent), "-o", "10"); err != nil {
+			m.failed(fmt.Sprintf("scrub of level %d", a.Level), err)
 			return err
 		}
 	}
@@ -914,11 +925,8 @@ func (m *Manager) Fix(ctx context.Context, driveID string) error {
 		if !in {
 			continue
 		}
-		if err := m.snapraid(ctx, a.Level, "fix", "-d", Name(&rec)); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("rebuild of %s: %v", rec.GetName(), err)
-			m.mu.Unlock()
-			m.save()
+		if err := m.snapraid(ctx, a.Level, nil, "fix", "-d", Name(&rec)); err != nil {
+			m.failed("rebuild of "+rec.GetName(), err)
 			return err
 		}
 	}
@@ -932,14 +940,45 @@ func (m *Manager) Fix(ctx context.Context, driveID string) error {
 var percentRe = regexp.MustCompile(`^\s*(\d+)%`)
 
 // snapraid runs one command on one array at idle priority, following its
-// progress lines.
-func (m *Manager) snapraid(ctx context.Context, level int, verb string, extra ...string) error {
+// progress lines. each, when given, is shown every other line and says
+// whether it took it; what it leaves is kept as a digest (said), which a
+// failure carries.
+func (m *Manager) snapraid(ctx context.Context, level int, each func(line string) bool, verb string, extra ...string) error {
 	args := []string{"-c", m.configPath(level), verb}
 	args = append(args, extra...)
+	heard := &said{}
+	line := func(line string) {
+		if mm := percentRe.FindStringSubmatch(line); mm != nil {
+			p, _ := strconv.Atoi(mm[1])
+			m.mu.Lock()
+			m.progress = float64(p) / 100
+			m.mu.Unlock()
+			return
+		}
+		if each != nil && each(line) {
+			return
+		}
+		heard.add(line)
+	}
+	fail := func(err error) error {
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return &failure{verb: verb, err: err, said: heard}
+	}
 	if _, ok := m.Run.(storage.ExecRunner); !ok {
-		// Tests: the fake runner sees the same arguments, no progress.
-		_, err := m.Run.Run(ctx, "snapraid", args...)
-		return err
+		// Tests: the fake runner sees the same arguments, and what it
+		// answers is read as the command's output would be.
+		out, err := m.Run.Run(ctx, "snapraid", args...)
+		sc := bufio.NewScanner(strings.NewReader(out))
+		sc.Split(scanLinesOrCR)
+		for sc.Scan() {
+			line(sc.Text())
+		}
+		return fail(err)
 	}
 	name := "snapraid"
 	if m.Nice {
@@ -958,30 +997,157 @@ func (m *Manager) snapraid(ctx context.Context, level int, verb string, extra ..
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	sc.Split(scanLinesOrCR)
-	var tail []string
 	for sc.Scan() {
-		line := sc.Text()
-		if mm := percentRe.FindStringSubmatch(line); mm != nil {
-			p, _ := strconv.Atoi(mm[1])
-			m.mu.Lock()
-			m.progress = float64(p) / 100
-			m.mu.Unlock()
-			continue
-		}
-		if t := strings.TrimSpace(line); t != "" {
-			tail = append(tail, t)
-			if len(tail) > 5 {
-				tail = tail[1:]
-			}
-		}
+		line(sc.Text())
 	}
-	if err := cmd.Wait(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("snapraid %s: %w: %s", verb, err, strings.Join(tail, " / "))
+	// A line past the scanner's limit ends the scan: read on, so the
+	// command is never left blocked on a full pipe.
+	_, _ = io.Copy(io.Discard, out)
+	err = cmd.Wait()
+	// `snapraid diff` ends with status 2 when it found differences.
+	var exit *exec.ExitError
+	if verb == "diff" && errors.As(err, &exit) && exit.ExitCode() == 2 {
+		err = nil
 	}
-	return nil
+	return fail(err)
+}
+
+// failure is a SnapRAID command that ended badly, with what it said.
+type failure struct {
+	verb string
+	err  error
+	said *said
+}
+
+func (f *failure) Error() string {
+	if s := f.said.short(); s != "" {
+		return fmt.Sprintf("snapraid %s: %v: %s", f.verb, f.err, s)
+	}
+	return fmt.Sprintf("snapraid %s: %v", f.verb, f.err)
+}
+
+func (f *failure) Unwrap() error { return f.err }
+
+// warn logs a failed command with everything it said, which the error's
+// own text only summarises.
+func (m *Manager) warn(what string, err error) {
+	var f *failure
+	if errors.As(err, &f) {
+		m.log.Warn(what, "err", f.err, "said", f.said.long())
+		return
+	}
+	m.log.Warn(what, "err", err)
+}
+
+// failed records why a sync, scrub or rebuild failed, for the Console,
+// and logs all of it. One that was stopped (a restart, a cancel) did not
+// fail: the next run takes it up again.
+func (m *Manager) failed(what string, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	m.mu.Lock()
+	m.state.LastError = fmt.Sprintf("%s: %v", what, err)
+	m.mu.Unlock()
+	m.save()
+	m.warn(what, err)
+}
+
+// Limits on what is kept of a command's output: a sync can report tens of
+// thousands of files, one line or three for each.
+const (
+	saidKinds = 64  // different kinds of line
+	saidLast  = 5   // lines kept from the end, as they were said
+	saidWidth = 400 // characters kept of one line
+)
+
+// said is a digest of a SnapRAID command's output, small whatever the
+// command printed. Lines that differ only in the names and numbers they
+// carry are one kind, kept as its first line and a count; the last few
+// lines are kept as they were, because SnapRAID ends with its verdict.
+type said struct {
+	kinds []*saidKind
+	by    map[string]*saidKind
+	other int
+	last  []string
+}
+
+type saidKind struct {
+	first string
+	n     int
+}
+
+var (
+	// noiseRe is the backtrace SnapRAID prints before it aborts. It shells
+	// out to addr2line for each frame, which a Node does not have, and the
+	// answers bury the one line that says what went wrong.
+	noiseRe = regexp.MustCompile(`addr2line|^\[bt\]|^(exit|signal):\d+$|^Stacktrace of |^Please report this error|sourceforge\.net/p/snapraid`)
+	quoteRe = regexp.MustCompile(`'[^']*'`)
+	digitRe = regexp.MustCompile(`\d+`)
+)
+
+func (s *said) add(line string) {
+	line = strings.TrimSpace(line)
+	if line == "" || noiseRe.MatchString(line) {
+		return
+	}
+	if len(line) > saidWidth {
+		line = strings.ToValidUTF8(line[:saidWidth], "") + "…"
+	}
+	s.last = append(s.last, line)
+	if len(s.last) > saidLast {
+		s.last = s.last[1:]
+	}
+	key := digitRe.ReplaceAllString(quoteRe.ReplaceAllString(line, "''"), "0")
+	if k := s.by[key]; k != nil {
+		k.n++
+		return
+	}
+	if len(s.kinds) >= saidKinds {
+		s.other++
+		return
+	}
+	if s.by == nil {
+		s.by = map[string]*saidKind{}
+	}
+	k := &saidKind{first: line, n: 1}
+	s.by[key] = k
+	s.kinds = append(s.kinds, k)
+}
+
+// short is one line for the Console: how the command ended, then the
+// lines it repeated most, which a long run's ending does not name.
+func (s *said) short() string {
+	out := strings.Join(s.last, " / ")
+	top := append([]*saidKind(nil), s.kinds...)
+	sort.SliceStable(top, func(i, j int) bool { return top[i].n > top[j].n })
+	var most []string
+	for _, k := range top {
+		if k.n < 2 || len(most) == 3 {
+			break
+		}
+		most = append(most, fmt.Sprintf("%s (%d times)", k.first, k.n))
+	}
+	if len(most) > 0 {
+		out += ". Most repeated: " + strings.Join(most, " / ")
+	}
+	return out
+}
+
+// long is every kind of line in the order it first came, for the journal.
+func (s *said) long() string {
+	var b strings.Builder
+	for _, k := range s.kinds {
+		b.WriteString(k.first)
+		if k.n > 1 {
+			fmt.Fprintf(&b, " (and %d more like it)", k.n-1)
+		}
+		b.WriteByte('\n')
+	}
+	if s.other > 0 {
+		fmt.Fprintf(&b, "(%d more lines of other kinds)\n", s.other)
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func scanLinesOrCR(data []byte, atEOF bool) (advance int, token []byte, err error) {

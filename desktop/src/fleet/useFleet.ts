@@ -10,6 +10,7 @@ import { NodeService, FleetNodeStatusSchema, type FleetNodeStatus, type SyncGap 
 import { NodeSchema, FleetSchema, GrantSchema, TrustedDeviceSchema, UpdatePolicySchema, type Record as Rec, type Node, type TrustedDevice, type UpdatePolicy } from "@/gen/maitre/v1/fleet_pb";
 import { ServiceService, ServiceSpecSchema, type ServiceSpec, type ServiceStatus } from "@/gen/maitre/v1/service_pb";
 import { SpaceSchema, DriveRecordSchema, type Space, type DriveRecord } from "@/gen/maitre/v1/storage_pb";
+import { parityFailure } from "@/protection";
 import { transportFor, type Target } from "@/transport";
 import { type KnownNode } from "@/state";
 import { allPicks, attemptKey, pickAnchor, type AnchorPick } from "./anchor";
@@ -316,7 +317,8 @@ export function nodeWord(n: NodeStatus | undefined, now: number): NodeWord {
   if (n.updateState === 2 || n.updateState === 4) return "Updating";
   // A peer that answered with errors (ADR 0007) needs attention; it is
   // still reachable, and still updatable.
-  if (n.updateState === 3 || n.lastRollback || n.metrics?.poolFallback || n.problems.length > 0) return "Attention";
+  // So does a parity update that was held or that failed (ADR 0009).
+  if (n.updateState === 3 || n.lastRollback || n.metrics?.poolFallback || n.problems.length > 0 || n.parity?.held || parityFailure(n.parity)) return "Attention";
   return "Healthy";
 }
 
