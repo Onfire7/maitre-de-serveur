@@ -44,6 +44,14 @@ describe("install sheet access (287)", () => {
     expect(install().disabled).toBe(true);
     fireEvent.click(within(sheet).getByRole("checkbox"));
     expect(install().disabled).toBe(false);
+    // Decision 332: it can answer at further addresses, none of them twice.
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add another address" }));
+    const second = within(sheet).getByLabelText("Address 2") as HTMLInputElement;
+    fireEvent.change(second, { target: { value: "Notes.example.com" } });
+    expect(within(sheet).getByText("notes.example.com is here already.")).toBeTruthy();
+    expect(install().disabled).toBe(true);
+    fireEvent.change(second, { target: { value: "www.notes.example.com" } });
+    expect(install().disabled).toBe(false);
     fireEvent.click(install());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 5000 });
 

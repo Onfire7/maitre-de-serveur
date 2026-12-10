@@ -15,8 +15,8 @@ import (
 func DirectPages(spec *maitrev1.ServiceSpec) []direct.Page {
 	var out []direct.Page
 	for _, p := range pagesOf(spec) {
-		exposure, host := PageExposure(spec, p)
-		out = append(out, direct.Page{Name: PageHost(spec, p), Exposure: exposure, PublicHost: host, HostPort: p.GetHostPort()})
+		exposure, hosts := PageExposure(spec, p)
+		out = append(out, direct.Page{Name: PageHost(spec, p), Exposure: exposure, PublicHosts: hosts, HostPort: p.GetHostPort()})
 	}
 	return out
 }
@@ -81,13 +81,50 @@ func PageByName(spec *maitrev1.ServiceSpec, name string) *maitrev1.ServicePage {
 	return nil
 }
 
-// PageExposure is the level a Page is reachable at: its own, else the
-// Service's.
-func PageExposure(spec *maitrev1.ServiceSpec, page *maitrev1.ServicePage) (exposure, publicHost string) {
+// PageExposure is the level a Page is reachable at, its own or else the
+// Service's, and for "direct" the host names it answers at, its main one
+// first (decision 332).
+func PageExposure(spec *maitrev1.ServiceSpec, page *maitrev1.ServicePage) (exposure string, publicHosts []string) {
 	if page.GetExposure() != "" {
-		return page.GetExposure(), page.GetPublicHost()
+		return page.GetExposure(), direct.Clean(page.GetPublicHost(), page.GetMorePublicHosts())
 	}
-	return spec.GetExposure(), spec.GetPublicHost()
+	return spec.GetExposure(), direct.Clean(spec.GetPublicHost(), spec.GetMorePublicHosts())
+}
+
+// hostsTaken is every public host name already answered by something
+// other than one level of one Service (page "" is the Service's own
+// level), to what holds it. spec is that Service as it is about to be,
+// others the Fleet's Services as stored.
+func hostsTaken(others []*maitrev1.ServiceSpec, spec *maitrev1.ServiceSpec, page string) map[string]string {
+	taken := map[string]string{}
+	add := func(by, exposure, main string, more []string) {
+		if exposure != direct.Exposure {
+			return
+		}
+		for _, h := range direct.Clean(main, more) {
+			if taken[h] == "" {
+				taken[h] = by
+			}
+		}
+	}
+	for _, o := range others {
+		if o.GetName() == spec.GetName() {
+			continue
+		}
+		add(o.GetName(), o.GetExposure(), o.GetPublicHost(), o.GetMorePublicHosts())
+		for _, p := range o.GetPages() {
+			add(o.GetName(), p.GetExposure(), p.GetPublicHost(), p.GetMorePublicHosts())
+		}
+	}
+	if page != "" {
+		add(spec.GetName(), spec.GetExposure(), spec.GetPublicHost(), spec.GetMorePublicHosts())
+	}
+	for _, p := range spec.GetPages() {
+		if p.GetName() != page {
+			add(spec.GetName()+"'s Page "+p.GetName(), p.GetExposure(), p.GetPublicHost(), p.GetMorePublicHosts())
+		}
+	}
+	return taken
 }
 
 // validatePages checks a Service's Pages: names, ports, the component each
@@ -106,7 +143,7 @@ func validatePages(spec *maitrev1.ServiceSpec) error {
 			return fmt.Errorf("two pages named %q", p.GetName())
 		case p.GetPort() == 0 || p.GetPort() > 65535:
 			return fmt.Errorf("page %s: port %d is out of range", p.GetName(), p.GetPort())
-		case strings.ContainsAny(p.GetPath()+p.GetHealthHttp()+p.GetLabel()+p.GetPublicHost(), "\n\r\x00"):
+		case strings.ContainsAny(p.GetPath()+p.GetHealthHttp()+p.GetLabel()+p.GetPublicHost()+strings.Join(p.GetMorePublicHosts(), ""), "\n\r\x00"):
 			return fmt.Errorf("page %s has a line break", p.GetName())
 		case isMulti(spec) && !comps[p.GetComponent()]:
 			return fmt.Errorf("page %s: component %q is not a component of %s", p.GetName(), p.GetComponent(), spec.GetName())

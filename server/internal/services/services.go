@@ -74,6 +74,9 @@ type Config struct {
 	// AtHome says whether a Page's domain address works from the home
 	// network too (decision 329); nil reports nothing.
 	AtHome func(name string) string
+	// PublicHosts reports every host name a Page at the user's domain
+	// answers at, its main one first (decision 332); nil reports none.
+	PublicHosts func(name string) []direct.HostStatus
 	// Forward reports the router port forwarding a Service depends on
 	// (decision 115); nil when the Node does no port mapping.
 	Forward func(name string) string
@@ -242,11 +245,11 @@ func (m *Manager) Install(ctx context.Context, in *maitrev1.ServiceSpec) (*maitr
 	}
 	// Decision 287: a Service can be installed with any of the four kinds
 	// of access, checked as SetExposure checks a change.
-	host, err := m.checkExposure(ctx, spec.GetName(), spec, spec.GetExposure(), spec.GetPublicHost())
+	host, more, err := m.checkExposure(ctx, "", spec, spec.GetExposure(), spec.GetPublicHost(), spec.GetMorePublicHosts())
 	if err != nil {
 		return nil, err
 	}
-	spec.PublicHost = host
+	spec.PublicHost, spec.MorePublicHosts = host, more
 	spec.NodeId = m.store.NodeID()
 	spec.CreatedUnixMs = time.Now().UnixMilli()
 	// Volume Spaces come from the Console (decision 107); missing ones take
@@ -1353,17 +1356,19 @@ var settingKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 
 // SetExposure changes where a Service is reachable. Infrastructure
 // Services never go public (the plan's rule: they bind the Node itself).
-func (m *Manager) SetExposure(ctx context.Context, name, exposure, publicHost string) (*maitrev1.ServiceStatus, error) {
+// For "direct", publicHost is its main host name and more the further
+// ones it also answers at (decision 332).
+func (m *Manager) SetExposure(ctx context.Context, name, exposure, publicHost string, more ...string) (*maitrev1.ServiceStatus, error) {
 	var spec maitrev1.ServiceSpec
 	if _, err := m.store.Get(ctx, KindService, name, &spec); err != nil {
 		return nil, ErrNotFound
 	}
-	host, err := m.checkExposure(ctx, name, &spec, exposure, publicHost)
+	host, more, err := m.checkExposure(ctx, "", &spec, exposure, publicHost, more)
 	if err != nil {
 		return nil, err
 	}
 	spec.Exposure = exposure
-	spec.PublicHost = host
+	spec.PublicHost, spec.MorePublicHosts = host, more
 	if _, err := m.store.Put(ctx, KindService, name, &spec, false); err != nil {
 		return nil, err
 	}
@@ -1374,35 +1379,48 @@ func (m *Manager) SetExposure(ctx context.Context, name, exposure, publicHost st
 }
 
 // checkExposure says whether spec may have this exposure, at install or on
-// a change, and gives the public host as it is kept: lower-case, and empty
-// unless the exposure is "direct".
-func (m *Manager) checkExposure(ctx context.Context, name string, spec *maitrev1.ServiceSpec, exposure, publicHost string) (string, error) {
+// a change, for its own level (page "") or one Page's. It gives the public
+// hosts as they are kept: lower-case, without repeats, the main one apart
+// from the further ones (decision 332), and none unless the exposure is
+// "direct". No two levels in the Fleet answer at the same host.
+func (m *Manager) checkExposure(ctx context.Context, page string, spec *maitrev1.ServiceSpec, exposure, publicHost string, more []string) (string, []string, error) {
+	name := spec.GetName()
+	var hosts []string
 	switch exposure {
 	case "private", "remote", "public":
-		publicHost = ""
 	case "direct":
-		publicHost = strings.ToLower(strings.TrimSpace(publicHost))
-		if !direct.ValidHost(publicHost) {
-			return "", fmt.Errorf("a public address needs a full host name such as photos.example.com")
+		if !direct.ValidHost(strings.ToLower(strings.TrimSpace(publicHost))) {
+			return "", nil, fmt.Errorf("a public address needs a full host name such as photos.example.com")
 		}
-	default:
-		return "", fmt.Errorf("exposure must be private, remote, public or direct")
-	}
-	if (exposure == "public" || exposure == "direct") && spec.GetInfrastructure() {
-		return "", fmt.Errorf("%s is network infrastructure and cannot be public", name)
-	}
-	if exposure != "private" && len(pagesOf(spec)) == 0 {
-		return "", fmt.Errorf("%s has no Page to expose", name)
-	}
-	if publicHost != "" {
-		others, _ := store.ListLive(ctx, m.store, KindService, func() *maitrev1.ServiceSpec { return &maitrev1.ServiceSpec{} })
-		for _, o := range others {
-			if o.GetName() != name && o.GetPublicHost() == publicHost {
-				return "", fmt.Errorf("%s already answers at %s", o.GetName(), publicHost)
+		hosts = direct.Clean(publicHost, more)
+		for _, h := range hosts {
+			if !direct.ValidHost(h) {
+				return "", nil, fmt.Errorf("%s is not a full host name such as photos.example.com", h)
 			}
 		}
+		if len(hosts) > direct.MaxHosts {
+			return "", nil, fmt.Errorf("%d addresses is more than the %d one Page can answer at", len(hosts), direct.MaxHosts)
+		}
+	default:
+		return "", nil, fmt.Errorf("exposure must be private, remote, public or direct")
 	}
-	return publicHost, nil
+	if (exposure == "public" || exposure == "direct") && spec.GetInfrastructure() {
+		return "", nil, fmt.Errorf("%s is network infrastructure and cannot be public", name)
+	}
+	if exposure != "private" && len(pagesOf(spec)) == 0 {
+		return "", nil, fmt.Errorf("%s has no Page to expose", name)
+	}
+	if len(hosts) == 0 {
+		return "", nil, nil
+	}
+	others, _ := store.ListLive(ctx, m.store, KindService, func() *maitrev1.ServiceSpec { return &maitrev1.ServiceSpec{} })
+	taken := hostsTaken(others, spec, page)
+	for _, h := range hosts {
+		if by := taken[h]; by != "" {
+			return "", nil, fmt.Errorf("%s already answers at %s", by, h)
+		}
+	}
+	return hosts[0], hosts[1:], nil
 }
 
 // List returns every Service on this Node with status.
@@ -1515,6 +1533,15 @@ func (m *Manager) Status(ctx context.Context, spec *maitrev1.ServiceSpec) (*mait
 		}
 		if m.cfg.AtHome != nil {
 			ps.HomeState = m.cfg.AtHome(host)
+		}
+		if m.cfg.PublicHosts != nil {
+			for _, h := range m.cfg.PublicHosts(host) {
+				u := h.URL
+				if u != "" {
+					u += p.GetPath()
+				}
+				ps.Hosts = append(ps.Hosts, &maitrev1.PublicHostStatus{Host: h.Host, Url: u, State: h.State, HomeState: h.Home})
+			}
 		}
 		if st.State == maitrev1.ServiceStatus_STATE_RUNNING && p.GetHostPort() != 0 {
 			ps.Healthy = m.probe(ctx, p)

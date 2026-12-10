@@ -1,12 +1,14 @@
 // Your own domain on the Remote tab (decision 218): the domain, the DNS
 // records to make, and which Node the router forwards to for the app (7443)
-// and for Services published at the domain (80 and 443, Caddy).
+// and for Services published at the domain (80 and 443, Caddy). A Fleet
+// can have several domains (decision 332): the main one, which a new
+// Service's address defaults to, and further ones with the same records.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@connectrpc/connect";
 import { create, toBinary } from "@bufbuild/protobuf";
 import { toast } from "sonner";
-import { Copy, MonitorSmartphone, Globe, Link2, TriangleAlert } from "lucide-react";
+import { Copy, MonitorSmartphone, Globe, Link2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,10 +22,15 @@ import type { FleetSnapshot } from "@/fleet/useFleet";
 import { nodeWord, useFleetServices } from "@/fleet/useFleet";
 import { domainLinkCheck } from "@/fleet/pages";
 import { currentRecord, putSigned } from "@/fleet/sign";
-import { APP_PORT, DOMAIN_KIND, acmeEmail, fleetDomain, holderOf, validDomain, type Role } from "@/fleet/domain";
+import { APP_PORT, DOMAIN_KIND, acmeEmail, domainsOf, fleetDomain, holderOf, validDomain, type Role } from "@/fleet/domain";
 import { NodeMark } from "./status";
 
 const AUTO = "auto";
+
+/** "a", "a or b", "a, b or c". */
+function anyOf(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
 
 export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
   const qc = useQueryClient();
@@ -32,6 +39,12 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
   useEffect(() => setDomain(stored.domain), [stored.domain]);
   const d = domain.trim().toLowerCase().replace(/\.$/, "");
   const valid = validDomain(d);
+  // Decision 332: the main domain, then the further ones.
+  const domains = domainsOf(stored);
+  const more = domains.slice(1);
+  const [adding, setAdding] = useState("");
+  const a = adding.trim().toLowerCase().replace(/\.$/, "");
+  const addOk = validDomain(a) && !domains.includes(a);
   // The home's public address, as the anchor learned it.
   const info = useQuery({
     queryKey: ["node-info", snap?.anchor.nodeId, snap?.anchor.addr],
@@ -51,6 +64,15 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
       toast.error(String((e as Error).message ?? e));
     }
   }
+  const setDomains = (next: string[]) => save(create(FleetDomainSchema, { ...stored, domain: next[0] ?? "", moreDomains: next.slice(1) }));
+  // The main domain changed in place. One that was a further domain moves
+  // up; with the main one removed, the next takes its place.
+  const saveMain = () => setDomains(d ? [d, ...more.filter((x) => x !== d)] : more);
+  const add = () => {
+    if (!addOk) return;
+    setAdding("");
+    void setDomains([...domains, a]);
+  };
   const setEntry = (role: Role, e: Partial<EntryNode>) => {
     const cur = stored[role] ?? create(EntryNodeSchema, {});
     void save(create(FleetDomainSchema, { ...stored, [role]: create(EntryNodeSchema, { ...cur, ...e }) }));
@@ -74,7 +96,7 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
               <Button variant="outline" onClick={() => setDomain(stored.domain)}>
                 Cancel
               </Button>
-              <Button disabled={!!d && !valid} onClick={() => save(create(FleetDomainSchema, { ...stored, domain: d }))}>
+              <Button disabled={!!d && !valid} onClick={() => void saveMain()}>
                 {d ? "Save" : "Remove"}
               </Button>
             </>
@@ -83,9 +105,40 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
         {d && !valid && <p className="text-xs text-destructive">A name on the internet you own, such as home.example.com (not .local or .lan).</p>}
         {stored.domain && (
           <div className="space-y-1.5">
-            <p className="text-sm">At your domain's DNS provider, make two records pointing at your home:</p>
+            <Label htmlFor="fleet-domain-more">More domains</Label>
+            {more.length > 0 && (
+              <ul className="divide-y overflow-hidden rounded-lg border text-sm">
+                {more.map((m) => (
+                  <li key={m} className="flex items-center gap-1 py-0.5 pr-1 pl-3">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">{m}</span>
+                    <Button variant="ghost" size="sm" title={`New Services get an address under ${m}`} onClick={() => void setDomains([m, ...domains.filter((x) => x !== m)])}>
+                      Make main
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${m}`} onClick={() => void setDomains(domains.filter((x) => x !== m))}>
+                      <Trash2 />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <Input id="fleet-domain-more" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="example.org" className="min-w-64 flex-1 font-mono text-sm" />
+              <Button variant="outline" disabled={!addOk} onClick={add}>
+                Add
+              </Button>
+            </div>
+            {a && !validDomain(a) && <p className="text-xs text-destructive">A name on the internet you own, such as example.org (not .local or .lan).</p>}
+            {a && domains.includes(a) && <p className="text-xs text-destructive">{a} is one of your domains already.</p>}
+            <p className="text-xs text-muted-foreground">
+              Other domains you own, pointed at your home too. This app is reached at any of them, and a Service can be published under any, or under several at once. A new Service's address is under {stored.domain} unless you choose another.
+            </p>
+          </div>
+        )}
+        {stored.domain && (
+          <div className="space-y-1.5">
+            <p className="text-sm">At {more.length > 0 ? "each domain's" : "your domain's"} DNS provider, make {more.length > 0 ? "its two records" : "two records"} pointing at your home:</p>
             <div className="overflow-hidden rounded-lg border text-sm">
-              {[stored.domain, `*.${stored.domain}`].map((name) => (
+              {domains.flatMap((x) => [x, `*.${x}`]).map((name) => (
                 <div key={name} className="flex items-center gap-3 border-b px-3 py-1.5 last:border-b-0">
                   <span className="min-w-0 flex-1 truncate font-mono text-xs">{name}</span>
                   <span className="w-8 text-xs text-muted-foreground">A</span>
@@ -107,7 +160,7 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
         role="app"
         icon={<MonitorSmartphone className="size-4" />}
         title="This app away from home"
-        detail={`Your router forwards port ${APP_PORT} to one Node, so Maître reaches the Fleet at ${stored.domain || "your domain"} when it is not at home.`}
+        detail={`Your router forwards port ${APP_PORT} to one Node, so Maître reaches the Fleet at ${anyOf(domains) || "your domain"} when it is not at home.`}
         snap={snap}
         entry={stored.app}
         disabled={!stored.domain}
@@ -116,8 +169,8 @@ export function DomainSection({ snap }: { snap: FleetSnapshot | undefined }) {
       <EntryCard
         role="web"
         icon={<Globe className="size-4" />}
-        title="Services at your domain"
-        detail={`Your router forwards ports 80 and 443 to one Node. Its Caddy gets the certificates for every Service published at ${stored.domain ? `name.${stored.domain}` : "your domain"} and passes each request to the Node that runs it.`}
+        title={more.length > 0 ? "Services at your domains" : "Services at your domain"}
+        detail={`Your router forwards ports 80 and 443 to one Node. Its Caddy gets the certificates for every Service published at ${anyOf(domains.map((x) => `name.${x}`)) || "your domain"} and passes each request to the Node that runs it.`}
         snap={snap}
         entry={stored.web}
         disabled={!stored.domain}
@@ -196,7 +249,7 @@ function DomainLinks({ snap, domain, on, onChange }: { snap: FleetSnapshot | und
           <span className="flex items-center gap-2 text-sm font-medium">
             <Link2 className="size-4" /> The same links at home and away
           </span>
-          <span className="block text-xs text-muted-foreground">Services published at your domain are shown and opened at https://name.{domain} instead of name.local, so a link you save or share works anywhere. Services that are not published keep their .local address.</span>
+          <span className="block text-xs text-muted-foreground">Services published at your domain are shown and opened at their address there, such as https://name.{domain}, instead of name.local, so a link you save or share works anywhere. A Service with several addresses opens at its first. Services that are not published keep their .local address.</span>
         </span>
         <Switch checked={on && usable} disabled={!usable} onCheckedChange={onChange} aria-label="The same links at home and away" />
       </label>
@@ -204,7 +257,7 @@ function DomainLinks({ snap, domain, on, onChange }: { snap: FleetSnapshot | und
         <p className="flex items-start gap-2 rounded-md bg-status-attention/10 px-2 py-1.5 text-xs">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-status-attention" />
           <span>
-            {check.away.length === 1 ? "This address does" : "These addresses do"} not answer from your home network: {check.away.map((a) => `${a.host}.${domain}`).join(", ")}. Your router does not send your home's own address back in (sometimes called NAT loopback or hairpinning), so {check.away.length === 1 ? "it works" : "they work"} only away from home. {usable ? "Those keep their .local link." : "Links stay at .local until one answers from home."}
+            {check.away.length === 1 ? "This address does" : "These addresses do"} not answer from your home network: {check.away.map((a) => a.address || `${a.host}.${domain}`).join(", ")}. Your router does not send your home's own address back in (sometimes called NAT loopback or hairpinning), so {check.away.length === 1 ? "it works" : "they work"} only away from home. {usable ? "Those keep their .local link." : "Links stay at .local until one answers from home."}
           </span>
         </p>
       )}

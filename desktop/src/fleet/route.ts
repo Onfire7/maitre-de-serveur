@@ -39,9 +39,12 @@ function isHome(host: string): boolean {
   return h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd");
 }
 
-/** What kind of way to a Node this address is; `domain` is the Fleet's domain (decision 218). */
-export function routeKind(addr: string, domainAddr = ""): RouteKind {
-  if (domainAddr && addr === domainAddr) return "domain";
+/** The Fleet's addresses at its domains (decisions 218, 332): one, several or none. */
+export type DomainAddrs = string | string[];
+
+/** What kind of way to a Node this address is; `domainAddr` is the Fleet's address at each of its domains. */
+export function routeKind(addr: string, domainAddr: DomainAddrs = ""): RouteKind {
+  if (typeof domainAddr === "string" ? !!domainAddr && addr === domainAddr : domainAddr.includes(addr)) return "domain";
   const host = hostOf(addr);
   if (isTailscale(host)) return "tailscale";
   if (isHome(host)) return "home";
@@ -166,7 +169,7 @@ export function resetRoutes() {
  * the domain reaches only the Node holding the app's forward); then the
  * rest in the record's order; and the ways that did not answer last.
  */
-export function routeOrder(nodeId: string, addresses: string[], anchorKind: RouteKind | undefined, domainAddr = ""): string[] {
+export function routeOrder(nodeId: string, addresses: string[], anchorKind: RouteKind | undefined, domainAddr: DomainAddrs = ""): string[] {
   const out: string[] = [];
   const add = (a: string | undefined) => {
     if (a && addresses.includes(a) && !out.includes(a)) out.push(a);
@@ -182,6 +185,6 @@ export function routeOrder(nodeId: string, addresses: string[], anchorKind: Rout
 }
 
 /** The address to use for a Node: the first of routeOrder. */
-export function chooseAddress(nodeId: string, addresses: string[], anchorKind: RouteKind | undefined, domainAddr = ""): string | undefined {
+export function chooseAddress(nodeId: string, addresses: string[], anchorKind: RouteKind | undefined, domainAddr: DomainAddrs = ""): string | undefined {
   return routeOrder(nodeId, addresses, anchorKind, domainAddr)[0];
 }

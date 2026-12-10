@@ -33,8 +33,12 @@ describe("Pages (ADR 0010)", () => {
 
   it("a Page is reachable at its own level, else the Service's", () => {
     const spec = create(ServiceSpecSchema, { name: "immich", exposure: "private", pages: [{ name: "web", port: 1 }, { name: "admin", port: 2, exposure: "remote" }] });
-    expect(pageExposure(spec, spec.pages[0])).toEqual({ exposure: "private", publicHost: "" });
-    expect(pageExposure(spec, spec.pages[1])).toEqual({ exposure: "remote", publicHost: "" });
+    expect(pageExposure(spec, spec.pages[0])).toEqual({ exposure: "private", publicHost: "", moreHosts: [] });
+    expect(pageExposure(spec, spec.pages[1])).toEqual({ exposure: "remote", publicHost: "", moreHosts: [] });
+    // Decision 332: several addresses, the Service's or the Page's own.
+    const at = create(ServiceSpecSchema, { name: "blog", exposure: "direct", publicHost: "blog.example.com", morePublicHosts: ["blog.example.org"], pages: [{ name: "web", port: 1 }, { name: "admin", port: 2, exposure: "direct", publicHost: "admin.example.com", morePublicHosts: ["admin.example.org"] }] });
+    expect(pageExposure(at, at.pages[0])).toEqual({ exposure: "direct", publicHost: "blog.example.com", moreHosts: ["blog.example.org"] });
+    expect(pageExposure(at, at.pages[1])).toEqual({ exposure: "direct", publicHost: "admin.example.com", moreHosts: ["admin.example.org"] });
   });
 
   it("takes each Page's address from the status, and the Service-wide one for a Node from before Pages", () => {
@@ -77,6 +81,6 @@ describe("links at the domain (decision 329)", () => {
   it("sorts the Pages at the domain by how they answer from home", () => {
     const kuma = svc({ name: "kuma", exposure: "private", pages: [{ name: "web", port: 1 }] }, { pages: [{ name: "web", url: "http://kuma.local" }] });
     const away = { ...stash("not from home: x"), spec: create(ServiceSpecSchema, { name: "immich", exposure: "direct", pages: [{ name: "web", port: 1 }] }) };
-    expect(domainLinkCheck([stash("up"), away, stash(""), kuma])).toEqual({ home: ["stash"], away: [{ host: "immich", why: "not from home: x" }], unchecked: ["stash"] });
+    expect(domainLinkCheck([stash("up"), away, stash(""), kuma])).toEqual({ home: ["stash"], away: [{ host: "immich", why: "not from home: x", address: "" }], unchecked: ["stash"] });
   });
 });

@@ -25,7 +25,7 @@ import { SetupFields } from "./SetupPage";
 import { networkChoices, setupOf } from "@/fleet/setup";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import type { Target } from "@/transport";
-import { AccessChoice, accessReady, useNodeInfo } from "./ServiceSheets";
+import { AccessChoice, accessReady, moreHosts, useNodeInfo } from "./ServiceSheets";
 import { declined } from "@/fleet/grants";
 import { registerEntries, ServiceIcon } from "./status";
 
@@ -293,6 +293,7 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
   const [folders, setFolders] = useState<Folders | null>(null);
   const [exposure, setExposure] = useState("private");
   const [publicHost, setPublicHost] = useState("");
+  const [morePublicHosts, setMorePublicHosts] = useState<string[]>([]);
   const [publicAck, setPublicAck] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [forward, setForward] = useState(false);
@@ -315,7 +316,7 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
   // What Advanced starts from: the entry as installed, until it is touched.
   const entrySetup = useMemo(() => (entry ? setupOf(specFor(entry, effName || entry.id, {})) : undefined), [entry, effName]);
   const info = useNodeInfo(nodeTarget, !!entry && webEntry);
-  const accessOk = !webEntry || accessReady(exposure, publicHost, publicAck);
+  const accessOk = !webEntry || accessReady(exposure, publicHost, publicAck, morePublicHosts);
   const reset = () => {
     setName("");
     setNodeId("");
@@ -400,7 +401,7 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
                   {webEntry && (
                     <div className="space-y-2">
                       <Label>Who can reach it</Label>
-                      <AccessChoice name={effName} choice={exposure} host={publicHost} ack={publicAck} onChoice={setExposure} onHost={setPublicHost} onAck={setPublicAck} info={info.data} nodeAddr={nodeTarget?.addr} snap={snap} infrastructure={false} compact />
+                      <AccessChoice name={effName} choice={exposure} host={publicHost} more={morePublicHosts} ack={publicAck} onChoice={setExposure} onHost={setPublicHost} onMore={setMorePublicHosts} onAck={setPublicAck} info={info.data} nodeAddr={nodeTarget?.addr} snap={snap} infrastructure={false} compact />
                     </div>
                   )}
                   <label className="flex items-center justify-between gap-3 text-sm">
@@ -504,6 +505,7 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
                     }
                     spec.exposure = webEntry ? exposure : "private";
                     spec.publicHost = webEntry && exposure === "direct" ? publicHost.trim().toLowerCase() : "";
+                    spec.morePublicHosts = webEntry && exposure === "direct" ? moreHosts(morePublicHosts) : [];
                     spec.autoUpdate = autoUpdate;
                     spec.forwardPorts = !!entry.port_forward && forward;
                     spec.volumeSpaces = Object.fromEntries(entry.volumes.map((v) => [v.name, eff.volumeSpaces[v.name] || fallback]));

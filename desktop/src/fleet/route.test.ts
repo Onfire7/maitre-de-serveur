@@ -20,6 +20,9 @@ describe("routeKind", () => {
     expect(routeKind("[fd7a:115c:a1e0::1]:7443")).toBe("tailscale");
     expect(routeKind("alder.home-fleet.ts.net:7443")).toBe("tailscale");
     expect(routeKind("home.example.com:7443", "home.example.com:7443")).toBe("domain");
+    // Decision 332: the Fleet is reached at each of its domains.
+    expect(routeKind("example.org:7443", ["home.example.com:7443", "example.org:7443"])).toBe("domain");
+    expect(routeKind("example.org:7443", [])).toBe("other");
     expect(routeKind("203.0.113.9:7443")).toBe("other");
   });
   it("has plain words", () => {

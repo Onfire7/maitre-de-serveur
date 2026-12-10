@@ -326,9 +326,11 @@ const handlers: Record<string, Handler> = {
       if (!p) throw fail(Code.NotFound, `${s.spec.name} has no Page "${page}"`);
       p.exposure = i.exposure as string;
       p.publicHost = (i.publicHost as string) ?? "";
+      p.morePublicHosts = (i.morePublicHosts as string[]) ?? [];
     } else {
       s.spec.exposure = i.exposure as string;
       s.spec.publicHost = (i.publicHost as string) ?? "";
+      s.spec.morePublicHosts = (i.morePublicHosts as string[]) ?? [];
     }
     f.rebuildRecords();
     return { service: f.status(s) };

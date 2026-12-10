@@ -5,6 +5,7 @@
 // so a prototype can be nudged from the console.
 import { create, toBinary, fromBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import {
+  FleetDomainSchema,
   FleetSchema,
   FleetSettingsSchema,
   GrantSchema,
@@ -20,6 +21,7 @@ import {
 } from "@/gen/maitre/v1/fleet_pb";
 import { ServiceSpecSchema, ServiceStatus_State, type ServiceSpec, type ServiceStatus, PublicSettingsSchema, UserCatalogsSchema } from "@/gen/maitre/v1/service_pb";
 import { MY_FOLDER } from "./catalogs";
+import { DOMAIN_KIND, domainsOf } from "@/fleet/domain";
 import { scenario, tickProtection, type DemoDrain, type NodeParity } from "./protection";
 import { DriveRecordSchema, SpaceSchema, type Drive, type Space, type DriveRecord } from "@/gen/maitre/v1/storage_pb";
 import type { NodeMetrics } from "@/gen/maitre/v1/node_pb";
@@ -712,6 +714,12 @@ export class DemoFleet {
     return this.nodes.find((n) => n.addr === addr || `${n.name.toLowerCase()}.local:7443` === addr);
   }
 
+  /** The Fleet's domains, the main one first (decision 332). */
+  domains(): string[] {
+    const r = this.records.find((x) => x.kind === DOMAIN_KIND && !x.deleted);
+    return r ? domainsOf(fromBinary(FleetDomainSchema, r.body)) : [];
+  }
+
   status(s: DemoService): ServiceStatus {
     const node = this.nodes.find((n) => n.nodeId === s.spec.nodeId);
     const pages: { name: string; path: string; exposure?: string }[] = s.spec.pages.length ? s.spec.pages : s.spec.webPort > 0 ? [{ name: "web", path: s.spec.webPath }] : [];
@@ -724,6 +732,11 @@ export class DemoFleet {
       const exposure = p.exposure || s.spec.exposure;
       if (exposure === "direct") return `https://${s.spec.publicHost || host(i)}`;
       return exposure !== "private" ? `https://${host(i)}.home-fleet.ts.net` : "";
+    };
+    const directHosts = (p: (typeof pages)[number], i: number): string[] => {
+      if ((p.exposure || s.spec.exposure) !== "direct") return [];
+      const own = p.exposure ? (p as { publicHost?: string; morePublicHosts?: string[] }) : s.spec;
+      return [own.publicHost || host(i), ...(own.morePublicHosts ?? [])];
     };
     return {
       spec: s.spec,
@@ -742,6 +755,12 @@ export class DemoFleet {
         remoteState: (p.exposure || s.spec.exposure) !== "private" ? "up" : "",
         // The demo's router loops its own address back in (decision 329).
         homeState: (p.exposure || s.spec.exposure) === "direct" ? "up" : "",
+        // Every address of a Page at the domain (decision 332): the demo's
+        // DNS has the Fleet's own names, and waits for any other.
+        hosts: directHosts(p, i).map((h) => {
+          const up = h === (s.spec.publicHost || host(i)) || this.domains().some((d) => h.endsWith(`.${d}`));
+          return { host: h, url: up ? `https://${h}` : "", state: up ? "up" : `waiting for DNS: point ${h} at ${node?.publicIp || "your home"}`, homeState: up ? "up" : "" };
+        }),
         healthy: s.healthy,
       })),
       forwardState: s.forwardState || (s.spec.forwardPorts && node ? `${s.spec.hostPorts.join(", ")} forwarded by ${node.portMapping.replace("router: ", "")}` : ""),

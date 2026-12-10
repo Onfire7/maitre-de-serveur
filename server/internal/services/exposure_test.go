@@ -71,3 +71,84 @@ func TestInstallWithAccess(t *testing.T) {
 		t.Fatalf("public: host %q, reconciled %d", got.GetPublicHost(), reconciled)
 	}
 }
+
+// Decision 332: a Service, or one of its Pages, answers at several host
+// names. They are kept lower-case and without repeats, the main one apart;
+// no two levels in the Fleet answer at the same name; and a change that
+// names no further ones leaves the main one alone.
+func TestSeveralPublicHosts(t *testing.T) {
+	ctx := context.Background()
+	m, _, _, _ := newManager(t)
+	blog := single("blog", 2368)
+	blog.Pages = append(blog.Pages, &maitrev1.ServicePage{Name: "admin", Port: 2369})
+	blog.Exposure, blog.PublicHost, blog.MorePublicHosts = "direct", "Blog.Example.com", []string{" www.blog.example.com", "blog.example.com", "blog.example.org"}
+	got, err := m.Install(ctx, blog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := got.GetSpec(); sp.GetPublicHost() != "blog.example.com" || strings.Join(sp.GetMorePublicHosts(), " ") != "www.blog.example.com blog.example.org" {
+		t.Fatalf("kept %q and %q", sp.GetPublicHost(), sp.GetMorePublicHosts())
+	}
+	// A Page of its own takes names of its own, and none the Service has.
+	if _, err := m.SetPageExposure(ctx, "blog", "admin", "direct", "admin.example.com", "blog.example.org"); err == nil || !strings.Contains(err.Error(), "blog already answers at blog.example.org") {
+		t.Fatalf("a Page at the Service's name: %v", err)
+	}
+	got, err = m.SetPageExposure(ctx, "blog", "admin", "direct", "admin.example.com", "admin.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := got.GetSpec().GetPages()[1]; p.GetPublicHost() != "admin.example.com" || strings.Join(p.GetMorePublicHosts(), " ") != "admin.example.org" {
+		t.Fatalf("the Page kept %q and %q", p.GetPublicHost(), p.GetMorePublicHosts())
+	}
+	// The same names again are its own, not taken.
+	if _, err := m.SetPageExposure(ctx, "blog", "admin", "direct", "admin.example.org", "admin.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SetExposure(ctx, "blog", "direct", "blog.example.com", "admin.example.com"); err == nil || !strings.Contains(err.Error(), "blog's Page admin already answers at admin.example.com") {
+		t.Fatalf("the Service at its Page's name: %v", err)
+	}
+
+	// Another Service takes none of them, main or further.
+	if _, err := m.Install(ctx, single("wiki", 3000)); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []struct {
+		host string
+		more []string
+		want string
+	}{
+		{"wiki.example.com", []string{"blog.example.org"}, "blog already answers at blog.example.org"},
+		{"www.blog.example.com", nil, "blog already answers at www.blog.example.com"},
+		{"wiki.example.com", []string{"admin.example.com"}, "blog already answers at admin.example.com"},
+		{"wiki.example.com", []string{"wiki.local"}, "wiki.local is not a full host name"},
+		{"", []string{"wiki.example.com"}, "needs a full host name"},
+		{"wiki.example.com", []string{"a.example.com", "b.example.com", "c.example.com", "d.example.com", "e.example.com", "f.example.com", "g.example.com", "h.example.com", "i.example.com", "j.example.com"}, "more than the 10"},
+	} {
+		if _, err := m.SetExposure(ctx, "wiki", "direct", bad.host, bad.more...); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Fatalf("%v: %v", bad, err)
+		}
+	}
+	if _, err := m.SetExposure(ctx, "wiki", "direct", "wiki.example.com", "docs.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	// A Console from before this names one host: that is all it has then.
+	got, err = m.SetExposure(ctx, "wiki", "direct", "wiki.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := got.GetSpec(); sp.GetPublicHost() != "wiki.example.com" || len(sp.GetMorePublicHosts()) != 0 {
+		t.Fatalf("one host: %q and %q", sp.GetPublicHost(), sp.GetMorePublicHosts())
+	}
+	// A name let go is free again, and a level that is no longer public
+	// keeps none.
+	got, err = m.SetExposure(ctx, "blog", "private", "blog.example.com", "blog.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := got.GetSpec(); sp.GetPublicHost() != "" || len(sp.GetMorePublicHosts()) != 0 {
+		t.Fatalf("private kept %q and %q", sp.GetPublicHost(), sp.GetMorePublicHosts())
+	}
+	if _, err := m.SetExposure(ctx, "wiki", "direct", "wiki.example.com", "blog.example.org"); err != nil {
+		t.Fatal(err)
+	}
+}

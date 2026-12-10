@@ -142,7 +142,7 @@ func (x ControlServiceRequest_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ControlServiceRequest_Action.Descriptor instead.
 func (ControlServiceRequest_Action) EnumDescriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{45, 0}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{46, 0}
 }
 
 type ListImagesRequest struct {
@@ -1919,9 +1919,11 @@ type ServicePage struct {
 	// HTTP path probed for health; empty means the Page's path.
 	HealthHttp string `protobuf:"bytes,8,opt,name=health_http,json=healthHttp,proto3" json:"health_http,omitempty"`
 	// What the sidebar calls it when the Service has several; "" is name.
-	Label         string `protobuf:"bytes,9,opt,name=label,proto3" json:"label,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Label string `protobuf:"bytes,9,opt,name=label,proto3" json:"label,omitempty"`
+	// Further host names it answers at besides public_host (decision 332).
+	MorePublicHosts []string `protobuf:"bytes,10,rep,name=more_public_hosts,json=morePublicHosts,proto3" json:"more_public_hosts,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ServicePage) Reset() {
@@ -2015,6 +2017,13 @@ func (x *ServicePage) GetLabel() string {
 		return x.Label
 	}
 	return ""
+}
+
+func (x *ServicePage) GetMorePublicHosts() []string {
+	if x != nil {
+		return x.MorePublicHosts
+	}
+	return nil
 }
 
 // UnitOverride is one change a person made to a container's options in
@@ -2259,6 +2268,11 @@ type ServiceSpec struct {
 	Exposure string `protobuf:"bytes,6,opt,name=exposure,proto3" json:"exposure,omitempty"`
 	// For "direct": the host name the Service answers at, e.g. photos.example.com.
 	PublicHost string `protobuf:"bytes,19,opt,name=public_host,json=publicHost,proto3" json:"public_host,omitempty"`
+	// Further host names it answers at besides public_host (decision 332),
+	// e.g. www.photos.example.com or a name under another domain. Each gets
+	// its own certificate. public_host stays the address the Console shows
+	// and opens; a Node from before this serves that one alone.
+	MorePublicHosts []string `protobuf:"bytes,38,rep,name=more_public_hosts,json=morePublicHosts,proto3" json:"more_public_hosts,omitempty"`
 	// Space for each volume (volume name -> space id). Empty entries are filled at
 	// install with the Space marked default_for_new; install fails if none is.
 	VolumeSpaces map[string]string `protobuf:"bytes,7,rep,name=volume_spaces,json=volumeSpaces,proto3" json:"volume_spaces,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -2433,6 +2447,13 @@ func (x *ServiceSpec) GetPublicHost() string {
 		return x.PublicHost
 	}
 	return ""
+}
+
+func (x *ServiceSpec) GetMorePublicHosts() []string {
+	if x != nil {
+		return x.MorePublicHosts
+	}
+	return nil
 }
 
 func (x *ServiceSpec) GetVolumeSpaces() map[string]string {
@@ -2815,7 +2836,11 @@ type PageStatus struct {
 	// send its own public address back in; else why not. "" when not
 	// checked. The Console opens remote_url at home only when "up"
 	// (decision 329).
-	HomeState     string `protobuf:"bytes,6,opt,name=home_state,json=homeState,proto3" json:"home_state,omitempty"`
+	HomeState string `protobuf:"bytes,6,opt,name=home_state,json=homeState,proto3" json:"home_state,omitempty"`
+	// For a Page at the user's domain: every host name it answers at, the
+	// first being public_host, which remote_url, remote_state and home_state
+	// above describe (decision 332).
+	Hosts         []*PublicHostStatus `protobuf:"bytes,7,rep,name=hosts,proto3" json:"hosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2892,6 +2917,86 @@ func (x *PageStatus) GetHomeState() string {
 	return ""
 }
 
+func (x *PageStatus) GetHosts() []*PublicHostStatus {
+	if x != nil {
+		return x.Hosts
+	}
+	return nil
+}
+
+// PublicHostStatus is where one of a Page's host names at the user's
+// domain stands.
+type PublicHostStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Host  string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	// https://<host><path> once it answers; "" before.
+	Url string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	// "up", or what is still missing.
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// As PageStatus.home_state, for this host.
+	HomeState     string `protobuf:"bytes,4,opt,name=home_state,json=homeState,proto3" json:"home_state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicHostStatus) Reset() {
+	*x = PublicHostStatus{}
+	mi := &file_maitre_v1_service_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicHostStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicHostStatus) ProtoMessage() {}
+
+func (x *PublicHostStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_maitre_v1_service_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicHostStatus.ProtoReflect.Descriptor instead.
+func (*PublicHostStatus) Descriptor() ([]byte, []int) {
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *PublicHostStatus) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *PublicHostStatus) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *PublicHostStatus) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *PublicHostStatus) GetHomeState() string {
+	if x != nil {
+		return x.HomeState
+	}
+	return ""
+}
+
 // ComponentStatus is one container's state within a multi-container Service.
 type ComponentStatus struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2906,7 +3011,7 @@ type ComponentStatus struct {
 
 func (x *ComponentStatus) Reset() {
 	*x = ComponentStatus{}
-	mi := &file_maitre_v1_service_proto_msgTypes[37]
+	mi := &file_maitre_v1_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2918,7 +3023,7 @@ func (x *ComponentStatus) String() string {
 func (*ComponentStatus) ProtoMessage() {}
 
 func (x *ComponentStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[37]
+	mi := &file_maitre_v1_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2931,7 +3036,7 @@ func (x *ComponentStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentStatus.ProtoReflect.Descriptor instead.
 func (*ComponentStatus) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{37}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ComponentStatus) GetName() string {
@@ -2982,7 +3087,7 @@ type PublicSettings struct {
 
 func (x *PublicSettings) Reset() {
 	*x = PublicSettings{}
-	mi := &file_maitre_v1_service_proto_msgTypes[38]
+	mi := &file_maitre_v1_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2994,7 +3099,7 @@ func (x *PublicSettings) String() string {
 func (*PublicSettings) ProtoMessage() {}
 
 func (x *PublicSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[38]
+	mi := &file_maitre_v1_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3007,7 +3112,7 @@ func (x *PublicSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicSettings.ProtoReflect.Descriptor instead.
 func (*PublicSettings) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{38}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PublicSettings) GetAcmeEmail() string {
@@ -3031,7 +3136,7 @@ type UserCatalogs struct {
 
 func (x *UserCatalogs) Reset() {
 	*x = UserCatalogs{}
-	mi := &file_maitre_v1_service_proto_msgTypes[39]
+	mi := &file_maitre_v1_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3043,7 +3148,7 @@ func (x *UserCatalogs) String() string {
 func (*UserCatalogs) ProtoMessage() {}
 
 func (x *UserCatalogs) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[39]
+	mi := &file_maitre_v1_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3056,7 +3161,7 @@ func (x *UserCatalogs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserCatalogs.ProtoReflect.Descriptor instead.
 func (*UserCatalogs) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{39}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UserCatalogs) GetCatalogs() []*UserCatalog {
@@ -3086,7 +3191,7 @@ type UserCatalog struct {
 
 func (x *UserCatalog) Reset() {
 	*x = UserCatalog{}
-	mi := &file_maitre_v1_service_proto_msgTypes[40]
+	mi := &file_maitre_v1_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3098,7 +3203,7 @@ func (x *UserCatalog) String() string {
 func (*UserCatalog) ProtoMessage() {}
 
 func (x *UserCatalog) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[40]
+	mi := &file_maitre_v1_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3111,7 +3216,7 @@ func (x *UserCatalog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserCatalog.ProtoReflect.Descriptor instead.
 func (*UserCatalog) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{40}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *UserCatalog) GetId() string {
@@ -3173,7 +3278,7 @@ type SetPortForwardingRequest struct {
 
 func (x *SetPortForwardingRequest) Reset() {
 	*x = SetPortForwardingRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[41]
+	mi := &file_maitre_v1_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3185,7 +3290,7 @@ func (x *SetPortForwardingRequest) String() string {
 func (*SetPortForwardingRequest) ProtoMessage() {}
 
 func (x *SetPortForwardingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[41]
+	mi := &file_maitre_v1_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3198,7 +3303,7 @@ func (x *SetPortForwardingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPortForwardingRequest.ProtoReflect.Descriptor instead.
 func (*SetPortForwardingRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{41}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SetPortForwardingRequest) GetName() string {
@@ -3224,7 +3329,7 @@ type SetPortForwardingResponse struct {
 
 func (x *SetPortForwardingResponse) Reset() {
 	*x = SetPortForwardingResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[42]
+	mi := &file_maitre_v1_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3236,7 +3341,7 @@ func (x *SetPortForwardingResponse) String() string {
 func (*SetPortForwardingResponse) ProtoMessage() {}
 
 func (x *SetPortForwardingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[42]
+	mi := &file_maitre_v1_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3249,7 +3354,7 @@ func (x *SetPortForwardingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPortForwardingResponse.ProtoReflect.Descriptor instead.
 func (*SetPortForwardingResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{42}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SetPortForwardingResponse) GetService() *ServiceStatus {
@@ -3271,7 +3376,7 @@ type InstallServiceRequest struct {
 
 func (x *InstallServiceRequest) Reset() {
 	*x = InstallServiceRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[43]
+	mi := &file_maitre_v1_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3388,7 @@ func (x *InstallServiceRequest) String() string {
 func (*InstallServiceRequest) ProtoMessage() {}
 
 func (x *InstallServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[43]
+	mi := &file_maitre_v1_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3401,7 @@ func (x *InstallServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallServiceRequest.ProtoReflect.Descriptor instead.
 func (*InstallServiceRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{43}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *InstallServiceRequest) GetSpec() *ServiceSpec {
@@ -3315,7 +3420,7 @@ type InstallServiceResponse struct {
 
 func (x *InstallServiceResponse) Reset() {
 	*x = InstallServiceResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[44]
+	mi := &file_maitre_v1_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3327,7 +3432,7 @@ func (x *InstallServiceResponse) String() string {
 func (*InstallServiceResponse) ProtoMessage() {}
 
 func (x *InstallServiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[44]
+	mi := &file_maitre_v1_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3340,7 +3445,7 @@ func (x *InstallServiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallServiceResponse.ProtoReflect.Descriptor instead.
 func (*InstallServiceResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{44}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *InstallServiceResponse) GetService() *ServiceStatus {
@@ -3361,7 +3466,7 @@ type ControlServiceRequest struct {
 
 func (x *ControlServiceRequest) Reset() {
 	*x = ControlServiceRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[45]
+	mi := &file_maitre_v1_service_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3373,7 +3478,7 @@ func (x *ControlServiceRequest) String() string {
 func (*ControlServiceRequest) ProtoMessage() {}
 
 func (x *ControlServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[45]
+	mi := &file_maitre_v1_service_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3386,7 +3491,7 @@ func (x *ControlServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlServiceRequest.ProtoReflect.Descriptor instead.
 func (*ControlServiceRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{45}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ControlServiceRequest) GetName() string {
@@ -3419,7 +3524,7 @@ type ControlServiceResponse struct {
 
 func (x *ControlServiceResponse) Reset() {
 	*x = ControlServiceResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[46]
+	mi := &file_maitre_v1_service_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3431,7 +3536,7 @@ func (x *ControlServiceResponse) String() string {
 func (*ControlServiceResponse) ProtoMessage() {}
 
 func (x *ControlServiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[46]
+	mi := &file_maitre_v1_service_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3444,7 +3549,7 @@ func (x *ControlServiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlServiceResponse.ProtoReflect.Descriptor instead.
 func (*ControlServiceResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{46}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ControlServiceResponse) GetService() *ServiceStatus {
@@ -3462,7 +3567,7 @@ type ListServicesRequest struct {
 
 func (x *ListServicesRequest) Reset() {
 	*x = ListServicesRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[47]
+	mi := &file_maitre_v1_service_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3474,7 +3579,7 @@ func (x *ListServicesRequest) String() string {
 func (*ListServicesRequest) ProtoMessage() {}
 
 func (x *ListServicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[47]
+	mi := &file_maitre_v1_service_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3487,7 +3592,7 @@ func (x *ListServicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServicesRequest.ProtoReflect.Descriptor instead.
 func (*ListServicesRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{47}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{48}
 }
 
 type ListServicesResponse struct {
@@ -3499,7 +3604,7 @@ type ListServicesResponse struct {
 
 func (x *ListServicesResponse) Reset() {
 	*x = ListServicesResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[48]
+	mi := &file_maitre_v1_service_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3511,7 +3616,7 @@ func (x *ListServicesResponse) String() string {
 func (*ListServicesResponse) ProtoMessage() {}
 
 func (x *ListServicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[48]
+	mi := &file_maitre_v1_service_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3524,7 +3629,7 @@ func (x *ListServicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServicesResponse.ProtoReflect.Descriptor instead.
 func (*ListServicesResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{48}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListServicesResponse) GetServices() []*ServiceStatus {
@@ -3542,14 +3647,17 @@ type SetExposureRequest struct {
 	PublicHost string `protobuf:"bytes,3,opt,name=public_host,json=publicHost,proto3" json:"public_host,omitempty"`
 	// The Page to change (ADR 0010); empty changes the Service's own level,
 	// which every Page without a level of its own follows.
-	Page          string `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Page string `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
+	// Further host names for "direct" (decision 332). A Console from before
+	// this sends none, which leaves the Service with public_host alone.
+	MorePublicHosts []string `protobuf:"bytes,5,rep,name=more_public_hosts,json=morePublicHosts,proto3" json:"more_public_hosts,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SetExposureRequest) Reset() {
 	*x = SetExposureRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[49]
+	mi := &file_maitre_v1_service_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3561,7 +3669,7 @@ func (x *SetExposureRequest) String() string {
 func (*SetExposureRequest) ProtoMessage() {}
 
 func (x *SetExposureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[49]
+	mi := &file_maitre_v1_service_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3574,7 +3682,7 @@ func (x *SetExposureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetExposureRequest.ProtoReflect.Descriptor instead.
 func (*SetExposureRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{49}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SetExposureRequest) GetName() string {
@@ -3605,6 +3713,13 @@ func (x *SetExposureRequest) GetPage() string {
 	return ""
 }
 
+func (x *SetExposureRequest) GetMorePublicHosts() []string {
+	if x != nil {
+		return x.MorePublicHosts
+	}
+	return nil
+}
+
 type SetExposureResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Service       *ServiceStatus         `protobuf:"bytes,1,opt,name=service,proto3" json:"service,omitempty"`
@@ -3614,7 +3729,7 @@ type SetExposureResponse struct {
 
 func (x *SetExposureResponse) Reset() {
 	*x = SetExposureResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[50]
+	mi := &file_maitre_v1_service_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3626,7 +3741,7 @@ func (x *SetExposureResponse) String() string {
 func (*SetExposureResponse) ProtoMessage() {}
 
 func (x *SetExposureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[50]
+	mi := &file_maitre_v1_service_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3639,7 +3754,7 @@ func (x *SetExposureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetExposureResponse.ProtoReflect.Descriptor instead.
 func (*SetExposureResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{50}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SetExposureResponse) GetService() *ServiceStatus {
@@ -3662,7 +3777,7 @@ type GetServiceLogsRequest struct {
 
 func (x *GetServiceLogsRequest) Reset() {
 	*x = GetServiceLogsRequest{}
-	mi := &file_maitre_v1_service_proto_msgTypes[51]
+	mi := &file_maitre_v1_service_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3674,7 +3789,7 @@ func (x *GetServiceLogsRequest) String() string {
 func (*GetServiceLogsRequest) ProtoMessage() {}
 
 func (x *GetServiceLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[51]
+	mi := &file_maitre_v1_service_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3687,7 +3802,7 @@ func (x *GetServiceLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceLogsRequest.ProtoReflect.Descriptor instead.
 func (*GetServiceLogsRequest) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{51}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetServiceLogsRequest) GetName() string {
@@ -3720,7 +3835,7 @@ type GetServiceLogsResponse struct {
 
 func (x *GetServiceLogsResponse) Reset() {
 	*x = GetServiceLogsResponse{}
-	mi := &file_maitre_v1_service_proto_msgTypes[52]
+	mi := &file_maitre_v1_service_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3732,7 +3847,7 @@ func (x *GetServiceLogsResponse) String() string {
 func (*GetServiceLogsResponse) ProtoMessage() {}
 
 func (x *GetServiceLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[52]
+	mi := &file_maitre_v1_service_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3745,7 +3860,7 @@ func (x *GetServiceLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceLogsResponse.ProtoReflect.Descriptor instead.
 func (*GetServiceLogsResponse) Descriptor() ([]byte, []int) {
-	return file_maitre_v1_service_proto_rawDescGZIP(), []int{52}
+	return file_maitre_v1_service_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetServiceLogsResponse) GetLines() []string {
@@ -3771,7 +3886,7 @@ type ListImagesResponse_Image struct {
 
 func (x *ListImagesResponse_Image) Reset() {
 	*x = ListImagesResponse_Image{}
-	mi := &file_maitre_v1_service_proto_msgTypes[53]
+	mi := &file_maitre_v1_service_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3783,7 +3898,7 @@ func (x *ListImagesResponse_Image) String() string {
 func (*ListImagesResponse_Image) ProtoMessage() {}
 
 func (x *ListImagesResponse_Image) ProtoReflect() protoreflect.Message {
-	mi := &file_maitre_v1_service_proto_msgTypes[53]
+	mi := &file_maitre_v1_service_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3979,7 +4094,7 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\x06egress\x18\a \x01(\bR\x06egress\"5\n" +
 	"\vServiceUnit\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\tR\x04body\"\xf8\x01\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\"\xa4\x02\n" +
 	"\vServicePage\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tcomponent\x18\x02 \x01(\tR\tcomponent\x12\x12\n" +
@@ -3991,7 +4106,9 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\thost_port\x18\a \x01(\rR\bhostPort\x12\x1f\n" +
 	"\vhealth_http\x18\b \x01(\tR\n" +
 	"healthHttp\x12\x14\n" +
-	"\x05label\x18\t \x01(\tR\x05label\"l\n" +
+	"\x05label\x18\t \x01(\tR\x05label\x12*\n" +
+	"\x11more_public_hosts\x18\n" +
+	" \x03(\tR\x0fmorePublicHosts\"l\n" +
 	"\fUnitOverride\x12\x1c\n" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
@@ -4006,7 +4123,7 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1b\n" +
-	"\tread_only\x18\x04 \x01(\bR\breadOnly\"\xd6\r\n" +
+	"\tread_only\x18\x04 \x01(\bR\breadOnly\"\x82\x0e\n" +
 	"\vServiceSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
@@ -4016,7 +4133,8 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\bsettings\x18\x05 \x03(\v2$.maitre.v1.ServiceSpec.SettingsEntryR\bsettings\x12\x1a\n" +
 	"\bexposure\x18\x06 \x01(\tR\bexposure\x12\x1f\n" +
 	"\vpublic_host\x18\x13 \x01(\tR\n" +
-	"publicHost\x12M\n" +
+	"publicHost\x12*\n" +
+	"\x11more_public_hosts\x18& \x03(\tR\x0fmorePublicHosts\x12M\n" +
 	"\rvolume_spaces\x18\a \x03(\v2(.maitre.v1.ServiceSpec.VolumeSpacesEntryR\fvolumeSpaces\x12#\n" +
 	"\raccess_policy\x18\b \x01(\tR\faccessPolicy\x12&\n" +
 	"\x0fcreated_unix_ms\x18\t \x01(\x03R\rcreatedUnixMs\x12\"\n" +
@@ -4091,7 +4209,7 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\x0eSTATE_STARTING\x10\x02\x12\x11\n" +
 	"\rSTATE_RUNNING\x10\x03\x12\x10\n" +
 	"\fSTATE_FAILED\x10\x04\x12\x12\n" +
-	"\x0eSTATE_REMOVING\x10\x05\"\xad\x01\n" +
+	"\x0eSTATE_REMOVING\x10\x05\"\xe0\x01\n" +
 	"\n" +
 	"PageStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
@@ -4101,7 +4219,14 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\fremote_state\x18\x04 \x01(\tR\vremoteState\x12\x18\n" +
 	"\ahealthy\x18\x05 \x01(\bR\ahealthy\x12\x1d\n" +
 	"\n" +
-	"home_state\x18\x06 \x01(\tR\thomeState\"\xab\x01\n" +
+	"home_state\x18\x06 \x01(\tR\thomeState\x121\n" +
+	"\x05hosts\x18\a \x03(\v2\x1b.maitre.v1.PublicHostStatusR\x05hosts\"m\n" +
+	"\x10PublicHostStatus\x12\x12\n" +
+	"\x04host\x18\x01 \x01(\tR\x04host\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"home_state\x18\x04 \x01(\tR\thomeState\"\xab\x01\n" +
 	"\x0fComponentStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1e.maitre.v1.ServiceStatus.StateR\x05state\x12\x18\n" +
@@ -4148,13 +4273,14 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\aservice\x18\x01 \x01(\v2\x18.maitre.v1.ServiceStatusR\aservice\"\x15\n" +
 	"\x13ListServicesRequest\"L\n" +
 	"\x14ListServicesResponse\x124\n" +
-	"\bservices\x18\x01 \x03(\v2\x18.maitre.v1.ServiceStatusR\bservices\"y\n" +
+	"\bservices\x18\x01 \x03(\v2\x18.maitre.v1.ServiceStatusR\bservices\"\xa5\x01\n" +
 	"\x12SetExposureRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bexposure\x18\x02 \x01(\tR\bexposure\x12\x1f\n" +
 	"\vpublic_host\x18\x03 \x01(\tR\n" +
 	"publicHost\x12\x12\n" +
-	"\x04page\x18\x04 \x01(\tR\x04page\"I\n" +
+	"\x04page\x18\x04 \x01(\tR\x04page\x12*\n" +
+	"\x11more_public_hosts\x18\x05 \x03(\tR\x0fmorePublicHosts\"I\n" +
 	"\x13SetExposureResponse\x122\n" +
 	"\aservice\x18\x01 \x01(\v2\x18.maitre.v1.ServiceStatusR\aservice\"_\n" +
 	"\x15GetServiceLogsRequest\x12\x12\n" +
@@ -4200,7 +4326,7 @@ func file_maitre_v1_service_proto_rawDescGZIP() []byte {
 }
 
 var file_maitre_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_maitre_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
+var file_maitre_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_maitre_v1_service_proto_goTypes = []any{
 	(ServiceStatus_State)(0),          // 0: maitre.v1.ServiceStatus.State
 	(ControlServiceRequest_Action)(0), // 1: maitre.v1.ControlServiceRequest.Action
@@ -4241,34 +4367,35 @@ var file_maitre_v1_service_proto_goTypes = []any{
 	(*ServiceSpec)(nil),               // 36: maitre.v1.ServiceSpec
 	(*ServiceStatus)(nil),             // 37: maitre.v1.ServiceStatus
 	(*PageStatus)(nil),                // 38: maitre.v1.PageStatus
-	(*ComponentStatus)(nil),           // 39: maitre.v1.ComponentStatus
-	(*PublicSettings)(nil),            // 40: maitre.v1.PublicSettings
-	(*UserCatalogs)(nil),              // 41: maitre.v1.UserCatalogs
-	(*UserCatalog)(nil),               // 42: maitre.v1.UserCatalog
-	(*SetPortForwardingRequest)(nil),  // 43: maitre.v1.SetPortForwardingRequest
-	(*SetPortForwardingResponse)(nil), // 44: maitre.v1.SetPortForwardingResponse
-	(*InstallServiceRequest)(nil),     // 45: maitre.v1.InstallServiceRequest
-	(*InstallServiceResponse)(nil),    // 46: maitre.v1.InstallServiceResponse
-	(*ControlServiceRequest)(nil),     // 47: maitre.v1.ControlServiceRequest
-	(*ControlServiceResponse)(nil),    // 48: maitre.v1.ControlServiceResponse
-	(*ListServicesRequest)(nil),       // 49: maitre.v1.ListServicesRequest
-	(*ListServicesResponse)(nil),      // 50: maitre.v1.ListServicesResponse
-	(*SetExposureRequest)(nil),        // 51: maitre.v1.SetExposureRequest
-	(*SetExposureResponse)(nil),       // 52: maitre.v1.SetExposureResponse
-	(*GetServiceLogsRequest)(nil),     // 53: maitre.v1.GetServiceLogsRequest
-	(*GetServiceLogsResponse)(nil),    // 54: maitre.v1.GetServiceLogsResponse
-	(*ListImagesResponse_Image)(nil),  // 55: maitre.v1.ListImagesResponse.Image
-	nil,                               // 56: maitre.v1.CheckServiceResponse.UnitsEntry
-	nil,                               // 57: maitre.v1.SetSettingsRequest.SettingsEntry
-	nil,                               // 58: maitre.v1.SetFoldersRequest.VolumeFoldersEntry
-	nil,                               // 59: maitre.v1.SetFoldersRequest.VolumeSpacesEntry
-	nil,                               // 60: maitre.v1.ServiceSpec.SettingsEntry
-	nil,                               // 61: maitre.v1.ServiceSpec.VolumeSpacesEntry
-	nil,                               // 62: maitre.v1.ServiceSpec.VolumeFoldersEntry
-	nil,                               // 63: maitre.v1.ServiceSpec.OptionalGrantsEntry
+	(*PublicHostStatus)(nil),          // 39: maitre.v1.PublicHostStatus
+	(*ComponentStatus)(nil),           // 40: maitre.v1.ComponentStatus
+	(*PublicSettings)(nil),            // 41: maitre.v1.PublicSettings
+	(*UserCatalogs)(nil),              // 42: maitre.v1.UserCatalogs
+	(*UserCatalog)(nil),               // 43: maitre.v1.UserCatalog
+	(*SetPortForwardingRequest)(nil),  // 44: maitre.v1.SetPortForwardingRequest
+	(*SetPortForwardingResponse)(nil), // 45: maitre.v1.SetPortForwardingResponse
+	(*InstallServiceRequest)(nil),     // 46: maitre.v1.InstallServiceRequest
+	(*InstallServiceResponse)(nil),    // 47: maitre.v1.InstallServiceResponse
+	(*ControlServiceRequest)(nil),     // 48: maitre.v1.ControlServiceRequest
+	(*ControlServiceResponse)(nil),    // 49: maitre.v1.ControlServiceResponse
+	(*ListServicesRequest)(nil),       // 50: maitre.v1.ListServicesRequest
+	(*ListServicesResponse)(nil),      // 51: maitre.v1.ListServicesResponse
+	(*SetExposureRequest)(nil),        // 52: maitre.v1.SetExposureRequest
+	(*SetExposureResponse)(nil),       // 53: maitre.v1.SetExposureResponse
+	(*GetServiceLogsRequest)(nil),     // 54: maitre.v1.GetServiceLogsRequest
+	(*GetServiceLogsResponse)(nil),    // 55: maitre.v1.GetServiceLogsResponse
+	(*ListImagesResponse_Image)(nil),  // 56: maitre.v1.ListImagesResponse.Image
+	nil,                               // 57: maitre.v1.CheckServiceResponse.UnitsEntry
+	nil,                               // 58: maitre.v1.SetSettingsRequest.SettingsEntry
+	nil,                               // 59: maitre.v1.SetFoldersRequest.VolumeFoldersEntry
+	nil,                               // 60: maitre.v1.SetFoldersRequest.VolumeSpacesEntry
+	nil,                               // 61: maitre.v1.ServiceSpec.SettingsEntry
+	nil,                               // 62: maitre.v1.ServiceSpec.VolumeSpacesEntry
+	nil,                               // 63: maitre.v1.ServiceSpec.VolumeFoldersEntry
+	nil,                               // 64: maitre.v1.ServiceSpec.OptionalGrantsEntry
 }
 var file_maitre_v1_service_proto_depIdxs = []int32{
-	55, // 0: maitre.v1.ListImagesResponse.images:type_name -> maitre.v1.ListImagesResponse.Image
+	56, // 0: maitre.v1.ListImagesResponse.images:type_name -> maitre.v1.ListImagesResponse.Image
 	13, // 1: maitre.v1.PreviewSetupRequest.setup:type_name -> maitre.v1.Setup
 	10, // 2: maitre.v1.PreviewSetupResponse.units:type_name -> maitre.v1.RenderedUnit
 	19, // 3: maitre.v1.PreviewSetupResponse.protected:type_name -> maitre.v1.ProtectedOption
@@ -4278,79 +4405,80 @@ var file_maitre_v1_service_proto_depIdxs = []int32{
 	33, // 7: maitre.v1.Setup.overrides:type_name -> maitre.v1.UnitOverride
 	16, // 8: maitre.v1.ListDevicesResponse.devices:type_name -> maitre.v1.Device
 	36, // 9: maitre.v1.CheckServiceRequest.spec:type_name -> maitre.v1.ServiceSpec
-	56, // 10: maitre.v1.CheckServiceResponse.units:type_name -> maitre.v1.CheckServiceResponse.UnitsEntry
+	57, // 10: maitre.v1.CheckServiceResponse.units:type_name -> maitre.v1.CheckServiceResponse.UnitsEntry
 	19, // 11: maitre.v1.CheckServiceResponse.protected:type_name -> maitre.v1.ProtectedOption
 	37, // 12: maitre.v1.SetImageResponse.service:type_name -> maitre.v1.ServiceStatus
-	57, // 13: maitre.v1.SetSettingsRequest.settings:type_name -> maitre.v1.SetSettingsRequest.SettingsEntry
+	58, // 13: maitre.v1.SetSettingsRequest.settings:type_name -> maitre.v1.SetSettingsRequest.SettingsEntry
 	37, // 14: maitre.v1.SetSettingsResponse.service:type_name -> maitre.v1.ServiceStatus
-	58, // 15: maitre.v1.SetFoldersRequest.volume_folders:type_name -> maitre.v1.SetFoldersRequest.VolumeFoldersEntry
-	59, // 16: maitre.v1.SetFoldersRequest.volume_spaces:type_name -> maitre.v1.SetFoldersRequest.VolumeSpacesEntry
+	59, // 15: maitre.v1.SetFoldersRequest.volume_folders:type_name -> maitre.v1.SetFoldersRequest.VolumeFoldersEntry
+	60, // 16: maitre.v1.SetFoldersRequest.volume_spaces:type_name -> maitre.v1.SetFoldersRequest.VolumeSpacesEntry
 	35, // 17: maitre.v1.SetFoldersRequest.mounts:type_name -> maitre.v1.ServiceMount
 	37, // 18: maitre.v1.SetFoldersResponse.service:type_name -> maitre.v1.ServiceStatus
-	60, // 19: maitre.v1.ServiceSpec.settings:type_name -> maitre.v1.ServiceSpec.SettingsEntry
-	61, // 20: maitre.v1.ServiceSpec.volume_spaces:type_name -> maitre.v1.ServiceSpec.VolumeSpacesEntry
+	61, // 19: maitre.v1.ServiceSpec.settings:type_name -> maitre.v1.ServiceSpec.SettingsEntry
+	62, // 20: maitre.v1.ServiceSpec.volume_spaces:type_name -> maitre.v1.ServiceSpec.VolumeSpacesEntry
 	34, // 21: maitre.v1.ServiceSpec.volumes:type_name -> maitre.v1.ServiceVolume
 	30, // 22: maitre.v1.ServiceSpec.components:type_name -> maitre.v1.ServiceComponent
 	31, // 23: maitre.v1.ServiceSpec.units:type_name -> maitre.v1.ServiceUnit
-	62, // 24: maitre.v1.ServiceSpec.volume_folders:type_name -> maitre.v1.ServiceSpec.VolumeFoldersEntry
+	63, // 24: maitre.v1.ServiceSpec.volume_folders:type_name -> maitre.v1.ServiceSpec.VolumeFoldersEntry
 	35, // 25: maitre.v1.ServiceSpec.mounts:type_name -> maitre.v1.ServiceMount
-	63, // 26: maitre.v1.ServiceSpec.optional_grants:type_name -> maitre.v1.ServiceSpec.OptionalGrantsEntry
+	64, // 26: maitre.v1.ServiceSpec.optional_grants:type_name -> maitre.v1.ServiceSpec.OptionalGrantsEntry
 	32, // 27: maitre.v1.ServiceSpec.pages:type_name -> maitre.v1.ServicePage
 	33, // 28: maitre.v1.ServiceSpec.overrides:type_name -> maitre.v1.UnitOverride
 	36, // 29: maitre.v1.ServiceStatus.spec:type_name -> maitre.v1.ServiceSpec
 	0,  // 30: maitre.v1.ServiceStatus.state:type_name -> maitre.v1.ServiceStatus.State
-	39, // 31: maitre.v1.ServiceStatus.components:type_name -> maitre.v1.ComponentStatus
+	40, // 31: maitre.v1.ServiceStatus.components:type_name -> maitre.v1.ComponentStatus
 	38, // 32: maitre.v1.ServiceStatus.pages:type_name -> maitre.v1.PageStatus
-	0,  // 33: maitre.v1.ComponentStatus.state:type_name -> maitre.v1.ServiceStatus.State
-	42, // 34: maitre.v1.UserCatalogs.catalogs:type_name -> maitre.v1.UserCatalog
-	37, // 35: maitre.v1.SetPortForwardingResponse.service:type_name -> maitre.v1.ServiceStatus
-	36, // 36: maitre.v1.InstallServiceRequest.spec:type_name -> maitre.v1.ServiceSpec
-	37, // 37: maitre.v1.InstallServiceResponse.service:type_name -> maitre.v1.ServiceStatus
-	1,  // 38: maitre.v1.ControlServiceRequest.action:type_name -> maitre.v1.ControlServiceRequest.Action
-	37, // 39: maitre.v1.ControlServiceResponse.service:type_name -> maitre.v1.ServiceStatus
-	37, // 40: maitre.v1.ListServicesResponse.services:type_name -> maitre.v1.ServiceStatus
-	37, // 41: maitre.v1.SetExposureResponse.service:type_name -> maitre.v1.ServiceStatus
-	28, // 42: maitre.v1.ServiceService.GetCatalog:input_type -> maitre.v1.GetCatalogRequest
-	45, // 43: maitre.v1.ServiceService.InstallService:input_type -> maitre.v1.InstallServiceRequest
-	47, // 44: maitre.v1.ServiceService.ControlService:input_type -> maitre.v1.ControlServiceRequest
-	49, // 45: maitre.v1.ServiceService.ListServices:input_type -> maitre.v1.ListServicesRequest
-	53, // 46: maitre.v1.ServiceService.GetServiceLogs:input_type -> maitre.v1.GetServiceLogsRequest
-	51, // 47: maitre.v1.ServiceService.SetExposure:input_type -> maitre.v1.SetExposureRequest
-	43, // 48: maitre.v1.ServiceService.SetPortForwarding:input_type -> maitre.v1.SetPortForwardingRequest
-	26, // 49: maitre.v1.ServiceService.MoveVolume:input_type -> maitre.v1.MoveVolumeRequest
-	24, // 50: maitre.v1.ServiceService.SetFolders:input_type -> maitre.v1.SetFoldersRequest
-	22, // 51: maitre.v1.ServiceService.SetSettings:input_type -> maitre.v1.SetSettingsRequest
-	20, // 52: maitre.v1.ServiceService.SetImage:input_type -> maitre.v1.SetImageRequest
-	17, // 53: maitre.v1.ServiceService.CheckService:input_type -> maitre.v1.CheckServiceRequest
-	14, // 54: maitre.v1.ServiceService.ListDevices:input_type -> maitre.v1.ListDevicesRequest
-	8,  // 55: maitre.v1.ServiceService.PreviewSetup:input_type -> maitre.v1.PreviewSetupRequest
-	11, // 56: maitre.v1.ServiceService.SetSetup:input_type -> maitre.v1.SetSetupRequest
-	6,  // 57: maitre.v1.ServiceService.PruneImages:input_type -> maitre.v1.PruneImagesRequest
-	2,  // 58: maitre.v1.ServiceService.ListImages:input_type -> maitre.v1.ListImagesRequest
-	4,  // 59: maitre.v1.ServiceService.MoveImageStore:input_type -> maitre.v1.MoveImageStoreRequest
-	29, // 60: maitre.v1.ServiceService.GetCatalog:output_type -> maitre.v1.GetCatalogResponse
-	46, // 61: maitre.v1.ServiceService.InstallService:output_type -> maitre.v1.InstallServiceResponse
-	48, // 62: maitre.v1.ServiceService.ControlService:output_type -> maitre.v1.ControlServiceResponse
-	50, // 63: maitre.v1.ServiceService.ListServices:output_type -> maitre.v1.ListServicesResponse
-	54, // 64: maitre.v1.ServiceService.GetServiceLogs:output_type -> maitre.v1.GetServiceLogsResponse
-	52, // 65: maitre.v1.ServiceService.SetExposure:output_type -> maitre.v1.SetExposureResponse
-	44, // 66: maitre.v1.ServiceService.SetPortForwarding:output_type -> maitre.v1.SetPortForwardingResponse
-	27, // 67: maitre.v1.ServiceService.MoveVolume:output_type -> maitre.v1.MoveVolumeResponse
-	25, // 68: maitre.v1.ServiceService.SetFolders:output_type -> maitre.v1.SetFoldersResponse
-	23, // 69: maitre.v1.ServiceService.SetSettings:output_type -> maitre.v1.SetSettingsResponse
-	21, // 70: maitre.v1.ServiceService.SetImage:output_type -> maitre.v1.SetImageResponse
-	18, // 71: maitre.v1.ServiceService.CheckService:output_type -> maitre.v1.CheckServiceResponse
-	15, // 72: maitre.v1.ServiceService.ListDevices:output_type -> maitre.v1.ListDevicesResponse
-	9,  // 73: maitre.v1.ServiceService.PreviewSetup:output_type -> maitre.v1.PreviewSetupResponse
-	12, // 74: maitre.v1.ServiceService.SetSetup:output_type -> maitre.v1.SetSetupResponse
-	7,  // 75: maitre.v1.ServiceService.PruneImages:output_type -> maitre.v1.PruneImagesResponse
-	3,  // 76: maitre.v1.ServiceService.ListImages:output_type -> maitre.v1.ListImagesResponse
-	5,  // 77: maitre.v1.ServiceService.MoveImageStore:output_type -> maitre.v1.MoveImageStoreResponse
-	60, // [60:78] is the sub-list for method output_type
-	42, // [42:60] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	39, // 33: maitre.v1.PageStatus.hosts:type_name -> maitre.v1.PublicHostStatus
+	0,  // 34: maitre.v1.ComponentStatus.state:type_name -> maitre.v1.ServiceStatus.State
+	43, // 35: maitre.v1.UserCatalogs.catalogs:type_name -> maitre.v1.UserCatalog
+	37, // 36: maitre.v1.SetPortForwardingResponse.service:type_name -> maitre.v1.ServiceStatus
+	36, // 37: maitre.v1.InstallServiceRequest.spec:type_name -> maitre.v1.ServiceSpec
+	37, // 38: maitre.v1.InstallServiceResponse.service:type_name -> maitre.v1.ServiceStatus
+	1,  // 39: maitre.v1.ControlServiceRequest.action:type_name -> maitre.v1.ControlServiceRequest.Action
+	37, // 40: maitre.v1.ControlServiceResponse.service:type_name -> maitre.v1.ServiceStatus
+	37, // 41: maitre.v1.ListServicesResponse.services:type_name -> maitre.v1.ServiceStatus
+	37, // 42: maitre.v1.SetExposureResponse.service:type_name -> maitre.v1.ServiceStatus
+	28, // 43: maitre.v1.ServiceService.GetCatalog:input_type -> maitre.v1.GetCatalogRequest
+	46, // 44: maitre.v1.ServiceService.InstallService:input_type -> maitre.v1.InstallServiceRequest
+	48, // 45: maitre.v1.ServiceService.ControlService:input_type -> maitre.v1.ControlServiceRequest
+	50, // 46: maitre.v1.ServiceService.ListServices:input_type -> maitre.v1.ListServicesRequest
+	54, // 47: maitre.v1.ServiceService.GetServiceLogs:input_type -> maitre.v1.GetServiceLogsRequest
+	52, // 48: maitre.v1.ServiceService.SetExposure:input_type -> maitre.v1.SetExposureRequest
+	44, // 49: maitre.v1.ServiceService.SetPortForwarding:input_type -> maitre.v1.SetPortForwardingRequest
+	26, // 50: maitre.v1.ServiceService.MoveVolume:input_type -> maitre.v1.MoveVolumeRequest
+	24, // 51: maitre.v1.ServiceService.SetFolders:input_type -> maitre.v1.SetFoldersRequest
+	22, // 52: maitre.v1.ServiceService.SetSettings:input_type -> maitre.v1.SetSettingsRequest
+	20, // 53: maitre.v1.ServiceService.SetImage:input_type -> maitre.v1.SetImageRequest
+	17, // 54: maitre.v1.ServiceService.CheckService:input_type -> maitre.v1.CheckServiceRequest
+	14, // 55: maitre.v1.ServiceService.ListDevices:input_type -> maitre.v1.ListDevicesRequest
+	8,  // 56: maitre.v1.ServiceService.PreviewSetup:input_type -> maitre.v1.PreviewSetupRequest
+	11, // 57: maitre.v1.ServiceService.SetSetup:input_type -> maitre.v1.SetSetupRequest
+	6,  // 58: maitre.v1.ServiceService.PruneImages:input_type -> maitre.v1.PruneImagesRequest
+	2,  // 59: maitre.v1.ServiceService.ListImages:input_type -> maitre.v1.ListImagesRequest
+	4,  // 60: maitre.v1.ServiceService.MoveImageStore:input_type -> maitre.v1.MoveImageStoreRequest
+	29, // 61: maitre.v1.ServiceService.GetCatalog:output_type -> maitre.v1.GetCatalogResponse
+	47, // 62: maitre.v1.ServiceService.InstallService:output_type -> maitre.v1.InstallServiceResponse
+	49, // 63: maitre.v1.ServiceService.ControlService:output_type -> maitre.v1.ControlServiceResponse
+	51, // 64: maitre.v1.ServiceService.ListServices:output_type -> maitre.v1.ListServicesResponse
+	55, // 65: maitre.v1.ServiceService.GetServiceLogs:output_type -> maitre.v1.GetServiceLogsResponse
+	53, // 66: maitre.v1.ServiceService.SetExposure:output_type -> maitre.v1.SetExposureResponse
+	45, // 67: maitre.v1.ServiceService.SetPortForwarding:output_type -> maitre.v1.SetPortForwardingResponse
+	27, // 68: maitre.v1.ServiceService.MoveVolume:output_type -> maitre.v1.MoveVolumeResponse
+	25, // 69: maitre.v1.ServiceService.SetFolders:output_type -> maitre.v1.SetFoldersResponse
+	23, // 70: maitre.v1.ServiceService.SetSettings:output_type -> maitre.v1.SetSettingsResponse
+	21, // 71: maitre.v1.ServiceService.SetImage:output_type -> maitre.v1.SetImageResponse
+	18, // 72: maitre.v1.ServiceService.CheckService:output_type -> maitre.v1.CheckServiceResponse
+	15, // 73: maitre.v1.ServiceService.ListDevices:output_type -> maitre.v1.ListDevicesResponse
+	9,  // 74: maitre.v1.ServiceService.PreviewSetup:output_type -> maitre.v1.PreviewSetupResponse
+	12, // 75: maitre.v1.ServiceService.SetSetup:output_type -> maitre.v1.SetSetupResponse
+	7,  // 76: maitre.v1.ServiceService.PruneImages:output_type -> maitre.v1.PruneImagesResponse
+	3,  // 77: maitre.v1.ServiceService.ListImages:output_type -> maitre.v1.ListImagesResponse
+	5,  // 78: maitre.v1.ServiceService.MoveImageStore:output_type -> maitre.v1.MoveImageStoreResponse
+	61, // [61:79] is the sub-list for method output_type
+	43, // [43:61] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_maitre_v1_service_proto_init() }
@@ -4365,7 +4493,7 @@ func file_maitre_v1_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maitre_v1_service_proto_rawDesc), len(file_maitre_v1_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   62,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

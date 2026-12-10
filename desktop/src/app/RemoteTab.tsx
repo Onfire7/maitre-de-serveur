@@ -116,7 +116,7 @@ export function RemoteTab({ snap, state }: { snap: FleetSnapshot | undefined; st
                 <Badge variant="outline">
                   <Globe className="size-3" /> {words[s.spec.exposure] ?? s.spec.exposure}
                 </Badge>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{s.spec.exposure === "direct" ? `https://${s.spec.publicHost}` : s.status?.remoteUrl || ""}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{s.spec.exposure === "direct" ? `https://${s.spec.publicHost}${s.spec.morePublicHosts?.length ? ` and ${s.spec.morePublicHosts.length} more` : ""}` : s.status?.remoteUrl || ""}</span>
                 <StatusWord word={s.word} className="text-xs" />
               </li>
             ))}

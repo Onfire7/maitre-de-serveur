@@ -15,7 +15,7 @@ export function pagesOf(spec: ServiceSpec | undefined): ServicePage[] {
   if (!spec) return [];
   if (spec.pages.length > 0) return spec.pages;
   if (!spec.webPort && !spec.webHostPort) return [];
-  return [{ $typeName: "maitre.v1.ServicePage", name: "web", component: spec.webComponent, port: spec.webPort, path: spec.webPath, exposure: "", publicHost: "", hostPort: spec.webHostPort, healthHttp: spec.healthHttp, label: "" }];
+  return [{ $typeName: "maitre.v1.ServicePage", name: "web", component: spec.webComponent, port: spec.webPort, path: spec.webPath, exposure: "", publicHost: "", hostPort: spec.webHostPort, healthHttp: spec.healthHttp, label: "", morePublicHosts: [] }];
 }
 
 /** The host name a Page answers at, without the domain: the Service's own
@@ -37,9 +37,12 @@ export function pageLabel(page: ServicePage): string {
   return page.label || page.name;
 }
 
-/** Where a Page is reachable: its own level, else the Service's. */
-export function pageExposure(spec: ServiceSpec, page: ServicePage): { exposure: string; publicHost: string } {
-  return page.exposure ? { exposure: page.exposure, publicHost: page.publicHost } : { exposure: spec.exposure, publicHost: spec.publicHost };
+/** Where a Page is reachable: its own level, else the Service's. For a
+ * Page at the user's domain, publicHost is its main address, the one its
+ * link opens, and moreHosts the further ones it answers at (decision 332). */
+export function pageExposure(spec: ServiceSpec, page: ServicePage): { exposure: string; publicHost: string; moreHosts: string[] } {
+  const from = page.exposure ? page : spec;
+  return { exposure: from.exposure, publicHost: from.publicHost, moreHosts: from.morePublicHosts ?? [] };
 }
 
 /** A Page's status, by name; a Node from before Pages reports the
@@ -49,7 +52,7 @@ export function pageStatusOf(status: ServiceStatus | undefined, page: ServicePag
   const found = status.pages.find((p) => p.name === page.name);
   if (found) return found;
   if (!first) return undefined;
-  return { $typeName: "maitre.v1.PageStatus", name: page.name, url: status.url, remoteUrl: status.remoteUrl, remoteState: status.remoteState, healthy: status.healthy, homeState: "" };
+  return { $typeName: "maitre.v1.PageStatus", name: page.name, url: status.url, remoteUrl: status.remoteUrl, remoteState: status.remoteState, healthy: status.healthy, homeState: "", hosts: [] };
 }
 
 /** The address a Page is shown and opened at (decision 329): its address
@@ -115,7 +118,8 @@ export function mainPage(service: FleetService): PageView | undefined {
  * before the check). */
 export interface DomainLinkCheck {
   home: string[];
-  away: { host: string; why: string }[];
+  /** address is the Page's main name at the domain, as published. */
+  away: { host: string; why: string; address: string }[];
   unchecked: string[];
 }
 
@@ -128,7 +132,7 @@ export function domainLinkCheck(services: FleetService[]): DomainLinkCheck {
       const st = pageStatusOf(s.status, page, i === 0);
       if (st?.remoteState !== "up" || !st.homeState) out.unchecked.push(host);
       else if (st.homeState === "up") out.home.push(host);
-      else out.away.push({ host, why: st.homeState });
+      else out.away.push({ host, why: st.homeState, address: pageExposure(s.spec, page).publicHost });
     });
   }
   return out;

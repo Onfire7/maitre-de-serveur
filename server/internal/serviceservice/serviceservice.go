@@ -118,7 +118,7 @@ func (s *Service) ListServices(ctx context.Context, _ *maitrev1.ListServicesRequ
 
 // SetExposure implements ServiceService.
 func (s *Service) SetExposure(ctx context.Context, req *maitrev1.SetExposureRequest) (*maitrev1.SetExposureResponse, error) {
-	st, err := s.mgr.SetPageExposure(ctx, req.GetName(), req.GetPage(), req.GetExposure(), req.GetPublicHost())
+	st, err := s.mgr.SetPageExposure(ctx, req.GetName(), req.GetPage(), req.GetExposure(), req.GetPublicHost(), req.GetMorePublicHosts()...)
 	if err != nil {
 		return nil, mapErr(err)
 	}

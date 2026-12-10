@@ -294,4 +294,19 @@ describe("Setup on the demo Fleet (ADR 0010)", () => {
     expect(r.service?.pages.find((p) => p.name === "web")?.remoteUrl).toBe("https://immich.home-fleet.ts.net");
     await expect(at(A).services.setExposure({ name: "immich", page: "nope", exposure: "private" })).rejects.toThrow(/no Page "nope"/);
   });
+
+  it("publishes a Service at several addresses, and says where each stands (332)", async () => {
+    const r = await at(A).services.setExposure({ name: "immich", exposure: "direct", publicHost: "photos.example.com", morePublicHosts: ["www.photos.example.com", "photos.example.org"] });
+    expect(r.service?.spec?.publicHost).toBe("photos.example.com");
+    expect(r.service?.spec?.morePublicHosts).toEqual(["www.photos.example.com", "photos.example.org"]);
+    const hosts = r.service?.pages[0]?.hosts ?? [];
+    expect(hosts.map((h) => h.host)).toEqual(["photos.example.com", "www.photos.example.com", "photos.example.org"]);
+    // The main address is the one the Page's link opens.
+    expect(hosts[0].state).toBe("up");
+    expect(r.service?.pages[0]?.remoteUrl).toBe("https://photos.example.com");
+    expect(hosts[1].state).toMatch(/^waiting for DNS: point www\.photos\.example\.com at /);
+    const back = await at(A).services.setExposure({ name: "immich", exposure: "private" });
+    expect(back.service?.spec?.morePublicHosts).toEqual([]);
+    expect(back.service?.pages[0]?.hosts).toEqual([]);
+  });
 });

@@ -547,7 +547,7 @@ func runAgent(args []string) error {
 		}
 		return 0
 	}
-	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, Forward: pmap.State,
+	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, PublicHosts: dir.All, Forward: pmap.State,
 		DeviceSigned: policy.SignedByDevice, Authentic: policy.SignedBySelf, ValidateUnits: true,
 		// Decision 327: where a Service given an address of its own on
 		// the home network sits. Read each time rather than once at
@@ -950,6 +950,7 @@ func runAgent(args []string) error {
 		// (two Nodes would claim a name) and checked and forwarded here.
 		var mine []*maitrev1.ServiceSpec
 		ownPublic := false
+		publicSeen := map[string]bool{}
 		for _, sp := range specs {
 			local := sp.GetNodeId() == me
 			if local {
@@ -972,20 +973,29 @@ func runAgent(args []string) error {
 				}
 				r.Host = host + "." + services.DefaultSuffix
 				routes = append(routes, r)
-				exposure, publicHost := services.PageExposure(sp, p)
-				if exposure != direct.Exposure || !direct.ValidHost(publicHost) {
+				exposure, publicHosts := services.PageExposure(sp, p)
+				if exposure != direct.Exposure {
 					continue
 				}
-				r.Host = publicHost
-				// With a web entry Node, it alone has certificates for every
-				// public host and the router sends it 80 and 443; before one,
-				// each Node publishes its own as it did.
-				switch {
-				case webOn && holdWeb, !webOn && local:
-					public = append(public, r)
-					ownPublic = ownPublic || local
-				default:
-					plain = append(plain, r)
+				// One route, and so one certificate, per host name the
+				// Page answers at (decision 332). A name two Pages claim
+				// goes to the first, as Caddy would have it anyway.
+				for _, h := range publicHosts {
+					if !direct.ValidHost(h) || publicSeen[h] {
+						continue
+					}
+					publicSeen[h] = true
+					r.Host = h
+					// With a web entry Node, it alone has certificates for
+					// every public host and the router sends it 80 and 443;
+					// before one, each Node publishes its own as it did.
+					switch {
+					case webOn && holdWeb, !webOn && local:
+						public = append(public, r)
+						ownPublic = ownPublic || local
+					default:
+						plain = append(plain, r)
+					}
 				}
 			}
 		}
@@ -1097,7 +1107,7 @@ func runAgent(args []string) error {
 				log.Info("entry nodes", "app", app, "web", web)
 				publish()
 			}
-			if holding && fd.GetDomain() != "" && time.Since(lastDNS) >= time.Minute {
+			if domains := entry.Domains(fd); holding && len(domains) > 0 && time.Since(lastDNS) >= time.Minute {
 				lastDNS = time.Now()
 				next := map[string]string{}
 				entryMu.Lock()
@@ -1105,7 +1115,7 @@ func runAgent(args []string) error {
 				entryMu.Unlock()
 				for r, ok := range roles {
 					if ok {
-						next[r] = entry.CheckDNS(ctx, net.DefaultResolver.LookupHost, fd.GetDomain(), dir.PublicIP(), r == entry.Web)
+						next[r] = entry.CheckAllDNS(ctx, net.DefaultResolver.LookupHost, domains, dir.PublicIP(), r == entry.Web)
 					}
 				}
 				entryMu.Lock()
