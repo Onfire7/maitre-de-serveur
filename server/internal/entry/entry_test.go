@@ -85,3 +85,30 @@ func TestCheckDNS(t *testing.T) {
 		t.Errorf("wildcard: %q", got)
 	}
 }
+
+// Decision 332: the Fleet has several domains, and each needs its records.
+func TestSeveralDomains(t *testing.T) {
+	fd := &maitrev1.FleetDomain{Domain: "home.example.com", MoreDomains: []string{" Example.ORG ", "home.example.com", "", "example.net"}}
+	got := Domains(fd)
+	if len(got) != 3 || got[0] != "home.example.com" || got[1] != "example.org" || got[2] != "example.net" {
+		t.Fatalf("domains: %q", got)
+	}
+	if Domains(&maitrev1.FleetDomain{}) != nil || Domains(nil) != nil {
+		t.Fatal("no domain is no domains")
+	}
+	recs := map[string][]string{"home.example.com": {"203.0.113.7"}, "maitre-check.home.example.com": {"203.0.113.7"}, "example.org": {"198.51.100.1"}}
+	lookup := func(_ context.Context, h string) ([]string, error) {
+		if a, ok := recs[h]; ok {
+			return a, nil
+		}
+		return nil, errors.New("no such host")
+	}
+	ctx := context.Background()
+	if got := CheckAllDNS(ctx, lookup, got[:1], "203.0.113.7", true); got != "" {
+		t.Errorf("the main domain alone: %q", got)
+	}
+	want := "example.org points at 198.51.100.1, not at 203.0.113.7; waiting for DNS: point example.net at 203.0.113.7"
+	if got := CheckAllDNS(ctx, lookup, got, "203.0.113.7", true); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

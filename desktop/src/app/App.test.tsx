@@ -74,6 +74,12 @@ describe("Console on the demo Fleet", { timeout: WHOLE_APP_TIMEOUT }, () => {
     fireEvent.click(within(main).getByRole("button", { name: "Move…" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/already here/)).toBeTruthy();
+    // The choices start where Dune is: in Media, on Alder, on Aspen, whose
+    // free space and how full it is show beside it.
+    const [spacePick, nodePick, drivePick] = within(dialog).getAllByRole("combobox").slice(-3);
+    expect(spacePick.textContent).toBe("Media (where it is)");
+    expect(nodePick.textContent).toBe("Alder (where it is)");
+    expect(drivePick.textContent).toMatch(/Aspen.*where it is.*3\.2 TB free of 4\.4 TB.*28%/);
     expect((within(dialog).getByRole("button", { name: "Move here" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(await within(dialog).findByRole("button", { name: "2026" }, { timeout: 5000 }));
     expect(within(dialog).getByText("Media / Movies / 2026")).toBeTruthy();

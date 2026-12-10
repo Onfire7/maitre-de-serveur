@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import { FleetNodeStatusSchema } from "@/gen/maitre/v1/node_pb";
 import type { Target } from "@/transport";
 import type { AnchorPick } from "./anchor";
-import { domainAddr } from "./domain";
+import { domainAddrs } from "./domain";
 import { routeKind, routeLabel } from "./route";
 import { nodeWord, UNREACHABLE_MS, type FleetSnapshot, type NodeStatus } from "./useFleet";
 
@@ -77,7 +77,7 @@ export function createReach({ wayOf, probe }: ReachDeps) {
  */
 export function wayLine(snap: FleetSnapshot | undefined, nodeId: string, now: number): string | undefined {
   if (!snap) return undefined;
-  const dom = domainAddr();
+  const dom = domainAddrs();
   if (nodeId === snap.anchor.nodeId) return routeLabel(routeKind(snap.anchor.addr, dom));
   const st = snap.status.get(nodeId);
   if (nodeWord(st, now) === "Unreachable") return "unreachable";

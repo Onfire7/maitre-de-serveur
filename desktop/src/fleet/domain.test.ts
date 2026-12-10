@@ -4,7 +4,7 @@ import { create, toBinary } from "@bufbuild/protobuf";
 import { EntryNodeSchema, FleetDomainSchema, RecordSchema } from "@/gen/maitre/v1/fleet_pb";
 import type { FleetSnapshot } from "./useFleet";
 import { PublicSettingsSchema } from "@/gen/maitre/v1/service_pb";
-import { acmeEmail, domainAddr, domainOrder, fleetDomainName, holderOf, rememberDomain, validDomain } from "./domain";
+import { acmeEmail, domainAddr, domainAddrs, domainOrder, domainOver, domainsOf, fleetDomain, fleetDomainName, fleetDomainNames, holderOf, rememberDomain, validDomain } from "./domain";
 
 function snapWith(app: boolean, holder?: string): FleetSnapshot {
   const body = toBinary(FleetDomainSchema, create(FleetDomainSchema, { domain: "home.example.com", app: create(EntryNodeSchema, { enabled: app }) }));
@@ -38,6 +38,45 @@ describe("the Fleet's domain", () => {
     expect(validDomain("nas.local")).toBe(false);
     expect(validDomain("Home.Example.com")).toBe(false);
     expect(validDomain("localhost")).toBe(false);
+  });
+});
+
+describe("a Fleet with several domains (332)", () => {
+  const snapOf = (app: boolean, moreDomains: string[]): FleetSnapshot => {
+    const body = toBinary(FleetDomainSchema, create(FleetDomainSchema, { domain: "home.example.com", moreDomains, app: create(EntryNodeSchema, { enabled: app }) }));
+    return { records: [create(RecordSchema, { kind: "fleet_domain", id: "fleet", body })], status: new Map() } as unknown as FleetSnapshot;
+  };
+
+  it("has its main domain first, then the further ones, none twice", () => {
+    const snap = snapOf(true, [" Example.ORG ", "home.example.com", "", "example.net"]);
+    expect(domainsOf(fleetDomain(snap.records))).toEqual(["home.example.com", "example.org", "example.net"]);
+    expect(domainsOf(undefined)).toEqual([]);
+  });
+
+  it("is reached at any of them away from home, the main one first", () => {
+    rememberDomain(snapOf(true, ["example.org"]));
+    expect(domainAddrs()).toEqual(["home.example.com:7443", "example.org:7443"]);
+    expect(domainAddr()).toBe("home.example.com:7443");
+    expect(fleetDomainNames()).toEqual(["home.example.com", "example.org"]);
+    expect(fleetDomainName()).toBe("home.example.com");
+    rememberDomain(snapOf(false, ["example.org"]));
+    expect(domainAddrs()).toEqual([]);
+    expect(fleetDomainNames()).toEqual(["home.example.com", "example.org"]);
+  });
+
+  it("reads what a Console from before kept as its one domain", () => {
+    localStorage.setItem("maitre.fleet.domain", "home.example.com");
+    localStorage.setItem("maitre.fleet.domainName", "home.example.com");
+    expect(domainAddrs()).toEqual(["home.example.com:7443"]);
+    expect(fleetDomainNames()).toEqual(["home.example.com"]);
+  });
+
+  it("knows which domain's wildcard record covers a name", () => {
+    const domains = ["home.example.com", "example.org"];
+    expect(domainOver("blog.example.org", domains)).toBe("example.org");
+    expect(domainOver("a.b.home.example.com", domains)).toBe("home.example.com");
+    expect(domainOver("example.org", domains)).toBe("");
+    expect(domainOver("blog.elsewhere.net", domains)).toBe("");
   });
 });
 

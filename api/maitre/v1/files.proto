@@ -116,6 +116,30 @@ message Job {
   // words ("Zip 3 items into Archive.zip").
   string kind = 10;
   string summary = 11;
+  // A move's steps in order (decision 331), so a copy at 100% does not
+  // hide the check and removal still to come. Empty for a rename with
+  // nothing after it, a zip, unzip or delete, and from an older Server.
+  repeated JobPhase phases = 12;
+}
+
+// JobPhase is one step of a move: counting, copying, verifying, owning
+// (giving the files the Space's owner) or removing (the original).
+message JobPhase {
+  string name = 1;
+  // waiting | running | done
+  string state = 2;
+  uint64 files_done = 3;
+  uint64 files_total = 4;
+  uint64 bytes_done = 5;
+  uint64 bytes_total = 6;
+  // How long the whole step should take, the part done included: from
+  // starting figures until it runs, then from its own pace; for a step
+  // that is done, how long it took. 0 while the count is still going.
+  int64 estimated_ms = 7;
+  int64 elapsed_ms = 8;
+  // How much of the step is done, 0 to 1, weighing files and bytes as the
+  // estimate does: what the step's segment of the bar fills to.
+  double fraction = 9;
 }
 
 message ListJobsRequest {}

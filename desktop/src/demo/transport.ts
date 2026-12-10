@@ -333,9 +333,11 @@ const handlers: Record<string, Handler> = {
       if (!p) throw fail(Code.NotFound, `${s.spec.name} has no Page "${page}"`);
       p.exposure = i.exposure as string;
       p.publicHost = (i.publicHost as string) ?? "";
+      p.morePublicHosts = (i.morePublicHosts as string[]) ?? [];
     } else {
       s.spec.exposure = i.exposure as string;
       s.spec.publicHost = (i.publicHost as string) ?? "";
+      s.spec.morePublicHosts = (i.morePublicHosts as string[]) ?? [];
     }
     f.rebuildRecords();
     return { service: f.status(s) };
@@ -562,7 +564,7 @@ const handlers: Record<string, Handler> = {
   "FilesService/Move": (f, n, i, addr) => ({ jobId: f.move(i as never, needNode(n, addr).nodeId) }),
   "FilesService/ListJobs": (f, n, _i, addr) => {
     const me = needNode(n, addr);
-    return { jobs: f.jobs.filter((j) => j.nodeId === me.nodeId).map(({ nodeId: _n, onDone: _d, ...j }) => j) };
+    return { jobs: f.jobs.filter((j) => j.nodeId === me.nodeId).map(({ nodeId: _n, onDone: _d, ticks: _t, ...j }) => j) };
   },
   "ServiceService/MoveVolume": (f, n, i, addr) => {
     const me = needNode(n, addr);

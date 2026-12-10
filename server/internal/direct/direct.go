@@ -62,8 +62,10 @@ type Manager struct {
 
 	mu       sync.Mutex
 	publicIP string
-	hosts    map[string]*watched // by Service name
-	wake     chan struct{}
+	// By Page name, in the Page's order: its main host first, then the
+	// further ones (decision 332).
+	hosts map[string][]*watched
+	wake  chan struct{}
 
 	// dial opens TLS to addr for host, certificate checked; a field so
 	// tests can stand in for the router.
@@ -72,7 +74,7 @@ type Manager struct {
 
 // New builds a Manager.
 func New(log *slog.Logger) *Manager {
-	return &Manager{log: log, client: &http.Client{Timeout: 10 * time.Second}, TLSAddr: "127.0.0.1:443", hosts: map[string]*watched{}, wake: make(chan struct{}, 1), dial: dialTLS}
+	return &Manager{log: log, client: &http.Client{Timeout: 10 * time.Second}, TLSAddr: "127.0.0.1:443", hosts: map[string][]*watched{}, wake: make(chan struct{}, 1), dial: dialTLS}
 }
 
 func dialTLS(ctx context.Context, addr, host string) error {
@@ -101,18 +103,43 @@ func (m *Manager) PublicIP() string {
 	return m.publicIP
 }
 
+// MaxHosts is how many host names one Page answers at. Each is a
+// certificate to obtain and a name to check every half-minute.
+const MaxHosts = 10
+
+// Clean is a Page's host names as they are kept: lower-case, trimmed,
+// without blanks or repeats, the main one first.
+func Clean(main string, more []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, h := range append([]string{main}, more...) {
+		h = strings.ToLower(strings.TrimSpace(h))
+		if h == "" || seen[h] {
+			continue
+		}
+		seen[h] = true
+		out = append(out, h)
+	}
+	return out
+}
+
 // Hosts are the Pages at the user's domain: each Page's name on the LAN
 // (the Service's name for its first Page, <service>-<page> after, ADR
-// 0010) to the public host it answers at.
-type Hosts map[string]string
+// 0010) to the public hosts it answers at, its main one first.
+type Hosts map[string][]string
 
 // HostsOf is the Hosts of a set of Services.
 func HostsOf(specs []*maitrev1.ServiceSpec, pages func(*maitrev1.ServiceSpec) []Page) Hosts {
 	out := Hosts{}
 	for _, sp := range specs {
 		for _, p := range pages(sp) {
-			if p.Exposure == Exposure && p.PublicHost != "" && p.HostPort != 0 {
-				out[p.Name] = p.PublicHost
+			if p.Exposure != Exposure || p.HostPort == 0 {
+				continue
+			}
+			for _, h := range p.PublicHosts {
+				if ValidHost(h) {
+					out[p.Name] = append(out[p.Name], h)
+				}
 			}
 		}
 	}
@@ -120,22 +147,28 @@ func HostsOf(specs []*maitrev1.ServiceSpec, pages func(*maitrev1.ServiceSpec) []
 }
 
 // Page is what HostsOf needs of a Page: its name on the LAN, its level,
-// public host and loopback port.
+// public hosts (the main one first) and loopback port.
 type Page struct {
-	Name, Exposure, PublicHost string
-	HostPort                   uint32
+	Name, Exposure string
+	PublicHosts    []string
+	HostPort       uint32
 }
 
-// Reconcile replaces the set of direct hosts and re-checks them soon.
+// Reconcile replaces the set of direct hosts and re-checks them soon. A
+// host a Page keeps is not checked from the start again.
 func (m *Manager) Reconcile(hosts Hosts) {
 	m.mu.Lock()
-	next := map[string]*watched{}
-	for name, publicHost := range hosts {
-		if w, ok := m.hosts[name]; ok && w.host == publicHost {
-			next[name] = w
-			continue
+	next := map[string][]*watched{}
+	for name, publicHosts := range hosts {
+		for _, h := range publicHosts {
+			w := &watched{host: h, state: "checking"}
+			for _, old := range m.hosts[name] {
+				if old.host == h {
+					w = old
+				}
+			}
+			next[name] = append(next[name], w)
 		}
-		next[name] = &watched{host: publicHost, state: "checking"}
 	}
 	m.hosts = next
 	m.mu.Unlock()
@@ -145,18 +178,37 @@ func (m *Manager) Reconcile(hosts Hosts) {
 	}
 }
 
-// Status reports a direct Service's URL and state; "" when it is not one.
+// Status reports a direct Page's URL and state at its main host; "" when
+// it is not one.
 func (m *Manager) Status(name string) (url, state string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	w, ok := m.hosts[name]
-	if !ok {
+	ws := m.hosts[name]
+	if len(ws) == 0 {
 		return "", ""
 	}
-	return w.url, w.state
+	return ws[0].url, ws[0].state
 }
 
-// HomeStatus says whether a direct Service's address works from the home
+// HostStatus is where one of a Page's hosts stands: URL "" until it
+// answers, State "up" or what is missing, Home as HomeStatus.
+type HostStatus struct {
+	Host, URL, State, Home string
+}
+
+// All reports every host of a direct Page, its main one first; nil when
+// it is not one.
+func (m *Manager) All(name string) []HostStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []HostStatus
+	for _, w := range m.hosts[name] {
+		out = append(out, HostStatus{Host: w.host, URL: w.url, State: w.state, Home: w.home})
+	}
+	return out
+}
+
+// HomeStatus says whether a direct Page's main address works from the home
 // network too (decision 329): "up", or why not; "" when it is not one or
 // is not up from the internet yet. A router that does not loop its own
 // public address back in (NAT loopback) leaves the address working only
@@ -164,8 +216,8 @@ func (m *Manager) Status(name string) (url, state string) {
 func (m *Manager) HomeStatus(name string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if w, ok := m.hosts[name]; ok {
-		return w.home
+	if ws := m.hosts[name]; len(ws) > 0 {
+		return ws[0].home
 	}
 	return ""
 }
@@ -233,19 +285,26 @@ func (m *Manager) learnIP(ctx context.Context) {
 func (m *Manager) checkAll(ctx context.Context) {
 	m.mu.Lock()
 	ip := m.publicIP
-	todo := map[string]string{}
-	for name, w := range m.hosts {
-		todo[name] = w.host
+	type pair struct{ name, host string }
+	var todo []pair
+	for name, ws := range m.hosts {
+		for _, w := range ws {
+			todo = append(todo, pair{name, w.host})
+		}
 	}
 	m.mu.Unlock()
-	for name, host := range todo {
+	for _, t := range todo {
+		name, host := t.name, t.host
 		state, url := m.check(ctx, host, ip)
 		home := ""
 		if state == "up" {
 			home = m.checkHome(ctx, host, ip)
 		}
 		m.mu.Lock()
-		if w, ok := m.hosts[name]; ok && w.host == host {
+		for _, w := range m.hosts[name] {
+			if w.host != host {
+				continue
+			}
 			if w.state != state {
 				m.log.Info("direct host", "service", name, "host", host, "state", state)
 			}

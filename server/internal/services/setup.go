@@ -106,9 +106,11 @@ func (m *Manager) checkSetup(ctx context.Context, spec *maitrev1.ServiceSpec) er
 	}
 	for _, p := range spec.GetPages() {
 		if p.GetExposure() != "" {
-			if _, err := m.checkExposure(ctx, spec.GetName(), spec, p.GetExposure(), p.GetPublicHost()); err != nil {
+			host, more, err := m.checkExposure(ctx, p.GetName(), spec, p.GetExposure(), p.GetPublicHost(), p.GetMorePublicHosts())
+			if err != nil {
 				return fmt.Errorf("page %s: %w", p.GetName(), err)
 			}
+			p.PublicHost, p.MorePublicHosts = host, more
 		}
 	}
 	return m.assignHostPorts(ctx, spec)
@@ -260,9 +262,9 @@ func (m *Manager) reapplyTunnel(ctx context.Context, name string) error {
 
 // SetPageExposure changes where one Page is reachable; page "" changes
 // the Service's own level, which every Page without one follows.
-func (m *Manager) SetPageExposure(ctx context.Context, name, page, exposure, publicHost string) (*maitrev1.ServiceStatus, error) {
+func (m *Manager) SetPageExposure(ctx context.Context, name, page, exposure, publicHost string, more ...string) (*maitrev1.ServiceStatus, error) {
 	if page == "" {
-		return m.SetExposure(ctx, name, exposure, publicHost)
+		return m.SetExposure(ctx, name, exposure, publicHost, more...)
 	}
 	var spec maitrev1.ServiceSpec
 	if _, err := m.store.Get(ctx, KindService, name, &spec); err != nil {
@@ -273,11 +275,11 @@ func (m *Manager) SetPageExposure(ctx context.Context, name, page, exposure, pub
 	if p == nil {
 		return nil, fmt.Errorf("%s has no Page %q", name, page)
 	}
-	host, err := m.checkExposure(ctx, name, &spec, exposure, publicHost)
+	host, more, err := m.checkExposure(ctx, p.GetName(), &spec, exposure, publicHost, more)
 	if err != nil {
 		return nil, err
 	}
-	p.Exposure, p.PublicHost = exposure, host
+	p.Exposure, p.PublicHost, p.MorePublicHosts = exposure, host, more
 	if _, err := m.store.Put(ctx, KindService, name, &spec, false); err != nil {
 		return nil, err
 	}

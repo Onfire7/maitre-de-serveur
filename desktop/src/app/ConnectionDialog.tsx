@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import type { Attempt, FleetSnapshot } from "@/fleet/useFleet";
 import type { Candidate } from "@/fleet/anchor";
-import { domainAddr } from "@/fleet/domain";
+import { domainAddrs } from "@/fleet/domain";
 import { routeKind, routeLabel, type RouteKind } from "@/fleet/route";
 import { wayLine } from "@/fleet/reach";
 import type { KnownNode } from "@/state";
@@ -39,11 +39,11 @@ const ICON: Record<RouteKind, typeof Home> = { home: Home, tailscale: Network, d
 export function connectionLine(snap: FleetSnapshot | undefined, known: KnownNode[]): string {
   if (!snap) return "not connected";
   const name = snap.nodes.find((n) => n.nodeId === snap.anchor.nodeId)?.name ?? known.find((n) => n.node_id === snap.anchor.nodeId)?.name ?? snap.anchor.nodeId.slice(0, 8);
-  return `through ${name} ${routeLabel(routeKind(snap.anchor.addr, domainAddr()))}`;
+  return `through ${name} ${routeLabel(routeKind(snap.anchor.addr, domainAddrs()))}`;
 }
 
 export function ConnectionDialog({ open, onOpenChange, snap, error, known, candidates, attempts, pin, onChoose, onUnpin, onAddAddress }: ConnectionProps & { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const dom = domainAddr();
+  const dom = domainAddrs();
   const now = Date.now();
   const nameOf = (id: string) => snap?.nodes.find((n) => n.nodeId === id)?.name ?? known.find((n) => n.node_id === id)?.name ?? id.slice(0, 8);
   const letterOf = (id: string) => snap?.nodes.find((n) => n.nodeId === id)?.letter ?? "";

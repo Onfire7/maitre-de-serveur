@@ -11,6 +11,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
@@ -108,6 +109,31 @@ func Elect(e *maitrev1.EntryNode, role string, nodes []Candidate) string {
 		}
 	}
 	return up[0].ID
+}
+
+// Domains are the Fleet's domains: its main one, then the further ones
+// (decision 332), lower-case and without blanks or repeats.
+func Domains(fd *maitrev1.FleetDomain) []string {
+	var out []string
+	for _, d := range append([]string{fd.GetDomain()}, fd.GetMoreDomains()...) {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// CheckAllDNS is CheckDNS for every domain of the Fleet: what is missing
+// for each, one after the other, "" when nothing is.
+func CheckAllDNS(ctx context.Context, lookup Lookup, domains []string, publicIP string, wildcard bool) string {
+	var missing []string
+	for _, d := range domains {
+		if m := CheckDNS(ctx, lookup, d, publicIP, wildcard); m != "" {
+			missing = append(missing, m)
+		}
+	}
+	return strings.Join(missing, "; ")
 }
 
 // Lookup resolves a host name to its addresses.

@@ -14,7 +14,7 @@ import { nodeWay, relayThrough, transportFor, type Target } from "@/transport";
 import { type KnownNode } from "@/state";
 import { allPicks, attemptKey, pickAnchor, type AnchorPick } from "./anchor";
 import { chooseAddress, demoteRoute, lastAnchor, pinned, rememberRoute, routeKind, routeOrder, setLastAnchor, setPinned } from "./route";
-import { domainAddr, rememberDomain } from "./domain";
+import { domainAddrs, rememberDomain } from "./domain";
 import { createReach, type Way } from "./reach";
 
 export const FLEET_POLL_MS = 3000;
@@ -84,7 +84,7 @@ async function legacyStatus(anchor: AnchorPick, nodes: Node[], known: KnownNode[
   const ids = Array.from(new Set([anchor.nodeId, ...nodes.map((n) => n.nodeId), ...peers.keys()]));
   return Promise.all(
     ids.map(async (id) => {
-      const addr = id === anchor.nodeId ? anchor.addr : chooseAddress(id, nodes.find((n) => n.nodeId === id)?.addresses ?? known.find((k) => k.node_id === id)?.addresses ?? [], routeKind(anchor.addr, domainAddr())) || peers.get(id)?.address;
+      const addr = id === anchor.nodeId ? anchor.addr : chooseAddress(id, nodes.find((n) => n.nodeId === id)?.addresses ?? known.find((k) => k.node_id === id)?.addresses ?? [], routeKind(anchor.addr, domainAddrs())) || peers.get(id)?.address;
       const base = create(FleetNodeStatusSchema, { nodeId: id, reachable: false, lastSeenUnixMs: peers.get(id)?.lastSeenUnixMs ?? 0n });
       if (!addr) return base;
       const t = { addr, fingerprint: id };
@@ -150,7 +150,7 @@ function withWays(anchor: AnchorPick, status: Map<string, NodeStatus>, nodes: No
     wayOf: (id) => nodeWay(id),
     probe: async (t) => void (await createClient(NodeService, transportFor(t)).getNodeInfo({}, { timeoutMs: 5000 })),
   });
-  const dom = domainAddr();
+  const dom = domainAddrs();
   const kind = routeKind(anchor.addr, dom);
   const targets = nodes.flatMap((n) => {
     const addr = chooseAddress(n.nodeId, n.addresses, kind, dom);
@@ -197,9 +197,9 @@ export function useFleet(known: KnownNode[]) {
     // The Fleet's domain (decision 218) is every Node's last address: it
     // reaches whichever Node holds the app's forward, so a read through it
     // keeps going there while it answers.
-    const dom = domainAddr();
+    const dom = domainAddrs();
     // The ways that did not answer from this device go last (routeOrder).
-    const withDomain = (id: string, a: string[]) => routeOrder(id, dom && !a.includes(dom) ? [...a, dom] : a, undefined, dom);
+    const withDomain = (id: string, a: string[]) => routeOrder(id, [...a, ...dom.filter((d) => !a.includes(d))], undefined, dom);
     const fromRecords = snap?.nodes.map((n) => ({ nodeId: n.nodeId, letter: n.letter, addresses: withDomain(n.nodeId, n.addresses) })) ?? [];
     const fromKnown = known.map((n) => ({ nodeId: n.node_id, letter: "", addresses: withDomain(n.node_id, n.addresses) }));
     const seen = new Set(fromRecords.map((n) => n.nodeId));
@@ -278,7 +278,7 @@ export function useFleet(known: KnownNode[]) {
   const readThrough = useCallback(
     (nodeId: string, addr?: string) => {
       const c = candidates().find((n) => n.nodeId === nodeId);
-      const a = addr ?? chooseAddress(nodeId, c?.addresses ?? [], undefined, domainAddr());
+      const a = addr ?? chooseAddress(nodeId, c?.addresses ?? [], undefined, domainAddrs());
       if (!a) return;
       const t = { fingerprint: nodeId, addr: a };
       setPinned(t);

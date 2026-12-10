@@ -149,3 +149,29 @@ To work out before this is broken down:
 ### A Claude-powered video editing Service
 
 Create a video editing Service that uses Claude to do the editing. Nothing is planned yet. To work out: what the person asks for and how (a chat beside a timeline, or edits described in plain words), what Claude actually drives (ffmpeg, or an existing editor's project format), whose Claude account and API key it uses, and where the footage lives (a shared folder, so the Service works on files other Services can already see). The T3 Code entry already runs Claude Code inside a Service, which may be a starting point.
+
+### Bandwidth metering and limits
+
+Count how much internet traffic each Service, each Node and the whole Fleet sends and receives, and let the person set limits at each of those three levels. This is for an internet plan with a monthly data cap, a metered or slow uplink, and a Service such as a download client that should not take the whole connection.
+
+Decided:
+
+- **Two kinds of limit, at every level.** A speed cap (Mbit/s, shaped while it runs) and a monthly cap (an amount per billing period).
+- **The monthly cap has two thresholds.** A warning level, which warns and can optionally apply a lower speed limit from then until the period ends; and the cap itself, which sets the speed limit to 0, so no internet traffic passes until the period ends or the person raises the cap.
+- **Only internet traffic counts.** Traffic between Nodes, from devices on the LAN, and from the Console on the LAN does not. Image downloads from the internet do count, against the Service they are for (or the Node, for Maître's own updates).
+- **Telling internet from LAN.** By destination: anything not a local, private or Fleet address is internet, counted with nftables rather than interface totals. Tailscale traffic between Nodes is Fleet traffic, except when it is relayed through DERP, which crosses the internet and counts.
+- **Pulls under a cap.** A pull runs in the host namespace, so a Service's shaping does not slow it. Image pulls and Maître Server updates are held, with a message that says why, once less than 10% of the cap is left at any level that applies (the Service, its Node or the Fleet), so a download is never cut off halfway and the last of the cap stays for the Services' own traffic. They resume when the period resets or the cap is raised.
+- **Maître keeps a reserve.** At 0, Maître's own traffic still passes (the Console reaching a Node from away, gossip between Nodes), so the person can always raise the cap. It runs on a small reserved amount, and the reserve is taken off the cap: the cap stops everything else at the cap minus the reserve. A person who sets the cap to exactly their plan's data limit then never pays an overage because of Maître. An update of Maître Server itself does not come out of the reserve; at the cap it waits, or asks.
+- **Lifting a cap early.** Raise the cap, or allow a one-off extra amount ("another 10 GB") for the rest of the period.
+- **Which limit wins.** A Service, its Node and the Fleet each have limits; the lowest applies, and the Console says which one is in effect ("slowed: the Fleet's warning level").
+
+What exists: rates only. History keeps `node/net_rx` and `node/net_tx` (all non-loopback links, LAN included), `service/<name>/net_rx` and `net_tx` from the container's own network namespace, and `service/<name>/image_pull` (`history/sample.go`, decision 317). There are no totals over a period, nothing separates internet from LAN, and a Service on the Node's own network has no figures of its own.
+
+To work out before this is broken down:
+
+- **The reserve's size.** A fixed amount (a few hundred MB a month), or set by the person, and shown beside the cap so the lower effective cap is no surprise. Whether it is one reserve per Fleet or per internet connection, the same question as the Fleet limit below.
+- **Attribution.** A Service on the Node's own network can still be counted, and shaped, by its cgroup: nftables matches `socket cgroupv2` for the Service's unit, which covers the host-network case that the namespace figures miss. A Service on a Tunnel shares the Tunnel's namespace; its limit is the Tunnel's, or the Tunnel's traffic is split by cgroup the same way.
+- **Enforcement.** Shaping a rate with `tc` (CAKE or HTB) on the Service's interface, or nftables marks by cgroup on the Node's uplink. The monthly cap is the agent watching its totals and changing the speed limit at each threshold; 0 is a drop rule for internet destinations, not a shaper at zero.
+- **The Fleet limit.** Nodes on one internet connection share one cap, so the Fleet total is the sum of every Node's totals, gossiped like the rest of the status (ADR 0006). No Node knows the whole picture alone: whether the anchor decides and tells the others, or each Node takes a share of the limit. Nodes at different sites with different connections may need a limit per connection rather than per Fleet.
+- **The period.** Totals must survive reboots and updates, so they are kept on disk, not only in history. A month that starts on the plan's billing day, not the 1st.
+- **Where it is set and shown.** A Service's limit in Service Configuration, a Node's on its Node screen, the Fleet's in Fleet settings; usage against each limit beside the existing network graphs, and a notice when a warning level or cap is reached. Following the "Console vs older Nodes" rule, a Node without it shows no totals and its limits are greyed out with the reason.

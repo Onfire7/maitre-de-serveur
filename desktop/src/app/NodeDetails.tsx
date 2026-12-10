@@ -18,7 +18,7 @@ import { HoldButton } from "@/components/hold-button";
 import { TimedBar } from "@/components/timed-bar";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { formatUptime } from "@/lib/format";
+import { ago, formatUptime } from "@/lib/format";
 import { NodeService, UpdateStatus_State, type ImageDeployment, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
 import type { Node } from "@/gen/maitre/v1/fleet_pb";
 import { transportFor, type Target } from "@/transport";
@@ -372,6 +372,13 @@ interface DepotImage {
   tag: string;
   version: string;
   created: string;
+  digest: string;
+}
+
+/** A build's time as the dialog names it, e.g. "Fri, Dec 5, 2:31 PM" (the year only when not this one). */
+function buildTime(created: string, now = new Date()) {
+  const t = new Date(created);
+  return t.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: t.getFullYear() === now.getFullYear() ? undefined : "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** Decisions 82, 91, 96: pick an image (Depots on the LAN offer theirs), restart now or later. */
@@ -390,8 +397,8 @@ function UpdateDialog({ open, onClose, status, target, queue, onRun }: { open: b
         const addr = d.addresses[0];
         if (!addr) continue;
         try {
-          const j = (await (await fetch(`http://${addr}/api/images`, { signal: AbortSignal.timeout(3000) })).json()) as { registry: string; images: Record<string, { tag: string; version?: string; created?: string }[]> };
-          for (const [name, tags] of Object.entries(j.images)) for (const tg of tags) out.push({ ref: `${j.registry}/${name}:${tg.tag}`, host: d.name, tag: tg.tag, version: tg.version ?? "", created: tg.created ?? "" });
+          const j = (await (await fetch(`http://${addr}/api/images`, { signal: AbortSignal.timeout(3000) })).json()) as { registry: string; images: Record<string, { tag: string; digest?: string; version?: string; created?: string }[]> };
+          for (const [name, tags] of Object.entries(j.images)) for (const tg of tags) out.push({ ref: `${j.registry}/${name}:${tg.tag}`, host: d.name, tag: tg.tag, version: tg.version ?? "", created: tg.created ?? "", digest: tg.digest ?? "" });
         } catch {
           /* not answering */
         }
@@ -402,10 +409,13 @@ function UpdateDialog({ open, onClose, status, target, queue, onRun }: { open: b
   // What the Node itself reaches (newest first) comes first: a Console away
   // from home sees no Depot of its own, and the Node's list is the one its
   // pull will use. The Console's own scan fills in for an older Node.
+  // Builds are named by when they were built, newest first; one with no
+  // build time goes last, under its tag.
   const offered = useMemo(() => {
-    const out: DepotImage[] = (status.depotImages ?? []).map((d) => ({ ref: d.ref, host: d.depot, tag: d.tag, version: d.version, created: d.created }));
+    const out: DepotImage[] = (status.depotImages ?? []).map((d) => ({ ref: d.ref, host: d.depot, tag: d.tag, version: d.version, created: d.created, digest: d.digest }));
     for (const d of depot.data ?? []) if (!out.some((o) => o.ref === d.ref)) out.push(d);
-    return out;
+    const when = (d: DepotImage) => (d.created ? Date.parse(d.created) || 0 : 0);
+    return out.sort((a, b) => when(b) - when(a));
   }, [status.depotImages, depot.data]);
   const host = image.split("/")[0] ?? "";
   const insecure = /\.local(:\d+)?$/.test(host) || /^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(host) || /^localhost(:\d+)?$/.test(host);
@@ -428,14 +438,17 @@ function UpdateDialog({ open, onClose, status, target, queue, onRun }: { open: b
           </div>
           {offered.length > 0 && (
             <div className="space-y-1.5">
-              <Label>From your Depot</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {offered.map((d) => (
-                  <button key={d.ref} type="button" onClick={() => setImage(d.ref)} className={cn("rounded-full border px-2.5 py-1 text-xs", image === d.ref ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent")} title={`${d.ref} on ${d.host}`}>
-                    {d.tag}
-                    {d.version && ` · ${d.version}`}
-                  </button>
-                ))}
+              <Label>Builds on your Depot</Label>
+              <div className="max-h-56 space-y-1 overflow-y-auto">
+                {offered.map((d) => {
+                  const running = !!d.digest && d.digest === status.booted?.digest;
+                  return (
+                    <button key={d.ref} type="button" onClick={() => setImage(d.ref)} className={cn("flex w-full items-center justify-between gap-3 rounded-md border px-2.5 py-1.5 text-left text-sm", image === d.ref ? "border-primary bg-primary/10" : "hover:bg-accent")} title={`${d.ref} on ${d.host}${d.version ? `\nversion ${d.version}` : ""}`}>
+                      <span>{d.created ? `Built ${buildTime(d.created)}` : `${d.tag} (build time unknown)`}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{running ? "running now" : d.created ? ago(Date.parse(d.created)) : ""}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
