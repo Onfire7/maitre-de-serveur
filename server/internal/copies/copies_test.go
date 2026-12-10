@@ -1,6 +1,7 @@
 package copies
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -111,6 +112,83 @@ func TestPass(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+func TestVanishedCopySource(t *testing.T) {
+	for _, mode := range []string{"pass", "flush"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := context.Background()
+			m, _, _ := setup(t)
+			var logs bytes.Buffer
+			m.log = slog.New(slog.NewTextHandler(&logs, nil))
+			now := time.Now()
+			m.Now = func() time.Time { return now }
+			src := filepath.Join(m.Mounts, "d1", "photos", "temporary", "nested", "file.jpg")
+			write(t, src, "short-lived", now)
+			removed := false
+			m.Free = func(string) uint64 {
+				// The source has been selected when candidates are ranked.
+				if !removed {
+					if err := os.Remove(src); err != nil {
+						t.Fatal(err)
+					}
+					removed = true
+				}
+				return 10 << 30
+			}
+
+			if mode == "pass" {
+				if err := m.Pass(ctx); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				m.Changed(src)
+				now = now.Add(Quiet)
+				m.flush(ctx)
+			}
+
+			if !removed {
+				t.Fatal("the test did not remove the selected source")
+			}
+			if logs.Len() != 0 {
+				t.Errorf("a vanished source produced a warning: %s", logs.String())
+			}
+			if got := m.Statuses()[0].GetShortFiles(); got != 0 {
+				t.Errorf("short files = %d, want 0", got)
+			}
+			for _, drive := range []string{"d2", "d3"} {
+				if _, err := os.Stat(filepath.Join(m.Mounts, drive, "photos", "temporary")); !os.IsNotExist(err) {
+					t.Errorf("destination directory on %s should not exist, stat error: %v", drive, err)
+				}
+			}
+		})
+	}
+}
+
+func TestPassCountsDestinationErrors(t *testing.T) {
+	ctx := context.Background()
+	m, _, _ := setup(t)
+	var logs bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&logs, nil))
+	now := time.Now()
+	write(t, filepath.Join(m.Mounts, "d1", "photos", "parent", "file.jpg"), "file", now)
+	blocked := false
+	m.Free = func(string) uint64 {
+		if !blocked {
+			for _, drive := range []string{"d2", "d3"} {
+				write(t, filepath.Join(m.Mounts, drive, "photos", "parent"), "not a directory", now)
+			}
+			blocked = true
+		}
+		return 10 << 30
+	}
+
+	if err := m.Pass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !blocked || logs.Len() == 0 || m.Statuses()[0].GetShortFiles() != 1 {
+		t.Fatalf("destination failure should warn and count as short, logs: %s, statuses: %v", logs.String(), m.Statuses())
+	}
 }
 
 func TestChangedThenFlush(t *testing.T) {
