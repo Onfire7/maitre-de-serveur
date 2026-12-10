@@ -161,18 +161,30 @@ _Avoid_: User, guest, viewer
 The area of the Console for administering the Fleet itself (Nodes, Storage, Devices, Updates, remote access) rather than using its Services.
 _Avoid_: Settings, admin, config
 
-**Setup**:
-The Console page where a Service's settings beyond its install form are changed: its network choice, Pages, fixed address, exposure and container options, with the rendered configuration shown read-only. Changes apply with a restart.
-_Avoid_: Advanced settings, config editor, YAML
+**Service Configuration**:
+The Console page where a Service's settings beyond its install form are changed: its network choice, Pages, fixed address, exposure and container options, with the rendered configuration shown read-only. Changes apply with a restart. ADR 0010 and the code call it Setup, its earlier name.
+_Avoid_: Setup, Advanced settings, config editor, YAML
+
+**Configuration Wizard**:
+The steps a Catalog entry declares for installing its Service, run by the Console once at install: its settings, grouped into pages, and the facts the person needs for the app's own first-run setup, with the Service's Page opened in place once it answers. Not Service Configuration, which is for changes afterwards.
+_Avoid_: Walkthrough, onboarding, guided install, Service Configuration Wizard, setup wizard (which is the app's own)
+
+**Terminal**:
+A shell or command running inside one of a Service's containers, opened from the Console by a Trusted Device, with keystrokes in and output out. It belongs to the Service's Node: it keeps running when no Console is attached, any Trusted Device may attach to it, and it ends when its command exits, when it is ended, or when its container stops. A Service command is a Terminal that starts with the command its Catalog entry declares.
+_Avoid_: Console, Service console, shell, exec, SSH
 
 **Service status**:
 One of four words the Console uses for a Service: **Online** (running and healthy), **Starting** (starting, or being updated), **Stopped** (stopped by the user), **Attention** (failed, running but unhealthy, or restart-looping).
 _Avoid_: Up, down, healthy (for Services), crashed, degraded
 
 **Connection**:
-Which Node the Console reads the Fleet through (the anchor, decision 159) and by which way: at home (a LAN address), over Tailscale, at your domain, or by an address typed in. The Console tries every way to every Node in turn; the user can pin one from the Connection chooser (decision 284).
+Which Node the Console reads the Fleet through (the anchor, decision 159) and by which way: at home (a LAN address), over Tailscale, at your domain, or by an address typed in. The Console tries every way to every Node in turn; the user can pin one from the Connection chooser (decision 284). The other Nodes are reached directly when the Console can, and through the Relay when it cannot.
 _Avoid_: Endpoint, route, transport (for the user-facing choice)
 
+**Relay**:
+The anchor carrying a Trusted Device's connection to another Node of the Fleet, unread and unchanged, when the Device does not reach that Node itself. One hop, and only to the Fleet's own Nodes.
+_Avoid_: Tunnel, proxy, forward, hop
+
 **Node status**:
-One of five words the Console uses for a Node: **Healthy** (reachable and reporting no problem), **Unreachable** (no address answers), **Provisioning** (being installed or restored), **Updating** (applying a Maître Server update), **Attention** (reachable but reporting a problem, such as a rollback or a Pool missing a Drive).
+One of five words the Console uses for a Node: **Healthy** (reachable and reporting no problem), **Unreachable** (neither the Console nor the anchor reaches it), **Provisioning** (being installed or restored), **Updating** (applying a Maître Server update), **Attention** (reachable but reporting a problem, such as a rollback or a Pool missing a Drive).
 _Avoid_: Online/offline (for Nodes), up, down, degraded
