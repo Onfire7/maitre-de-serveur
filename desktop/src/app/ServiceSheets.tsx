@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { toast } from "sonner";
-import { FolderSearch } from "lucide-react";
+import { FolderSearch, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +28,7 @@ import { spacesOf } from "@/spaces";
 import { useRoute } from "./routes";
 import { FoldersEditor, type Folders } from "@/files/FoldersEditor";
 import { folderSource, ownSpacesOn } from "@/files/sources";
-import { acmeEmail, fleetDomain, fleetDomainName } from "@/fleet/domain";
+import { acmeEmail, domainOver, domainsOf, fleetDomain, fleetDomainNames } from "@/fleet/domain";
 
 export type SheetKind = "ports" | "grants";
 
@@ -57,6 +57,21 @@ export function publicHostOk(h: string): boolean {
   return PUBLIC_HOST.test(h) && !/\.(local|localhost|lan|internal|home\.arpa)$/.test(h);
 }
 
+/** How many addresses one Service answers at (direct.MaxHosts on the Node). */
+export const MAX_PUBLIC_HOSTS = 10;
+
+/** The further addresses as they are sent: lower-case, without the blank
+ * rows of a form half filled in (decision 332). */
+export function moreHosts(more: string[] | undefined): string[] {
+  return (more ?? []).map((m) => m.trim().toLowerCase()).filter(Boolean);
+}
+
+/** The Fleet's domains, the main one first: as the Fleet has them, else as last read. */
+function useDomains(snap: FleetSnapshot | undefined): string[] {
+  const d = domainsOf(fleetDomain(snap?.records));
+  return d.length > 0 ? d : fleetDomainNames();
+}
+
 export const ACCESS_TITLES: Record<string, string> = {
   private: "At home only",
   remote: "From anywhere, for you",
@@ -74,9 +89,11 @@ export function AccessChoice({
   name,
   choice,
   host,
+  more,
   ack,
   onChoice,
   onHost,
+  onMore,
   onAck,
   info,
   nodeAddr,
@@ -91,6 +108,9 @@ export function AccessChoice({
   ack: boolean;
   onChoice: (c: string) => void;
   onHost: (h: string) => void;
+  /** Further addresses it also answers at (decision 332), as typed. */
+  more: string[];
+  onMore: (m: string[]) => void;
   onAck: (a: boolean) => void;
   /** The Node's report, when it has answered. */
   info: NodeInfo | undefined;
@@ -103,7 +123,8 @@ export function AccessChoice({
 }) {
   const { go } = useRoute();
   // Decision 220: under the Fleet's domain by default, so there is nothing to type.
-  const domain = fleetDomain(snap?.records)?.domain || fleetDomainName();
+  const domains = useDomains(snap);
+  const domain = domains[0] ?? "";
   const defaultHost = domain ? `${name}.${domain}` : "";
   const email = acmeEmail(snap?.records);
   const remoteReady = info?.tailscale?.state === "Running";
@@ -111,6 +132,25 @@ export function AccessChoice({
   const isPublic = choice === "public" || choice === "direct";
   const h = host.trim().toLowerCase();
   const hostOk = publicHostOk(h);
+  // Decision 332: every address it answers at, the main one first.
+  const all = [h, ...moreHosts(more)];
+  // As typed, row for row, blank rows included: where a repeat is looked for.
+  const typed = [h, ...more.map((m) => m.trim().toLowerCase())];
+  const usable = all.filter(publicHostOk);
+  // Its name under each of the Fleet's other domains, one click away.
+  const suggestions = domains.map((d) => `${name}.${d}`).filter((s) => !all.includes(s));
+  // A name under one of the Fleet's domains is covered by that domain's
+  // wildcard record; any other needs a record of its own.
+  const covered = usable.filter((x) => domainOver(x, domains));
+  const uncovered = usable.filter((x) => !domainOver(x, domains));
+  const wildcards = [...new Set(covered.map((x) => `*.${domainOver(x, domains)}`))];
+  const codes = (xs: string[]) =>
+    xs.map((x, i) => (
+      <span key={x}>
+        {i > 0 && (i === xs.length - 1 ? " and " : ", ")}
+        <code>{x}</code>
+      </span>
+    ));
   const portMapping = info?.portMapping ?? "";
   const options: { id: string; title: string; detail: string; disabled?: boolean; why?: string }[] = [
     { id: "private", title: ACCESS_TITLES.private, detail: "Devices on your network, and this app." },
@@ -149,29 +189,66 @@ export function AccessChoice({
             <Label htmlFor="exp-host">Host name</Label>
             <Input id="exp-host" value={host} onChange={(e) => onHost(e.target.value.toLowerCase())} placeholder={defaultHost || "photos.example.com"} />
             {h && !hostOk && <p className="text-xs text-destructive">That is not a public host name.</p>}
-            {domain && h !== defaultHost && hostOk && (
+            {domain && h !== defaultHost && hostOk && !all.includes(defaultHost) && (
               <button type="button" className="text-xs text-muted-foreground underline" onClick={() => onHost(defaultHost)}>
                 Use {defaultHost}
               </button>
             )}
           </div>
+          <div className="space-y-1.5">
+            {more.length > 0 && <Label>Also at</Label>}
+            {more.map((m, i) => {
+              const x = m.trim().toLowerCase();
+              return (
+                <div key={i} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Input aria-label={`Address ${i + 2}`} value={m} onChange={(e) => onMore(more.map((o, j) => (j === i ? e.target.value.toLowerCase() : o)))} placeholder={`www.${domain || "example.com"}`} />
+                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${x || `address ${i + 2}`}`} onClick={() => onMore(more.filter((_, j) => j !== i))}>
+                      <Trash2 />
+                    </Button>
+                  </div>
+                  {x && !publicHostOk(x) && <p className="text-xs text-destructive">That is not a public host name.</p>}
+                  {x && typed.indexOf(x) !== i + 1 && <p className="text-xs text-destructive">{x} is here already.</p>}
+                </div>
+              );
+            })}
+            {more.length + 1 < MAX_PUBLIC_HOSTS && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <button type="button" className="underline" onClick={() => onMore([...more, ""])}>
+                  Add another address
+                </button>
+                {hostOk &&
+                  suggestions.map((s) => (
+                    <button key={s} type="button" className="underline" onClick={() => onMore([...more.filter((m) => m.trim()), s])}>
+                      Add {s}
+                    </button>
+                  ))}
+              </div>
+            )}
+            {more.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {name} answers at every address here, each with a certificate of its own. Its links open the first.
+              </p>
+            )}
+          </div>
           <ol className="list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground">
-            {domain && h.endsWith(`.${domain}`) ? (
+            {covered.length > 0 && (
               <li>
-                The <code>*.{domain}</code> record you made for your domain already points <code>{h}</code> home.
+                The {codes(wildcards)} {wildcards.length === 1 ? "record" : "records"} you made for your {wildcards.length === 1 ? "domain" : "domains"} already {wildcards.length === 1 ? "points" : "point"} {codes(covered)} home.
               </li>
-            ) : (
+            )}
+            {(uncovered.length > 0 || covered.length === 0) && (
               <li>
-                At your domain's DNS, make an <b className="text-foreground">A record</b> for <code>{hostOk ? h : "the host name"}</code> pointing at <code>{info?.publicIp || "this Node's public address (still being looked up)"}</code>.
+                At your domain's DNS, make an <b className="text-foreground">A record</b> for {uncovered.length > 0 ? codes(uncovered) : <code>the host name</code>} pointing at <code>{info?.publicIp || "this Node's public address (still being looked up)"}</code>.
               </li>
             )}
             <li>
               The Node asks your router to send ports <b className="text-foreground">80</b> and <b className="text-foreground">443</b> to it{portMapping.startsWith("router:") ? <>, found <b className="text-foreground">{portMapping.slice(8)}</b></> : portMapping ? <>: {portMapping}</> : ""}. If the router will not, forward those two ports to this Node{nodeAddr && <> at <code>{nodeAddr}</code></>} yourself.
               {forwardState && <span className="block">Now: {forwardState}</span>}
             </li>
-            <li>The Node then gets a certificate from Let's Encrypt on its own and keeps it renewed.</li>
+            <li>The Node then gets {usable.length > 1 ? "a certificate for each address" : "a certificate"} from Let's Encrypt on its own and keeps {usable.length > 1 ? "them" : "it"} renewed.</li>
           </ol>
-          <p className="text-xs text-muted-foreground">If your home address changes, the record has to follow it; the Node says when the two no longer match.</p>
+          <p className="text-xs text-muted-foreground">If your home address changes, {usable.length > 1 ? "the records have" : "the record has"} to follow it; the Node says when the two no longer match.</p>
           <p className="text-xs text-muted-foreground">
             {email ? (
               <>
@@ -201,44 +278,67 @@ export function AccessChoice({
   );
 }
 
-/** Whether a choice can be applied: a public one acknowledged, a direct one with a usable host. */
-export function accessReady(choice: string, host: string, ack: boolean): boolean {
+/** Whether a choice can be applied: a public one acknowledged, a direct
+ * one with usable hosts, none of them twice (decision 332). */
+export function accessReady(choice: string, host: string, ack: boolean, more: string[] = []): boolean {
   if ((choice === "public" || choice === "direct") && !ack) return false;
-  return choice !== "direct" || publicHostOk(host.trim().toLowerCase());
+  if (choice !== "direct") return true;
+  const all = [host.trim().toLowerCase(), ...moreHosts(more)];
+  return all.every(publicHostOk) && new Set(all).size === all.length && all.length <= MAX_PUBLIC_HOSTS;
 }
+
+const sameHosts = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Who can reach a Service: the choice as it is, changed in place (194, 195). */
 export function AccessEditor({ service, target, snap }: { service: FleetService; target: Target | undefined; snap: FleetSnapshot | undefined }) {
   const qc = useQueryClient();
   const info = useNodeInfo(target, true);
-  const domain = fleetDomain(snap?.records)?.domain || fleetDomainName();
+  const domain = useDomains(snap)[0] ?? "";
   const defaultHost = domain ? `${service.spec.name}.${domain}` : "";
+  const storedMore = service.spec.morePublicHosts ?? [];
   const [choice, setChoice] = useState(service.spec.exposure || "private");
   const [host, setHost] = useState(service.spec.publicHost || defaultHost);
+  const [more, setMore] = useState<string[]>(storedMore);
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const reset = () => {
     setChoice(service.spec.exposure || "private");
     setHost(service.spec.publicHost || defaultHost);
+    setMore(storedMore);
     setAck(false);
   };
   // Changed elsewhere (or applied here): show what it is now.
-  useEffect(reset, [service.spec.name, service.spec.exposure, service.spec.publicHost, defaultHost]);
+  useEffect(reset, [service.spec.name, service.spec.exposure, service.spec.publicHost, storedMore.join(" "), defaultHost]);
   const name = service.spec.name;
   const h = host.trim().toLowerCase();
-  const changed = choice !== (service.spec.exposure || "private") || (choice === "direct" && h !== service.spec.publicHost);
+  const changed = choice !== (service.spec.exposure || "private") || (choice === "direct" && (h !== service.spec.publicHost || !sameHosts(moreHosts(more), storedMore)));
+  // Where each address stands, as the Node last checked it (decision 332).
+  const hosts = service.spec.exposure === "direct" ? (service.status?.pages[0]?.hosts ?? []) : [];
   return (
         <div className="max-w-2xl space-y-4">
-          <AccessChoice name={name} choice={choice} host={host} ack={ack} onChoice={setChoice} onHost={setHost} onAck={setAck} info={info.data} nodeAddr={target?.addr} snap={snap} infrastructure={!!service.spec.infrastructure} forwardState={service.status?.forwardState} />
+          <AccessChoice name={name} choice={choice} host={host} more={more} ack={ack} onChoice={setChoice} onHost={setHost} onMore={setMore} onAck={setAck} info={info.data} nodeAddr={target?.addr} snap={snap} infrastructure={!!service.spec.infrastructure} forwardState={service.status?.forwardState} />
+          {hosts.length > 0 && (
+            <ul className="divide-y rounded-lg border text-xs" aria-label={`${name}'s addresses now`}>
+              {hosts.map((x) => {
+                const away = x.state === "up" && !!x.homeState && x.homeState !== "up";
+                return (
+                  <li key={x.host} className="flex items-baseline gap-3 px-3 py-1.5">
+                    <span className="min-w-0 flex-1 truncate font-mono">{x.host}</span>
+                    <span className={cn("text-right", x.state === "up" && !away ? "text-muted-foreground" : "text-status-attention-foreground")}>{away ? `up, but ${x.homeState}` : x.state}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {changed && (
           <div className="flex items-center gap-2">
           <Button
             size="sm"
-            disabled={busy || !target || service.nodeUnreachable || !changed || !accessReady(choice, host, ack)}
+            disabled={busy || !target || service.nodeUnreachable || !changed || !accessReady(choice, host, ack, more)}
             onClick={async () => {
               setBusy(true);
               try {
-                await serviceClient(target!).setExposure({ name, exposure: choice, publicHost: choice === "direct" ? h : "" });
+                await serviceClient(target!).setExposure({ name, exposure: choice, publicHost: choice === "direct" ? h : "", morePublicHosts: choice === "direct" ? moreHosts(more) : [] });
                 toast.success(`${name}: ${ACCESS_TITLES[choice].toLowerCase()}`);
                 qc.invalidateQueries({ queryKey: ["fleet"] });
               } catch (e) {

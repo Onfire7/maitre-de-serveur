@@ -3,6 +3,10 @@
 // the "web" Node answers Services published at <service>.<domain>. Kept on
 // this device too, so a Console started away from home knows where to go
 // before it has read the Fleet.
+//
+// Decision 332: the Fleet has several domains. Its main one is the one a
+// new Service's address defaults to; the app is reached at any of them, and
+// a Service is published under any.
 import { fromBinary } from "@bufbuild/protobuf";
 import { FleetDomainSchema, type FleetDomain, type Record as Rec } from "@/gen/maitre/v1/fleet_pb";
 import { PublicSettingsSchema } from "@/gen/maitre/v1/service_pb";
@@ -28,6 +32,22 @@ export function fleetDomain(records: Rec[] | undefined): FleetDomain | undefined
   return r ? fromBinary(FleetDomainSchema, r.body) : undefined;
 }
 
+/** A Fleet's domains: its main one, then the further ones (decision 332). */
+export function domainsOf(d: Pick<FleetDomain, "domain" | "moreDomains"> | undefined): string[] {
+  const out: string[] = [];
+  for (const x of [d?.domain ?? "", ...(d?.moreDomains ?? [])]) {
+    const n = x.trim().toLowerCase();
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/** The domain a name on the internet is under, of these; "" for none. A
+ * name under a domain is covered by that domain's *.domain record. */
+export function domainOver(host: string, domains: string[]): string {
+  return domains.find((d) => host.endsWith(`.${d}`)) ?? "";
+}
+
 /** Which Node holds a role and how its forwarding stands, from gossip. */
 export function holderOf(snap: FleetSnapshot | undefined, role: Role): { nodeId: string; state: string } | undefined {
   for (const [nodeId, st] of snap?.status ?? []) {
@@ -37,14 +57,17 @@ export function holderOf(snap: FleetSnapshot | undefined, role: Role): { nodeId:
   return undefined;
 }
 
-/** Remembers the domain and the app's Node for the next start away from home. */
+/** Remembers the domains and the app's Node for the next start away from
+ * home. Each is kept as a list with spaces between, so what a Console from
+ * before several domains kept still reads as its one. */
 export function rememberDomain(snap: FleetSnapshot) {
   const d = fleetDomain(snap.records);
-  const app = d?.app?.enabled && d.domain ? d.domain : "";
+  const names = domainsOf(d).join(" ");
+  const app = d?.app?.enabled ? names : "";
   try {
     if (app) localStorage.setItem(DOMAIN_KEY, app);
     else localStorage.removeItem(DOMAIN_KEY);
-    if (d?.domain) localStorage.setItem(NAME_KEY, d.domain);
+    if (names) localStorage.setItem(NAME_KEY, names);
     else localStorage.removeItem(NAME_KEY);
     if (d?.domain && d.domainLinks) localStorage.setItem(LINKS_KEY, "1");
     else localStorage.removeItem(LINKS_KEY);
@@ -55,14 +78,23 @@ export function rememberDomain(snap: FleetSnapshot) {
   }
 }
 
-/** The address the app tries when no Node answers at home: <domain>:7443, or "". */
-export function domainAddr(): string {
+function kept(key: string): string[] {
   try {
-    const d = localStorage.getItem(DOMAIN_KEY);
-    return d ? `${d}:${APP_PORT}` : "";
+    return (localStorage.getItem(key) ?? "").split(" ").filter(Boolean);
   } catch {
-    return "";
+    return [];
   }
+}
+
+/** The addresses the app tries when no Node answers at home: <domain>:7443
+ * for each of the Fleet's domains, the main one first. */
+export function domainAddrs(): string[] {
+  return kept(DOMAIN_KEY).map((d) => `${d}:${APP_PORT}`);
+}
+
+/** The first of domainAddrs, or "". */
+export function domainAddr(): string {
+  return domainAddrs()[0] ?? "";
 }
 
 /** Node ids in the order to try through the domain: the last holder first. */
@@ -94,11 +126,13 @@ export function domainLinks(): boolean {
   }
 }
 
-/** The Fleet's domain as last read, "" for none: Services publish under it. */
+/** The Fleet's domains as last read, the main one first: Services publish
+ * under them. */
+export function fleetDomainNames(): string[] {
+  return kept(NAME_KEY);
+}
+
+/** The Fleet's main domain as last read, "" for none. */
 export function fleetDomainName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
+  return fleetDomainNames()[0] ?? "";
 }

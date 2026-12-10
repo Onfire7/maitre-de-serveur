@@ -1,6 +1,7 @@
 package files
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -48,4 +49,12 @@ func getxattr(p, name string) string {
 // sysProcAttr starts a helper in its own process group, as the owner as.
 func sysProcAttr(as uint32) *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setpgid: true, Credential: owner.Credential(as)}
+}
+
+// dropCache writes a copy's pages out and drops them from memory, so
+// reading it back reads the Drive (decision 331).
+func dropCache(f *os.File) {
+	fd := int(f.Fd())
+	_ = unix.Fdatasync(fd)
+	_ = unix.Fadvise(fd, 0, 0, unix.FADV_DONTNEED)
 }

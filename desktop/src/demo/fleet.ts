@@ -5,6 +5,7 @@
 // so a prototype can be nudged from the console.
 import { create, toBinary, fromBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import {
+  FleetDomainSchema,
   FleetSchema,
   FleetSettingsSchema,
   GrantSchema,
@@ -20,11 +21,12 @@ import {
 } from "@/gen/maitre/v1/fleet_pb";
 import { ServiceSpecSchema, ServiceStatus_State, type ServiceSpec, type ServiceStatus, PublicSettingsSchema, UserCatalogsSchema } from "@/gen/maitre/v1/service_pb";
 import { MY_FOLDER } from "./catalogs";
+import { DOMAIN_KIND, domainsOf } from "@/fleet/domain";
 import { scenario, tickProtection, type DemoDrain, type NodeParity } from "./protection";
 import { DriveRecordSchema, SpaceSchema, type Drive, type Space, type DriveRecord } from "@/gen/maitre/v1/storage_pb";
 import type { NodeMetrics } from "@/gen/maitre/v1/node_pb";
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
-import type { Entry, Job, MoveRequest } from "@/gen/maitre/v1/files_pb";
+import { JobPhaseSchema, type Entry, type Job, type MoveRequest } from "@/gen/maitre/v1/files_pb";
 import { TailscaleConfigSchema } from "@/gen/maitre/v1/tailscale_pb";
 import bundledCatalog from "@/catalog/index.json";
 
@@ -206,10 +208,11 @@ export function protectedOptions(quadlet: string, networkKind = ""): string[] {
 const TiB = 1024 ** 4;
 
 /** Past updates that took these many seconds, a week apart, ending before `until`. */
-function pastRuns(until: number, secs: number[]): MessageInitShape<typeof UpdateRunSchema>[] {
+/** Weekly updated runs ending at until: secs from start to back up, down of them restarting. */
+function pastRuns(until: number, secs: number[], down: number[]): MessageInitShape<typeof UpdateRunSchema>[] {
   return secs.map((d, i) => {
     const end = until - (secs.length - 1 - i) * 7 * 86400_000;
-    return { startedUnixMs: BigInt(end - d * 1000), endedUnixMs: BigInt(end), target: "ghcr.io/onfire7/maitre-server:stable", outcome: UpdateRun_Outcome.UPDATED };
+    return { startedUnixMs: BigInt(end - d * 1000), restartedUnixMs: BigInt(end - down[i] * 1000), endedUnixMs: BigInt(end), target: "ghcr.io/onfire7/maitre-server:stable", outcome: UpdateRun_Outcome.UPDATED };
   });
 }
 
@@ -222,6 +225,8 @@ export interface DemoNode {
   reachable: boolean;
   /** When this Node was last heard from by anyone, frozen while unreachable. */
   lastSeenUnixMs: number;
+  /** This device does not reach it straight: the anchor's Relay carries its calls (ADR 0012). */
+  relayed?: boolean;
   metrics: NodeMetrics;
   metricsUnixMs: number;
   update: UpdateStatus;
@@ -280,6 +285,44 @@ export interface DemoJob extends Omit<Job, "$typeName" | "request"> {
   request: MoveRequest;
   nodeId: string;
   onDone?: () => void;
+  /** Seconds each of the move's steps takes in the demo (decision 331). */
+  ticks?: number[];
+}
+
+/** A demo move's steps: counting, copying, checking and removing, at the
+ * demo's pace of 180 MB a second, each estimated exactly. */
+function demoPhases(files: bigint, bytes: bigint): { phases: Job["phases"]; ticks: number[] } {
+  const data = Math.max(1, Math.ceil(Number(bytes) / 180_000_000));
+  const ticks = [2, data, Math.max(1, Math.round(data * 0.8)), 2];
+  const phases = ["counting", "copying", "verifying", "removing"].map((name, i) =>
+    create(JobPhaseSchema, { name, state: i === 0 ? "running" : "waiting", filesTotal: i === 0 ? 0n : files, bytesTotal: i === 0 ? 0n : bytes, estimatedMs: 0n }),
+  );
+  return { phases, ticks };
+}
+
+/** One second of a demo move: the running step goes on, then the next. */
+function tickPhases(j: DemoJob): boolean {
+  const i = j.phases.findIndex((p) => p.state === "running");
+  if (i < 0 || !j.ticks) return true;
+  const p = j.phases[i];
+  p.elapsedMs += 1000n;
+  p.fraction = Math.min(1, p.fraction + 1 / j.ticks[i]);
+  const counting = p.name === "counting";
+  p.filesDone = counting ? BigInt(Math.round(Number(j.phases[1].filesTotal) * p.fraction)) : BigInt(Math.round(Number(p.filesTotal) * p.fraction));
+  p.bytesDone = counting ? BigInt(Math.round(Number(j.phases[1].bytesTotal) * p.fraction)) : BigInt(Math.round(Number(p.bytesTotal) * p.fraction));
+  if (p.name === "copying") j.bytesDone = p.bytesDone;
+  if (p.fraction < 1) return false;
+  p.state = "done";
+  if (counting) {
+    p.filesTotal = j.phases[1].filesTotal;
+    p.bytesTotal = j.phases[1].bytesTotal;
+    // The count is in: every step is estimated.
+    j.phases.forEach((x, k) => (x.estimatedMs = BigInt(j.ticks![k] * 1000)));
+  }
+  const next = j.phases[i + 1];
+  if (!next) return true;
+  next.state = "running";
+  return false;
 }
 
 function metrics(
@@ -331,6 +374,8 @@ function idle(image: string, digest: string): UpdateStatus {
     rollout: "",
     available: "",
     rollbackQueued: false,
+    typicalUpdateMs: 0n,
+    typicalDowntimeMs: 0n,
     rollback: { image, digest: "sha256:" + "7e".repeat(32), version: "0.9.2", timestamp: "2026-10-13T03:10:00Z" },
   } as UpdateStatus;
 }
@@ -461,13 +506,14 @@ export class DemoFleet {
         lastSeenUnixMs: t,
         metrics: metrics({ cpuPercent: 12, memoryTotalBytes: 32 * GiB, memoryUsedBytes: 9.5 * GiB, poolTotalBytes: 3.6 * TiB, poolUsedBytes: 1.9 * TiB, temperatureC: 47, load1m: 0.8, netRxBytesPerSec: 1.2e6, netTxBytesPerSec: 4.8e6 }),
         metricsUnixMs: t,
-        update: idle("ghcr.io/onfire7/maitre-server:stable", "sha256:" + "3a".repeat(32)),
+        // The Node's own medians of the runs below (Basalt has too few).
+        update: { ...idle("ghcr.io/onfire7/maitre-server:stable", "sha256:" + "3a".repeat(32)), typicalUpdateMs: 262_000n, typicalDowntimeMs: 95_000n } as UpdateStatus,
         imageRef: "ghcr.io/onfire7/maitre-server:stable",
         imageDigest: "sha256:" + "3a".repeat(32),
         bootedUnixMs: t - 6 * 86400_000,
         publicIp: "203.0.113.5",
         portMapping: "router: eero",
-        runs: pastRuns(t - 6 * 86400_000, [262, 301, 248]),
+        runs: pastRuns(t - 6 * 86400_000, [262, 301, 248], [95, 110, 88]),
       },
       {
         nodeId: NODE_B,
@@ -476,6 +522,7 @@ export class DemoFleet {
         addr: "10.0.0.6:7443",
         reachable: true,
         lastSeenUnixMs: t,
+        relayed: true,
         metrics: metrics({ cpuPercent: 61, memoryTotalBytes: 16 * GiB, memoryUsedBytes: 11 * GiB, poolTotalBytes: 1.8 * TiB, poolUsedBytes: 0.4 * TiB, temperatureC: 58, load1m: 2.4, netRxBytesPerSec: 0.3e6, netTxBytesPerSec: 0.1e6 }),
         metricsUnixMs: t,
         // The registry has a newer stable image for Basalt (its Update button).
@@ -485,7 +532,7 @@ export class DemoFleet {
         bootedUnixMs: t - 2 * 3600_000,
         publicIp: "203.0.113.5",
         portMapping: "router: eero",
-        runs: pastRuns(t - 2 * 3600_000, [412, 377]),
+        runs: pastRuns(t - 2 * 3600_000, [412, 377], [140, 122]),
       },
     ];
     this.spaces = [
@@ -670,8 +717,21 @@ export class DemoFleet {
     return n;
   }
 
+  /** How the Desktop's dial last reached this Node, as the `node_way` command says it. */
+  wayOf(nodeId: string): "direct" | "relayed" | null {
+    const n = this.nodes.find((x) => x.nodeId === nodeId);
+    if (!n?.reachable) return null;
+    return n.relayed ? "relayed" : "direct";
+  }
+
   nodeByAddr(addr: string): DemoNode | undefined {
     return this.nodes.find((n) => n.addr === addr || `${n.name.toLowerCase()}.local:7443` === addr);
+  }
+
+  /** The Fleet's domains, the main one first (decision 332). */
+  domains(): string[] {
+    const r = this.records.find((x) => x.kind === DOMAIN_KIND && !x.deleted);
+    return r ? domainsOf(fromBinary(FleetDomainSchema, r.body)) : [];
   }
 
   status(s: DemoService): ServiceStatus {
@@ -686,6 +746,11 @@ export class DemoFleet {
       const exposure = p.exposure || s.spec.exposure;
       if (exposure === "direct") return `https://${s.spec.publicHost || host(i)}`;
       return exposure !== "private" ? `https://${host(i)}.home-fleet.ts.net` : "";
+    };
+    const directHosts = (p: (typeof pages)[number], i: number): string[] => {
+      if ((p.exposure || s.spec.exposure) !== "direct") return [];
+      const own = p.exposure ? (p as { publicHost?: string; morePublicHosts?: string[] }) : s.spec;
+      return [own.publicHost || host(i), ...(own.morePublicHosts ?? [])];
     };
     return {
       spec: s.spec,
@@ -704,6 +769,12 @@ export class DemoFleet {
         remoteState: (p.exposure || s.spec.exposure) !== "private" ? "up" : "",
         // The demo's router loops its own address back in (decision 329).
         homeState: (p.exposure || s.spec.exposure) === "direct" ? "up" : "",
+        // Every address of a Page at the domain (decision 332): the demo's
+        // DNS has the Fleet's own names, and waits for any other.
+        hosts: directHosts(p, i).map((h) => {
+          const up = h === (s.spec.publicHost || host(i)) || this.domains().some((d) => h.endsWith(`.${d}`));
+          return { host: h, url: up ? `https://${h}` : "", state: up ? "up" : `waiting for DNS: point ${h} at ${node?.publicIp || "your home"}`, homeState: up ? "up" : "" };
+        }),
         healthy: s.healthy,
       })),
       forwardState: s.forwardState || (s.spec.forwardPorts && node ? `${s.spec.hostPorts.join(", ")} forwarded by ${node.portMapping.replace("router: ", "")}` : ""),
@@ -803,6 +874,15 @@ export class DemoFleet {
     }
     for (const j of this.jobs) {
       if (j.state !== "running") continue;
+      if (j.phases.length) {
+        if (tickPhases(j)) {
+          j.state = "done";
+          j.finishedUnixMs = BigInt(this.now);
+          j.message = "";
+          this.applyMove(j);
+        }
+        continue;
+      }
       j.bytesDone = j.bytesDone + BigInt(Math.min(Number(j.bytesTotal - j.bytesDone), 180_000_000));
       if (j.bytesDone >= j.bytesTotal) {
         j.state = "done";
@@ -1054,7 +1134,7 @@ export class DemoFleet {
 
   /** Zip and Unzip as quick jobs: the archive or folder appears when done. */
   archiveJob(kind: "zip" | "unzip", scope: { spaceId?: string; driveId?: string }, nodeId: string, folder: string, names: string[], archive: string): string {
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: archive, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind, summary: kind === "zip" ? `Zip ${names.length === 1 ? names[0] : `${names.length} items`} into ${archive}` : `Unzip ${names[0]} into ${archive}`, request: { from: scope, path: folder } as MoveRequest, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: archive, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind, summary: kind === "zip" ? `Zip ${names.length === 1 ? names[0] : `${names.length} items`} into ${archive}` : `Unzip ${names[0]} into ${archive}`, request: { from: scope, path: folder } as MoveRequest, nodeId, phases: [] };
     job.onDone = () => {
       const dir = this.walk(this.tree(scope, nodeId), folder);
       if (!dir) return;
@@ -1069,7 +1149,7 @@ export class DemoFleet {
 
   /** Delete as a quick job: the entries go when it is done. */
   deleteJob(scope: { spaceId?: string; driveId?: string }, nodeId: string, folder: string, names: string[]): string {
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: folder, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "delete", summary: `Delete ${names.length === 1 ? names[0] : `${names.length} items`}`, request: { from: scope, path: folder } as MoveRequest, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: 1000n, current: folder, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "delete", summary: `Delete ${names.length === 1 ? names[0] : `${names.length} items`}`, request: { from: scope, path: folder } as MoveRequest, nodeId, phases: [] };
     job.onDone = () => {
       const dir = this.walk(this.tree(scope, nodeId), folder);
       if (!dir) return;
@@ -1114,7 +1194,7 @@ export class DemoFleet {
     const parent = this.walk(this.tree({ spaceId: req.from?.spaceId, driveId: req.from?.driveId }, nodeId), req.path.split("/").slice(0, -1).join("/"));
     const item = parent?.find((n) => n.name === req.path.split("/").at(-1));
     const total = item && !item.dir ? BigInt(Math.round(item.size)) : u.bytes;
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "starting", bytesDone: 0n, bytesTotal: total || 1n, current: req.path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId };
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "", bytesDone: 0n, bytesTotal: total || 1n, current: req.path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, ...demoPhases(item && !item.dir ? 1n : u.files, total || 1n) };
     this.jobs.push(job);
     this.changed();
     return job.jobId;
@@ -1159,7 +1239,7 @@ export class DemoFleet {
     s.statusUnixMs = this.now;
     const path = `.Services/${name}/${volume}`;
     const req = { from: { spaceId: from, driveId: "" }, path, toSpace, toPath: path, toNodeId: "", toDriveId: "", fromNodeId: "" } as MoveRequest;
-    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "copying", bytesDone: 0n, bytesTotal: BigInt(Math.round(1.5 * GiB)), current: path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, onDone: () => {
+    const job: DemoJob = { jobId: `job-${this.nextJob++}`, state: "running", message: "copying", bytesDone: 0n, bytesTotal: BigInt(Math.round(1.5 * GiB)), current: path, startedUnixMs: BigInt(this.now), finishedUnixMs: 0n, kind: "", summary: "", request: req, nodeId, phases: [], onDone: () => {
       s.spec.volumeSpaces[volume] = toSpace;
       this.rebuildRecords();
       if (wasRunning) {

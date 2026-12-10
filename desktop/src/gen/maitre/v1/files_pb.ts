@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file maitre/v1/files.proto.
  */
 export const file_maitre_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChVtYWl0cmUvdjEvZmlsZXMucHJvdG8SCW1haXRyZS52MSIrCgVTY29wZRIQCghzcGFjZV9pZBgBIAEoCRIQCghkcml2ZV9pZBgCIAEoCSI/Cg5MaXN0RGlyUmVxdWVzdBIfCgVzY29wZRgBIAEoCzIQLm1haXRyZS52MS5TY29wZRIMCgRwYXRoGAIgASgJIi0KCExvY2F0aW9uEg8KB25vZGVfaWQYASABKAkSEAoIZHJpdmVfaWQYAiABKAkieAoFRW50cnkSDAoEbmFtZRgBIAEoCRILCgNkaXIYAiABKAgSEgoKc2l6ZV9ieXRlcxgDIAEoBBIYChBtb2RpZmllZF91bml4X21zGAQgASgDEiYKCWxvY2F0aW9ucxgFIAMoCzITLm1haXRyZS52MS5Mb2NhdGlvbiI0Cg9MaXN0RGlyUmVzcG9uc2USIQoHZW50cmllcxgBIAMoCzIQLm1haXRyZS52MS5FbnRyeSI9CgxVc2FnZVJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDAoEcGF0aBgCIAEoCSJCCg1Vc2FnZVJlc3BvbnNlEg0KBWJ5dGVzGAEgASgEEg0KBWZpbGVzGAIgASgEEhMKC2luX3Byb2dyZXNzGAMgASgIIp0BCgtNb3ZlUmVxdWVzdBIeCgRmcm9tGAEgASgLMhAubWFpdHJlLnYxLlNjb3BlEgwKBHBhdGgYAiABKAkSEAoIdG9fc3BhY2UYAyABKAkSDwoHdG9fcGF0aBgEIAEoCRISCgp0b19ub2RlX2lkGAUgASgJEhMKC3RvX2RyaXZlX2lkGAYgASgJEhQKDGZyb21fbm9kZV9pZBgHIAEoCSIeCgxNb3ZlUmVzcG9uc2USDgoGam9iX2lkGAEgASgJIuoBCgNKb2ISDgoGam9iX2lkGAEgASgJEg0KBXN0YXRlGAIgASgJEg8KB21lc3NhZ2UYAyABKAkSEgoKYnl0ZXNfZG9uZRgEIAEoBBITCgtieXRlc190b3RhbBgFIAEoBBIPCgdjdXJyZW50GAYgASgJEhcKD3N0YXJ0ZWRfdW5peF9tcxgHIAEoAxIYChBmaW5pc2hlZF91bml4X21zGAggASgDEicKB3JlcXVlc3QYCSABKAsyFi5tYWl0cmUudjEuTW92ZVJlcXVlc3QSDAoEa2luZBgKIAEoCRIPCgdzdW1tYXJ5GAsgASgJIhEKD0xpc3RKb2JzUmVxdWVzdCIwChBMaXN0Sm9ic1Jlc3BvbnNlEhwKBGpvYnMYASADKAsyDi5tYWl0cmUudjEuSm9iIiIKEENhbmNlbEpvYlJlcXVlc3QSDgoGam9iX2lkGAEgASgJIhMKEUNhbmNlbEpvYlJlc3BvbnNlIj8KDk1ha2VEaXJSZXF1ZXN0Eh8KBXNjb3BlGAEgASgLMhAubWFpdHJlLnYxLlNjb3BlEgwKBHBhdGgYAiABKAkiEQoPTWFrZURpclJlc3BvbnNlIloKClppcFJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDgoGZm9sZGVyGAIgASgJEg0KBW5hbWVzGAMgAygJEgwKBG5hbWUYBCABKAkiKwoLWmlwUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiPQoMVW56aXBSZXF1ZXN0Eh8KBXNjb3BlGAEgASgLMhAubWFpdHJlLnYxLlNjb3BlEgwKBHBhdGgYAiABKAkiLwoNVW56aXBSZXNwb25zZRIOCgZqb2JfaWQYASABKAkSDgoGZm9sZGVyGAIgASgJIk8KDURlbGV0ZVJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDgoGZm9sZGVyGAIgASgJEg0KBW5hbWVzGAMgAygJIiAKDkRlbGV0ZVJlc3BvbnNlEg4KBmpvYl9pZBgBIAEoCTLXBAoMRmlsZXNTZXJ2aWNlEkIKB0xpc3REaXISGS5tYWl0cmUudjEuTGlzdERpclJlcXVlc3QaGi5tYWl0cmUudjEuTGlzdERpclJlc3BvbnNlIgASPAoFVXNhZ2USFy5tYWl0cmUudjEuVXNhZ2VSZXF1ZXN0GhgubWFpdHJlLnYxLlVzYWdlUmVzcG9uc2UiABI5CgRNb3ZlEhYubWFpdHJlLnYxLk1vdmVSZXF1ZXN0GhcubWFpdHJlLnYxLk1vdmVSZXNwb25zZSIAEkUKCExpc3RKb2JzEhoubWFpdHJlLnYxLkxpc3RKb2JzUmVxdWVzdBobLm1haXRyZS52MS5MaXN0Sm9ic1Jlc3BvbnNlIgASSAoJQ2FuY2VsSm9iEhsubWFpdHJlLnYxLkNhbmNlbEpvYlJlcXVlc3QaHC5tYWl0cmUudjEuQ2FuY2VsSm9iUmVzcG9uc2UiABJCCgdNYWtlRGlyEhkubWFpdHJlLnYxLk1ha2VEaXJSZXF1ZXN0GhoubWFpdHJlLnYxLk1ha2VEaXJSZXNwb25zZSIAEjYKA1ppcBIVLm1haXRyZS52MS5aaXBSZXF1ZXN0GhYubWFpdHJlLnYxLlppcFJlc3BvbnNlIgASPAoFVW56aXASFy5tYWl0cmUudjEuVW56aXBSZXF1ZXN0GhgubWFpdHJlLnYxLlVuemlwUmVzcG9uc2UiABI/CgZEZWxldGUSGC5tYWl0cmUudjEuRGVsZXRlUmVxdWVzdBoZLm1haXRyZS52MS5EZWxldGVSZXNwb25zZSIAQkRaQmdpdGh1Yi5jb20vT25maXJlNy9tYWl0cmUtZGUtc2VydmV1ci9zZXJ2ZXIvZ2VuL21haXRyZS92MTttYWl0cmV2MWIGcHJvdG8z");
+  fileDesc("ChVtYWl0cmUvdjEvZmlsZXMucHJvdG8SCW1haXRyZS52MSIrCgVTY29wZRIQCghzcGFjZV9pZBgBIAEoCRIQCghkcml2ZV9pZBgCIAEoCSI/Cg5MaXN0RGlyUmVxdWVzdBIfCgVzY29wZRgBIAEoCzIQLm1haXRyZS52MS5TY29wZRIMCgRwYXRoGAIgASgJIi0KCExvY2F0aW9uEg8KB25vZGVfaWQYASABKAkSEAoIZHJpdmVfaWQYAiABKAkieAoFRW50cnkSDAoEbmFtZRgBIAEoCRILCgNkaXIYAiABKAgSEgoKc2l6ZV9ieXRlcxgDIAEoBBIYChBtb2RpZmllZF91bml4X21zGAQgASgDEiYKCWxvY2F0aW9ucxgFIAMoCzITLm1haXRyZS52MS5Mb2NhdGlvbiI0Cg9MaXN0RGlyUmVzcG9uc2USIQoHZW50cmllcxgBIAMoCzIQLm1haXRyZS52MS5FbnRyeSI9CgxVc2FnZVJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDAoEcGF0aBgCIAEoCSJCCg1Vc2FnZVJlc3BvbnNlEg0KBWJ5dGVzGAEgASgEEg0KBWZpbGVzGAIgASgEEhMKC2luX3Byb2dyZXNzGAMgASgIIp0BCgtNb3ZlUmVxdWVzdBIeCgRmcm9tGAEgASgLMhAubWFpdHJlLnYxLlNjb3BlEgwKBHBhdGgYAiABKAkSEAoIdG9fc3BhY2UYAyABKAkSDwoHdG9fcGF0aBgEIAEoCRISCgp0b19ub2RlX2lkGAUgASgJEhMKC3RvX2RyaXZlX2lkGAYgASgJEhQKDGZyb21fbm9kZV9pZBgHIAEoCSIeCgxNb3ZlUmVzcG9uc2USDgoGam9iX2lkGAEgASgJIo8CCgNKb2ISDgoGam9iX2lkGAEgASgJEg0KBXN0YXRlGAIgASgJEg8KB21lc3NhZ2UYAyABKAkSEgoKYnl0ZXNfZG9uZRgEIAEoBBITCgtieXRlc190b3RhbBgFIAEoBBIPCgdjdXJyZW50GAYgASgJEhcKD3N0YXJ0ZWRfdW5peF9tcxgHIAEoAxIYChBmaW5pc2hlZF91bml4X21zGAggASgDEicKB3JlcXVlc3QYCSABKAsyFi5tYWl0cmUudjEuTW92ZVJlcXVlc3QSDAoEa2luZBgKIAEoCRIPCgdzdW1tYXJ5GAsgASgJEiMKBnBoYXNlcxgMIAMoCzITLm1haXRyZS52MS5Kb2JQaGFzZSK1AQoISm9iUGhhc2USDAoEbmFtZRgBIAEoCRINCgVzdGF0ZRgCIAEoCRISCgpmaWxlc19kb25lGAMgASgEEhMKC2ZpbGVzX3RvdGFsGAQgASgEEhIKCmJ5dGVzX2RvbmUYBSABKAQSEwoLYnl0ZXNfdG90YWwYBiABKAQSFAoMZXN0aW1hdGVkX21zGAcgASgDEhIKCmVsYXBzZWRfbXMYCCABKAMSEAoIZnJhY3Rpb24YCSABKAEiEQoPTGlzdEpvYnNSZXF1ZXN0IjAKEExpc3RKb2JzUmVzcG9uc2USHAoEam9icxgBIAMoCzIOLm1haXRyZS52MS5Kb2IiIgoQQ2FuY2VsSm9iUmVxdWVzdBIOCgZqb2JfaWQYASABKAkiEwoRQ2FuY2VsSm9iUmVzcG9uc2UiPwoOTWFrZURpclJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDAoEcGF0aBgCIAEoCSIRCg9NYWtlRGlyUmVzcG9uc2UiWgoKWmlwUmVxdWVzdBIfCgVzY29wZRgBIAEoCzIQLm1haXRyZS52MS5TY29wZRIOCgZmb2xkZXIYAiABKAkSDQoFbmFtZXMYAyADKAkSDAoEbmFtZRgEIAEoCSIrCgtaaXBSZXNwb25zZRIOCgZqb2JfaWQYASABKAkSDAoEbmFtZRgCIAEoCSI9CgxVbnppcFJlcXVlc3QSHwoFc2NvcGUYASABKAsyEC5tYWl0cmUudjEuU2NvcGUSDAoEcGF0aBgCIAEoCSIvCg1VbnppcFJlc3BvbnNlEg4KBmpvYl9pZBgBIAEoCRIOCgZmb2xkZXIYAiABKAkiTwoNRGVsZXRlUmVxdWVzdBIfCgVzY29wZRgBIAEoCzIQLm1haXRyZS52MS5TY29wZRIOCgZmb2xkZXIYAiABKAkSDQoFbmFtZXMYAyADKAkiIAoORGVsZXRlUmVzcG9uc2USDgoGam9iX2lkGAEgASgJMtcECgxGaWxlc1NlcnZpY2USQgoHTGlzdERpchIZLm1haXRyZS52MS5MaXN0RGlyUmVxdWVzdBoaLm1haXRyZS52MS5MaXN0RGlyUmVzcG9uc2UiABI8CgVVc2FnZRIXLm1haXRyZS52MS5Vc2FnZVJlcXVlc3QaGC5tYWl0cmUudjEuVXNhZ2VSZXNwb25zZSIAEjkKBE1vdmUSFi5tYWl0cmUudjEuTW92ZVJlcXVlc3QaFy5tYWl0cmUudjEuTW92ZVJlc3BvbnNlIgASRQoITGlzdEpvYnMSGi5tYWl0cmUudjEuTGlzdEpvYnNSZXF1ZXN0GhsubWFpdHJlLnYxLkxpc3RKb2JzUmVzcG9uc2UiABJICglDYW5jZWxKb2ISGy5tYWl0cmUudjEuQ2FuY2VsSm9iUmVxdWVzdBocLm1haXRyZS52MS5DYW5jZWxKb2JSZXNwb25zZSIAEkIKB01ha2VEaXISGS5tYWl0cmUudjEuTWFrZURpclJlcXVlc3QaGi5tYWl0cmUudjEuTWFrZURpclJlc3BvbnNlIgASNgoDWmlwEhUubWFpdHJlLnYxLlppcFJlcXVlc3QaFi5tYWl0cmUudjEuWmlwUmVzcG9uc2UiABI8CgVVbnppcBIXLm1haXRyZS52MS5VbnppcFJlcXVlc3QaGC5tYWl0cmUudjEuVW56aXBSZXNwb25zZSIAEj8KBkRlbGV0ZRIYLm1haXRyZS52MS5EZWxldGVSZXF1ZXN0GhkubWFpdHJlLnYxLkRlbGV0ZVJlc3BvbnNlIgBCRFpCZ2l0aHViLmNvbS9PbmZpcmU3L21haXRyZS1kZS1zZXJ2ZXVyL3NlcnZlci9nZW4vbWFpdHJlL3YxO21haXRyZXYxYgZwcm90bzM");
 
 /**
  * Scope is what a path is relative to: a Space's Pool on this Node (the
@@ -328,6 +328,15 @@ export type Job = Message<"maitre.v1.Job"> & {
    * @generated from field: string summary = 11;
    */
   summary: string;
+
+  /**
+   * A move's steps in order (decision 331), so a copy at 100% does not
+   * hide the check and removal still to come. Empty for a rename with
+   * nothing after it, a zip, unzip or delete, and from an older Server.
+   *
+   * @generated from field: repeated maitre.v1.JobPhase phases = 12;
+   */
+  phases: JobPhase[];
 };
 
 /**
@@ -336,6 +345,75 @@ export type Job = Message<"maitre.v1.Job"> & {
  */
 export const JobSchema: GenMessage<Job> = /*@__PURE__*/
   messageDesc(file_maitre_v1_files, 9);
+
+/**
+ * JobPhase is one step of a move: counting, copying, verifying, owning
+ * (giving the files the Space's owner) or removing (the original).
+ *
+ * @generated from message maitre.v1.JobPhase
+ */
+export type JobPhase = Message<"maitre.v1.JobPhase"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * waiting | running | done
+   *
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: uint64 files_done = 3;
+   */
+  filesDone: bigint;
+
+  /**
+   * @generated from field: uint64 files_total = 4;
+   */
+  filesTotal: bigint;
+
+  /**
+   * @generated from field: uint64 bytes_done = 5;
+   */
+  bytesDone: bigint;
+
+  /**
+   * @generated from field: uint64 bytes_total = 6;
+   */
+  bytesTotal: bigint;
+
+  /**
+   * How long the whole step should take, the part done included: from
+   * starting figures until it runs, then from its own pace; for a step
+   * that is done, how long it took. 0 while the count is still going.
+   *
+   * @generated from field: int64 estimated_ms = 7;
+   */
+  estimatedMs: bigint;
+
+  /**
+   * @generated from field: int64 elapsed_ms = 8;
+   */
+  elapsedMs: bigint;
+
+  /**
+   * How much of the step is done, 0 to 1, weighing files and bytes as the
+   * estimate does: what the step's segment of the bar fills to.
+   *
+   * @generated from field: double fraction = 9;
+   */
+  fraction: number;
+};
+
+/**
+ * Describes the message maitre.v1.JobPhase.
+ * Use `create(JobPhaseSchema)` to create a new message.
+ */
+export const JobPhaseSchema: GenMessage<JobPhase> = /*@__PURE__*/
+  messageDesc(file_maitre_v1_files, 10);
 
 /**
  * @generated from message maitre.v1.ListJobsRequest
@@ -348,7 +426,7 @@ export type ListJobsRequest = Message<"maitre.v1.ListJobsRequest"> & {
  * Use `create(ListJobsRequestSchema)` to create a new message.
  */
 export const ListJobsRequestSchema: GenMessage<ListJobsRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 10);
+  messageDesc(file_maitre_v1_files, 11);
 
 /**
  * @generated from message maitre.v1.ListJobsResponse
@@ -365,7 +443,7 @@ export type ListJobsResponse = Message<"maitre.v1.ListJobsResponse"> & {
  * Use `create(ListJobsResponseSchema)` to create a new message.
  */
 export const ListJobsResponseSchema: GenMessage<ListJobsResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 11);
+  messageDesc(file_maitre_v1_files, 12);
 
 /**
  * @generated from message maitre.v1.CancelJobRequest
@@ -382,7 +460,7 @@ export type CancelJobRequest = Message<"maitre.v1.CancelJobRequest"> & {
  * Use `create(CancelJobRequestSchema)` to create a new message.
  */
 export const CancelJobRequestSchema: GenMessage<CancelJobRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 12);
+  messageDesc(file_maitre_v1_files, 13);
 
 /**
  * @generated from message maitre.v1.CancelJobResponse
@@ -395,7 +473,7 @@ export type CancelJobResponse = Message<"maitre.v1.CancelJobResponse"> & {
  * Use `create(CancelJobResponseSchema)` to create a new message.
  */
 export const CancelJobResponseSchema: GenMessage<CancelJobResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 13);
+  messageDesc(file_maitre_v1_files, 14);
 
 /**
  * @generated from message maitre.v1.MakeDirRequest
@@ -419,7 +497,7 @@ export type MakeDirRequest = Message<"maitre.v1.MakeDirRequest"> & {
  * Use `create(MakeDirRequestSchema)` to create a new message.
  */
 export const MakeDirRequestSchema: GenMessage<MakeDirRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 14);
+  messageDesc(file_maitre_v1_files, 15);
 
 /**
  * @generated from message maitre.v1.MakeDirResponse
@@ -432,7 +510,7 @@ export type MakeDirResponse = Message<"maitre.v1.MakeDirResponse"> & {
  * Use `create(MakeDirResponseSchema)` to create a new message.
  */
 export const MakeDirResponseSchema: GenMessage<MakeDirResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 15);
+  messageDesc(file_maitre_v1_files, 16);
 
 /**
  * @generated from message maitre.v1.ZipRequest
@@ -469,7 +547,7 @@ export type ZipRequest = Message<"maitre.v1.ZipRequest"> & {
  * Use `create(ZipRequestSchema)` to create a new message.
  */
 export const ZipRequestSchema: GenMessage<ZipRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 16);
+  messageDesc(file_maitre_v1_files, 17);
 
 /**
  * @generated from message maitre.v1.ZipResponse
@@ -493,7 +571,7 @@ export type ZipResponse = Message<"maitre.v1.ZipResponse"> & {
  * Use `create(ZipResponseSchema)` to create a new message.
  */
 export const ZipResponseSchema: GenMessage<ZipResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 17);
+  messageDesc(file_maitre_v1_files, 18);
 
 /**
  * @generated from message maitre.v1.UnzipRequest
@@ -517,7 +595,7 @@ export type UnzipRequest = Message<"maitre.v1.UnzipRequest"> & {
  * Use `create(UnzipRequestSchema)` to create a new message.
  */
 export const UnzipRequestSchema: GenMessage<UnzipRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 18);
+  messageDesc(file_maitre_v1_files, 19);
 
 /**
  * @generated from message maitre.v1.UnzipResponse
@@ -541,7 +619,7 @@ export type UnzipResponse = Message<"maitre.v1.UnzipResponse"> & {
  * Use `create(UnzipResponseSchema)` to create a new message.
  */
 export const UnzipResponseSchema: GenMessage<UnzipResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 19);
+  messageDesc(file_maitre_v1_files, 20);
 
 /**
  * @generated from message maitre.v1.DeleteRequest
@@ -570,7 +648,7 @@ export type DeleteRequest = Message<"maitre.v1.DeleteRequest"> & {
  * Use `create(DeleteRequestSchema)` to create a new message.
  */
 export const DeleteRequestSchema: GenMessage<DeleteRequest> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 20);
+  messageDesc(file_maitre_v1_files, 21);
 
 /**
  * @generated from message maitre.v1.DeleteResponse
@@ -587,7 +665,7 @@ export type DeleteResponse = Message<"maitre.v1.DeleteResponse"> & {
  * Use `create(DeleteResponseSchema)` to create a new message.
  */
 export const DeleteResponseSchema: GenMessage<DeleteResponse> = /*@__PURE__*/
-  messageDesc(file_maitre_v1_files, 21);
+  messageDesc(file_maitre_v1_files, 22);
 
 /**
  * FilesService is the file manager's back end (decision 122): browse a

@@ -7,7 +7,7 @@ beforeEach(() => invoke.mockClear());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
 import { NodeService, GetNodeInfoResponseSchema } from "./gen/maitre/v1/node_pb";
-import { noteAddresses, transportFor } from "./transport";
+import { noteAddresses, relayThrough, transportFor } from "./transport";
 import { demotedRoutes, routeFor } from "./fleet/route";
 import { GrantsNeededSchema } from "./gen/maitre/v1/fleet_pb";
 
@@ -60,6 +60,16 @@ describe("transportFor", () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
+  it("does not send a call again elsewhere once the Node may have taken it (ADR 0012)", async () => {
+    const fp = "ab".repeat(32);
+    noteAddresses(fp, ["192.168.4.4:7443", "100.74.111.122:7443"]);
+    invoke.mockRejectedValueOnce("192.168.4.4:7443 dropped the call before answering: connection error: the anchor this connection was relayed through changed");
+    const client = createClient(NodeService, transportFor({ addr: "192.168.4.4:7443", fingerprint: fp }));
+    await expect(client.reboot({})).rejects.toThrow(/dropped the call before answering/);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(demotedRoutes(fp)).toEqual([]);
+  });
+
   it("stays on one address for the Fleet read, which tries every way itself", async () => {
     const fp = "bb".repeat(32);
     noteAddresses(fp, ["192.168.4.4:7443", "100.74.111.122:7443"]);
@@ -85,5 +95,22 @@ describe("transportFor", () => {
     expect(got).toHaveLength(1);
     expect(got[0].options).toEqual(["AddDevice=/dev/dri"]);
     expect(got[0].grantIds).toEqual(["g1"]);
+  });
+});
+
+describe("relayThrough", () => {
+  it("tells the Desktop which anchor relays to the Nodes it cannot reach, once per change (ADR 0012)", async () => {
+    invoke.mockResolvedValue(undefined);
+    const anchor = { addr: "boulder.example.com:7443", fingerprint: "bb".repeat(32) };
+    relayThrough(anchor);
+    relayThrough({ ...anchor });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("relay_through", { anchor });
+    relayThrough({ addr: "192.168.1.20:7443", fingerprint: anchor.fingerprint });
+    expect(invoke).toHaveBeenLastCalledWith("relay_through", { anchor: { addr: "192.168.1.20:7443", fingerprint: anchor.fingerprint } });
+    relayThrough(undefined);
+    expect(invoke).toHaveBeenLastCalledWith("relay_through", { anchor: null });
+    expect(invoke).toHaveBeenCalledTimes(3);
+    invoke.mockReset();
   });
 });

@@ -3,6 +3,7 @@
 // host box and the public acknowledgement the Access editor has, and the
 // installed Service carries the choice.
 import "@/test/dom";
+import { WHOLE_APP_TIMEOUT } from "@/test/app";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ beforeAll(() => {
   window.history.replaceState({}, "", "/?route=catalog");
 });
 
-describe("install sheet access (287)", () => {
+describe("install sheet access (287)", { timeout: WHOLE_APP_TIMEOUT }, () => {
   it("offers the four choices, needs a host and the acknowledgement for a public address, and installs with them", async () => {
     const { installTauriShim } = await import("@/demo/shim");
     installTauriShim();
@@ -44,10 +45,18 @@ describe("install sheet access (287)", () => {
     expect(install().disabled).toBe(true);
     fireEvent.click(within(sheet).getByRole("checkbox"));
     expect(install().disabled).toBe(false);
+    // Decision 332: it can answer at further addresses, none of them twice.
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add another address" }));
+    const second = within(sheet).getByLabelText("Address 2") as HTMLInputElement;
+    fireEvent.change(second, { target: { value: "Notes.example.com" } });
+    expect(within(sheet).getByText("notes.example.com is here already.")).toBeTruthy();
+    expect(install().disabled).toBe(true);
+    fireEvent.change(second, { target: { value: "www.notes.example.com" } });
+    expect(install().disabled).toBe(false);
     fireEvent.click(install());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 5000 });
 
     // Installed: the Service takes its place in the sidebar.
     await waitFor(() => expect(document.querySelector('[data-service="memos"]')).toBeTruthy(), { timeout: 5000 });
-  }, 20000);
+  });
 });

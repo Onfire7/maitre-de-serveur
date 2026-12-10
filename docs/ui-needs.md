@@ -71,5 +71,9 @@ Scope selectors: a Space (the merged view of its Pool on a Node) or a Drive
 - Exposure dialog: private / remote / public via Tailscale / public at your
   own address, with the ACME email field (Fleet-wide `public_settings`),
   the UPnP step (`NodeInfo.port_mapping`, `ServiceStatus.forward_state`).
+- Several addresses for a Service at its own address (decision 332): the
+  main one in `public_host`, the rest in `more_public_hosts`, each with its
+  state in `PageStatus.hosts`. Several domains for the Fleet on the Remote
+  tab (`FleetDomain.more_domains`), the first being the main one.
 - Port forwarding dialog for Catalog entries with `port_forward`
   (`SetPortForwarding`); the row shows `public_ip:port` once forwarded.

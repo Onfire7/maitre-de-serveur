@@ -10,7 +10,7 @@ import { withGrants } from "./grants";
 import { COMPONENTS_FEATURE, isMulti } from "./components";
 import type { ServiceSpec } from "@/gen/maitre/v1/service_pb";
 import type { CatalogEntry } from "@/services";
-import { domainAddr } from "./domain";
+import { domainAddrs } from "./domain";
 import { chooseAddress, routeKind } from "./route";
 
 /**
@@ -24,7 +24,7 @@ export function targetFor(snap: FleetSnapshot | undefined, known: KnownNode[], n
   const rec = snap?.nodes.find((n) => n.nodeId === nodeId);
   const addresses = rec?.addresses ?? known.find((n) => n.node_id === nodeId)?.addresses ?? [];
   noteAddresses(nodeId, addresses);
-  const dom = domainAddr();
+  const dom = domainAddrs();
   const addr = chooseAddress(nodeId, addresses, snap ? routeKind(snap.anchor.addr, dom) : undefined, dom);
   return addr ? { addr, fingerprint: nodeId } : undefined;
 }

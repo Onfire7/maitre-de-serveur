@@ -140,8 +140,12 @@ Exposure level of a Service reachable on the local network and over the Fleet's 
 _Avoid_: VPN-only, tailnet-only
 
 **Public**:
-Exposure level of a Service reachable from the open internet, either through a relay (Funnel) or directly via the user's own domain.
+Exposure level of a Service reachable from the open internet, either through a relay (Funnel) or directly at one or more addresses the user owns.
 _Avoid_: Exposed, published, external
+
+**Domain**:
+A name on the internet the user owns and points at the home. A Fleet has a main domain, which a new Public Service's address defaults under, and any number of further ones (decision 332). A Service answers at one or more addresses, under these domains or not; the first is its main address, the one its links open.
+_Avoid_: Hostname, zone, URL (for the domain)
 
 **Infrastructure Service**:
 A Service the local network itself depends on (DHCP, DNS). Its Node keeps a reserved address and starts it before anything that waits for the network.
@@ -178,7 +182,7 @@ Which Node the Console reads the Fleet through (the anchor, decision 159) and by
 _Avoid_: Endpoint, route, transport (for the user-facing choice)
 
 **Relay**:
-The anchor carrying a Trusted Device's connection to another Node of the Fleet, unread and unchanged, when the Device does not reach that Node itself. One hop, and only to the Fleet's own Nodes.
+The anchor carrying a Trusted Device's connection to another Node of the Fleet, unread and unchanged, when the Device does not reach that Node itself. One hop, and only to the Fleet's own Nodes. Nothing else is the Relay: a Node carrying a connection to another Node's Service (ADR 0010) carries it, and the Desktop's loopback proxies forward.
 _Avoid_: Tunnel, proxy, forward, hop
 
 **Node status**:

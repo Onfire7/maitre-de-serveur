@@ -181,6 +181,16 @@ message Setup {
   repeated ServicePage pages = 6;
   repeated UnitOverride overrides = 7;
   bool network_internal = 8;
+  // The shells set for Terminals (ADR 0011), for a custom Service.
+  repeated ContainerShell shells = 9;
+}
+
+// ContainerShell is the shell a Terminal runs in one container, set in
+// Setup: tried after the Catalog's `shell:`, before /bin/bash and /bin/sh.
+message ContainerShell {
+  // The component; "" for a Service of one container.
+  string component = 1;
+  repeated string argv = 2;
 }
 
 message ListDevicesRequest {
@@ -308,6 +318,9 @@ message ServiceComponent {
   // Reaches the internet even when the Service network is internal (plan C2):
   // the Node puts it on a second network with a route out.
   bool egress = 7;
+  // The shell a Terminal runs in this container (ADR 0011), as an argv,
+  // from the Catalog entry's `shell:`; tried before /bin/bash and /bin/sh.
+  repeated string shell = 8;
 }
 
 // ServiceUnit is an extra Quadlet unit a bundle ships beside its containers,
@@ -341,6 +354,8 @@ message ServicePage {
   string health_http = 8;
   // What the sidebar calls it when the Service has several; "" is name.
   string label = 9;
+  // Further host names it answers at besides public_host (decision 332).
+  repeated string more_public_hosts = 10;
 }
 
 // UnitOverride is one change a person made to a container's options in
@@ -401,6 +416,11 @@ message ServiceSpec {
   string exposure = 6;
   // For "direct": the host name the Service answers at, e.g. photos.example.com.
   string public_host = 19;
+  // Further host names it answers at besides public_host (decision 332),
+  // e.g. www.photos.example.com or a name under another domain. Each gets
+  // its own certificate. public_host stays the address the Console shows
+  // and opens; a Node from before this serves that one alone.
+  repeated string more_public_hosts = 40;
   // Space for each volume (volume name -> space id). Empty entries are filled at
   // install with the Space marked default_for_new; install fails if none is.
   map<string, string> volume_spaces = 7;
@@ -494,6 +514,11 @@ message ServiceSpec {
   // be outside the router's DHCP pool, and the devices of the home are
   // pointed at it.
   string lan_address = 37;
+  // The shell a Terminal runs in a Service of one container (ADR 0011),
+  // from the Catalog entry's `shell:`; components carry their own.
+  repeated string shell = 38;
+  // The shells set in Setup, by component.
+  repeated ContainerShell shells = 39;
 }
 
 message ServiceStatus {
@@ -550,6 +575,22 @@ message PageStatus {
   // checked. The Console opens remote_url at home only when "up"
   // (decision 329).
   string home_state = 6;
+  // For a Page at the user's domain: every host name it answers at, the
+  // first being public_host, which remote_url, remote_state and home_state
+  // above describe (decision 332).
+  repeated PublicHostStatus hosts = 7;
+}
+
+// PublicHostStatus is where one of a Page's host names at the user's
+// domain stands.
+message PublicHostStatus {
+  string host = 1;
+  // https://<host><path> once it answers; "" before.
+  string url = 2;
+  // "up", or what is still missing.
+  string state = 3;
+  // As PageStatus.home_state, for this host.
+  string home_state = 4;
 }
 
 // ComponentStatus is one container's state within a multi-container Service.
@@ -652,6 +693,9 @@ message SetExposureRequest {
   // The Page to change (ADR 0010); empty changes the Service's own level,
   // which every Page without a level of its own follows.
   string page = 4;
+  // Further host names for "direct" (decision 332). A Console from before
+  // this sends none, which leaves the Service with public_host alone.
+  repeated string more_public_hosts = 5;
 }
 
 message SetExposureResponse {

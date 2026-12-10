@@ -59,6 +59,7 @@ import (
 	"github.com/Onfire7/maitre-de-serveur/server/internal/pool"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/portmap"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/recoverymode"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/relay"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/remote"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/rollout"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/services"
@@ -68,6 +69,7 @@ import (
 	"github.com/Onfire7/maitre-de-serveur/server/internal/store"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/svcproxy"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/tailnet"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/terminal"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/timezone"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/trust"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/tui"
@@ -252,7 +254,7 @@ func runAgent(args []string) error {
 	}
 	assignLetter()
 
-	svc := nodeservice.New(id, nodeservice.Info{Name: self.GetName(), FleetID: fleet.GetFleetId(), Version: version, DebugBuild: debugsurface.Enabled}, st)
+	svc := nodeservice.New(id, nodeservice.Info{Name: self.GetName(), FleetID: fleet.GetFleetId(), Version: version, DebugBuild: debugsurface.Enabled, Features: []string{terminal.Feature}}, st)
 	svc.Peers = pm
 	svc.Limited = list.Limited
 	svc.Authz = policy
@@ -475,13 +477,27 @@ func runAgent(args []string) error {
 		_, digest := current()
 		editSelf(func(n *maitrev1.Node) bool { return update.End(n, outcome, digest, msg, time.Now()) })
 	}
+	svc.Updates.OnRestart = func() {
+		editSelf(func(n *maitrev1.Node) bool { return update.Restarting(n, time.Now()) })
+	}
 	// Back up: close the update this Node was in, if any.
 	_, booted := current()
 	editSelf(func(n *maitrev1.Node) bool {
 		return update.Back(n, update.BootID(), booted, update.RolledBackAt(), time.Now())
 	})
+	// ADR 0011: Terminals, on the Service tunnel, each held by a transient
+	// systemd unit of its own running `maitre terminal-hold`.
+	exe, _ := os.Executable()
+	terms := terminal.New(terminal.Config{Store: st, Roles: list, Log: log,
+		Launcher: terminal.Systemd{Self: exe}, Dir: "/run/maitre/terminals"})
 	ro := rollout.New(st, svc.Updates, log, id.Fingerprint())
 	ro.Current = current
+	// #9: an automatic rollout waits up to a day for the Node's running
+	// Terminals; an update a person starts only warns (the Console).
+	ro.Terminals = func(ctx context.Context) ([]*maitrev1.Terminal, error) {
+		res, err := terms.ListTerminals(ctx, &maitrev1.ListTerminalsRequest{})
+		return res.GetTerminals(), err
+	}
 	svc.Rollout = func() string { return ro.Last.Reason }
 	// This Node's own update history, out of its record, so `maitre update`
 	// can say what changed its version and who asked for it.
@@ -547,7 +563,7 @@ func runAgent(args []string) error {
 		}
 		return 0
 	}
-	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, Forward: pmap.State,
+	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, PublicHosts: dir.All, Forward: pmap.State,
 		DeviceSigned: policy.SignedByDevice, Authentic: policy.SignedBySelf, ValidateUnits: true,
 		// Decision 327: where a Service given an address of its own on
 		// the home network sits. Read each time rather than once at
@@ -950,6 +966,7 @@ func runAgent(args []string) error {
 		// (two Nodes would claim a name) and checked and forwarded here.
 		var mine []*maitrev1.ServiceSpec
 		ownPublic := false
+		publicSeen := map[string]bool{}
 		for _, sp := range specs {
 			local := sp.GetNodeId() == me
 			if local {
@@ -972,20 +989,29 @@ func runAgent(args []string) error {
 				}
 				r.Host = host + "." + services.DefaultSuffix
 				routes = append(routes, r)
-				exposure, publicHost := services.PageExposure(sp, p)
-				if exposure != direct.Exposure || !direct.ValidHost(publicHost) {
+				exposure, publicHosts := services.PageExposure(sp, p)
+				if exposure != direct.Exposure {
 					continue
 				}
-				r.Host = publicHost
-				// With a web entry Node, it alone has certificates for every
-				// public host and the router sends it 80 and 443; before one,
-				// each Node publishes its own as it did.
-				switch {
-				case webOn && holdWeb, !webOn && local:
-					public = append(public, r)
-					ownPublic = ownPublic || local
-				default:
-					plain = append(plain, r)
+				// One route, and so one certificate, per host name the
+				// Page answers at (decision 332). A name two Pages claim
+				// goes to the first, as Caddy would have it anyway.
+				for _, h := range publicHosts {
+					if !direct.ValidHost(h) || publicSeen[h] {
+						continue
+					}
+					publicSeen[h] = true
+					r.Host = h
+					// With a web entry Node, it alone has certificates for
+					// every public host and the router sends it 80 and 443;
+					// before one, each Node publishes its own as it did.
+					switch {
+					case webOn && holdWeb, !webOn && local:
+						public = append(public, r)
+						ownPublic = ownPublic || local
+					default:
+						plain = append(plain, r)
+					}
 				}
 			}
 		}
@@ -1097,7 +1123,7 @@ func runAgent(args []string) error {
 				log.Info("entry nodes", "app", app, "web", web)
 				publish()
 			}
-			if holding && fd.GetDomain() != "" && time.Since(lastDNS) >= time.Minute {
+			if domains := entry.Domains(fd); holding && len(domains) > 0 && time.Since(lastDNS) >= time.Minute {
 				lastDNS = time.Now()
 				next := map[string]string{}
 				entryMu.Lock()
@@ -1105,7 +1131,7 @@ func runAgent(args []string) error {
 				entryMu.Unlock()
 				for r, ok := range roles {
 					if ok {
-						next[r] = entry.CheckDNS(ctx, net.DefaultResolver.LookupHost, fd.GetDomain(), dir.PublicIP(), r == entry.Web)
+						next[r] = entry.CheckAllDNS(ctx, net.DefaultResolver.LookupHost, domains, dir.PublicIP(), r == entry.Web)
 					}
 				}
 				entryMu.Lock()
@@ -1218,10 +1244,21 @@ func runAgent(args []string) error {
 	// Decision 326: the debug tier is for a Device, never Node to Node.
 	svc.IsNode = list.Node
 	maitrev1connect.RegisterFilesServiceHandler(rpc, fsvc)
+	// Listing and Ending them (#5): a full Trusted Device's call, as the
+	// gate and the interceptor above keep it.
+	maitrev1connect.RegisterTerminalServiceHandler(rpc, terms)
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, rpc)
 	// ADR 0010: a peer's connection to one of this Node's Services.
-	mux.Handle(fleetnet.RelayPath, fnet.Handler())
+	mux.Handle(fleetnet.CarryPath, fnet.Handler())
+	// ADR 0012: the Relay. As the anchor, a Trusted Device's connection
+	// carried to another Node of the Fleet; as its target, one carried
+	// here, served on the mutual-TLS listener like any other.
+	rl := relay.New(relay.Config{Log: log, Self: id.Fingerprint(), Roles: list, HTTP: pm.HTTPClient(),
+		Addresses: pm.RecordedAddresses})
+	defer rl.Close()
+	mux.Handle(relay.Path, rl.Anchor())
+	mux.Handle(relay.InPath, rl.Target())
 	// Decision 183: file contents for the file manager, same callers as RPCs.
 	mux.Handle(files.ContentPath, fm.Handler(func(r *http.Request) bool {
 		p, ok := peer.From(r.Context())
@@ -1287,7 +1324,7 @@ func runAgent(args []string) error {
 				return true
 			})
 			log.Info("tailscale: reachable", "dns", stt.GetDnsName(), "addr", addr)
-			srv := &http.Server{Handler: peer.Middleware(gate.Handler(list, svcproxy.Header, svcproxy.Handler(st, mux))), TLSConfig: mtls.ServerConfig(id, list), ReadHeaderTimeout: 10 * time.Second}
+			srv := mtls.Server(peer.Middleware(gate.Handler(list, svcproxy.Header, terms.Wrap(svcproxy.Header, svcproxy.Handler(st, mux)))), mtls.ServerConfig(id, list))
 			go func() { <-ctx.Done(); _ = srv.Close() }()
 			if err := srv.ServeTLS(ln, "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Warn("tailscale serve", "err", err)
@@ -1410,7 +1447,7 @@ func runAgent(args []string) error {
 			go plainStatusPage(ctx, src)
 		}
 	}
-	return serve(ctx, log, *listen, peer.Middleware(gate.Handler(list, svcproxy.Header, svcproxy.Handler(st, mux))), mtls.ServerConfig(id, list))
+	return serve(ctx, log, *listen, peer.Middleware(gate.Handler(list, svcproxy.Header, terms.Wrap(svcproxy.Header, svcproxy.Handler(st, mux)))), mtls.ServerConfig(id, list), rl.Listener())
 }
 
 // runInstaller is `maitre installer`: the mode booted from installer media.
@@ -1530,13 +1567,12 @@ func runInstaller(args []string) error {
 }
 
 // serve runs an HTTPS server until ctx is done.
-func serve(ctx context.Context, log *slog.Logger, addr string, h http.Handler, tlsCfg *tls.Config) error {
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           h,
-		TLSConfig:         tlsCfg,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+// serve serves h over TLS at addr, and on each extra listener as well
+// (connections relayed to this Node, ADR 0012).
+func serve(ctx context.Context, log *slog.Logger, addr string, h http.Handler, tlsCfg *tls.Config, extra ...net.Listener) error {
+	// No idle timeout and TCP keepalives: a Terminal or a relayed
+	// connection may be silent for hours (ADR 0012).
+	srv := mtls.Server(h, tlsCfg)
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1544,11 +1580,14 @@ func serve(ctx context.Context, log *slog.Logger, addr string, h http.Handler, t
 		_ = srv.Shutdown(shutdownCtx)
 	}()
 	// Bind before announcing, so "listening" in the log means it.
-	ln, err := net.Listen("tcp", addr)
+	ln, err := mtls.Listen(addr)
 	if err != nil {
 		return err
 	}
 	log.Info("listening", "addr", addr)
+	for _, l := range extra {
+		go func() { _ = srv.ServeTLS(l, "", "") }()
+	}
 	// Certificates come from TLSConfig, so the file arguments are empty.
 	if err := srv.ServeTLS(ln, "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
