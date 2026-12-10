@@ -25,6 +25,12 @@ import (
 // sources rather than a field on the request so that a Node too old to
 // have them simply does not list them, and asking anyway is answered
 // "no log source" instead of quietly returning this boot instead.
+//
+// "selinux" is the kernel's journal narrowed to what SELinux refused. A
+// Node runs no audit daemon, so it has no audit log and no ausearch, and
+// the kernel's journal is the only place a denial is written (issue 30).
+// A denial is the first thing to look for when a container cannot start or
+// a device cannot be used, and it is lost among the kernel's other lines.
 var logSources = []struct {
 	id, label string
 	args      []string
@@ -36,9 +42,14 @@ var logSources = []struct {
 	{"panic", "Last kernel panic", []string{"-u", "maitre-panic.service"}},
 	{"kernel", "Kernel", []string{"-k", "-b"}},
 	{"kernel-prev", "Kernel, previous boot", []string{"-k", "-b", "-1"}},
+	{"selinux", "SELinux denials", []string{"-k", "-b", "-g", denied}},
+	{"selinux-prev", "SELinux denials, previous boot", []string{"-k", "-b", "-1", "-g", denied}},
 	{"system", "Everything since boot", []string{"-b"}},
 	{"system-prev", "Everything, previous boot", []string{"-b", "-1"}},
 }
+
+// denied matches the kernel's line for an SELinux denial, "avc:  denied".
+const denied = "avc: +denied"
 
 // Journal runs journalctl; swapped in tests.
 var Journal = func(ctx context.Context, args ...string) (string, error) {
@@ -82,7 +93,18 @@ func (s *Service) GetNodeLogs(ctx context.Context, req *maitrev1.GetNodeLogsRequ
 	if n > 5000 {
 		n = 5000
 	}
+	// With a pattern journalctl counts -n from the newest line and prints
+	// newest first, and it fails when nothing matches. Neither is how the
+	// other sources read: the order is asked for outright and turned back
+	// below, and no denials is an empty log, not a failure.
+	grep := slices.Contains(a, "-g")
+	if grep {
+		a = append(append([]string{}, a...), "-r")
+	}
 	out, err := Journal(ctx, append(append([]string{}, a...), "-n", strconv.Itoa(int(n)), "--no-pager", "-o", "short-iso")...)
+	if err != nil && grep && noEntries(out) {
+		return res, nil
+	}
 	if err != nil {
 		// A Node that has only ever booted once has no previous boot, and
 		// never will have that one: NotFound, not Unavailable, which would
@@ -94,10 +116,19 @@ func (s *Service) GetNodeLogs(ctx context.Context, req *maitrev1.GetNodeLogsRequ
 		return nil, connect.Errorf(code, "journalctl: %v: %s", err, strings.TrimSpace(out))
 	}
 	out = strings.TrimRight(out, "\n")
-	if out != "" && out != "-- No entries --" {
+	if out != "" && !noEntries(out) {
 		res.Lines = strings.Split(out, "\n")
+		if grep {
+			slices.Reverse(res.Lines)
+		}
 	}
 	return res, nil
+}
+
+// noEntries reports whether journalctl found nothing to print.
+func noEntries(out string) bool {
+	out = strings.TrimSpace(out)
+	return out == "" || out == "-- No entries --"
 }
 
 // unitArgs is journalctl's -u flags for a Service, or one of its components.

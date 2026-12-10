@@ -110,3 +110,54 @@ func TestGetNodeLogsReadsThePreviousBoot(t *testing.T) {
 		t.Fatalf("this boot: %v (%v)", err, connect.CodeOf(err))
 	}
 }
+
+// A Node has no audit log and no ausearch, so what SELinux refused is read
+// from the kernel's journal (issue 30): oldest first like every other
+// source, and a Node with no denials has an empty log, not a failure.
+func TestGetNodeLogsReadsSELinuxDenials(t *testing.T) {
+	var got []string
+	out, fail := "", false
+	old := Journal
+	Journal = func(_ context.Context, args ...string) (string, error) {
+		got = args
+		if fail {
+			return out, errors.New("exit status 1")
+		}
+		return out, nil
+	}
+	defer func() { Journal = old }()
+	s := &Service{}
+	ctx := context.Background()
+
+	// journalctl prints the newest match first when it is given a pattern.
+	out = "2026-12-10T07:31:29 boulder kernel: audit: type=1400 avc:  denied  { mount } comm=\"nix\"\n" +
+		"2026-12-10T07:31:10 boulder kernel: audit: type=1400 avc:  denied  { write } comm=\"caddy\"\n"
+	res, err := s.GetNodeLogs(ctx, &maitrev1.GetNodeLogsRequest{Source: "selinux"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, " ") != "-k -b -g avc: +denied -r -n 300 --no-pager -o short-iso" {
+		t.Fatalf("args %v", got)
+	}
+	if l := res.GetLines(); len(l) != 2 || !strings.Contains(l[0], "caddy") || !strings.Contains(l[1], "nix") {
+		t.Fatalf("lines are not oldest first: %v", l)
+	}
+	var ids []string
+	for _, src := range res.GetSources() {
+		ids = append(ids, src.GetId())
+	}
+	if !slices.Contains(ids, "selinux") || !slices.Contains(ids, "selinux-prev") {
+		t.Fatalf("sources %v", ids)
+	}
+	// journalctl exits 1 when nothing matched its pattern.
+	out, fail = "-- No entries --\n", true
+	res, err = s.GetNodeLogs(ctx, &maitrev1.GetNodeLogsRequest{Source: "selinux"})
+	if err != nil || len(res.GetLines()) != 0 {
+		t.Fatalf("no denials: %v, lines %v", err, res.GetLines())
+	}
+	// Any other failure is still one, and no previous boot is still permanent.
+	out = "Data from the specified boot (-1) is not available"
+	if _, err := s.GetNodeLogs(ctx, &maitrev1.GetNodeLogsRequest{Source: "selinux-prev"}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("missing boot: %v", err)
+	}
+}

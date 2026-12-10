@@ -273,7 +273,7 @@ func runInfo(args []string) error {
 	rename := fs.String("rename", "", "give the Node this name instead")
 	hist := fs.Duration("history", 0, "print the Node's stored metrics over this long (e.g. 1h, 168h) instead: each series' step, latest average and peak")
 	series := fs.String("series", "", "with --history: comma-separated series or prefixes ending in / (default node/ and drive/)")
-	logs := fs.String("logs", "", "print the Node's logs from this source instead (\"agent\", \"pool\", \"caddy\", \"health\", \"panic\", \"kernel\", \"kernel-prev\", \"system\", \"system-prev\"); --lines says how many")
+	logs := fs.String("logs", "", "print the Node's logs from this source instead (\"agent\", \"pool\", \"caddy\", \"health\", \"panic\", \"kernel\", \"kernel-prev\", \"selinux\", \"selinux-prev\", \"system\", \"system-prev\"); --lines says how many")
 	logLines := fs.Uint("lines", 300, "with --logs: how many lines, at most 5000")
 	if err := fs.Parse(args); err != nil {
 		return err
