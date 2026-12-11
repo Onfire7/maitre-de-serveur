@@ -11,6 +11,7 @@ import { formatBytes, ago } from "@/lib/format";
 import type { FleetService, FleetSnapshot } from "@/fleet/useFleet";
 import { nodeWord, provisioningLine, STALE_MS } from "@/fleet/useFleet";
 import { wayLine } from "@/fleet/reach";
+import { parityFailure } from "@/protection";
 import { spacesOf } from "@/spaces";
 import { NodeMark, ServiceIcon, StatusWord } from "./status";
 import { colorOf } from "./StorageTab";
@@ -96,6 +97,8 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
         </div>
       ))}
       {st?.lastRollback && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Rolled back its last update: {st.lastRollback}</div>}
+      {st?.parity?.held && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Its parity update was held. See the Protection tab.</div>}
+      {parityFailure(st?.parity) && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Its {parityFailure(st?.parity)?.title}. See the Protection tab.</div>}
       {st?.updateState === 3 && <div className="border-b bg-destructive/10 px-3 py-1.5 text-xs">Last update failed{st.updateMessage ? `: ${st.updateMessage}` : ""}</div>}
       {st?.updateStaged && st.updateState !== 2 && (
         <div className="flex items-center gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
