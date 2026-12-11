@@ -20,13 +20,19 @@ import (
 // folder mounted again is not walked again.
 const Marker = ".maitre-owner"
 
-// Chown and ACL are swapped in tests; ACL runs setfacl with its arguments.
+// Chown and ACL are swapped in tests; ACL runs setfacl with its arguments,
+// the path last.
 var (
 	Chown = os.Lchown
-	ACL   = func(args ...string) error { return exec.Command("setfacl", args...).Run() }
+	ACL   = setfacl
 )
 
-// Apply gives one file or folder the owner id; 0 does nothing.
+// Apply gives one file or folder the owner id; 0 does nothing. An entry
+// that already carries the owner and the modes is left alone, so a tree
+// given its owner again walks fast. The mode and ACL changes hold the
+// entry open and do not follow a symbolic link, so a container swapping
+// an entry of a shared folder for a link while root walks the tree
+// changes nothing outside it (decision 334).
 func Apply(path string, id uint32) error {
 	if id == 0 {
 		return nil
@@ -35,20 +41,72 @@ func Apply(path string, id uint32) error {
 	if err != nil {
 		return err
 	}
+	if owned(info, id) {
+		return nil
+	}
 	if err := Chown(path, int(id), int(id)); err != nil {
 		return err
 	}
 	switch {
 	case info.IsDir():
-		if err := os.Chmod(path, 0o775|fs.ModeSetgid); err != nil {
+		held, done, err := hold(path, info)
+		if err != nil {
+			return err
+		}
+		defer done()
+		if err := os.Chmod(held, 0o775|fs.ModeSetgid); err != nil {
 			return err
 		}
 		// Default ACL: new entries get group rwX whatever the umask.
 		return ACL("-d", "-m", "g::rwX,m::rwX", path)
 	case info.Mode().IsRegular():
-		return os.Chmod(path, info.Mode().Perm()|0o060)
+		held, done, err := hold(path, info)
+		if err != nil {
+			return err
+		}
+		defer done()
+		// The owner reads and writes its own files, and so does the group.
+		return os.Chmod(held, info.Mode().Perm()|0o660)
 	}
 	return nil
+}
+
+// owned reports whether an entry already carries the owner and the modes
+// Apply gives: a folder's setgid and group bits, a file's owner and group
+// read and write.
+func owned(info fs.FileInfo, id uint32) bool {
+	uid, gid, ok := ids(info)
+	if !ok || uid != id || gid != id {
+		return false
+	}
+	switch {
+	case info.IsDir():
+		return info.Mode()&fs.ModeSetgid != 0 && info.Mode().Perm()&0o070 == 0o070
+	case info.Mode().IsRegular():
+		return info.Mode().Perm()&0o660 == 0o660
+	}
+	return true
+}
+
+// setfacl runs setfacl on the path last in args, held open so a link
+// swapped in for it is not followed.
+func setfacl(args ...string) error {
+	path := args[len(args)-1]
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	f, done, err := holdFile(path, info)
+	if err != nil {
+		return err
+	}
+	defer done()
+	if f == nil {
+		return exec.Command("setfacl", args...).Run()
+	}
+	cmd := exec.Command("setfacl", append(append([]string{}, args[:len(args)-1]...), "/proc/self/fd/3")...)
+	cmd.ExtraFiles = []*os.File{f}
+	return cmd.Run()
 }
 
 // Admit lets the Space's owner into a Service's own folder (decision 216):
@@ -73,13 +131,16 @@ func Tree(root string, id uint32) error {
 // TreeProgress is Tree telling done how many entries it has given the owner
 // so far, so a long tree (a moved-in Docker folder of a million files) can
 // be reported on as it goes. It runs to the end whatever happens: a tree
-// half owned is worse than one owned late.
+// half owned is worse than one owned late, so an entry that refuses is
+// passed over and the first such error returned at the end. Links are not
+// followed.
 func TreeProgress(root string, id uint32, done func(n int)) error {
 	if id == 0 {
 		return nil
 	}
 	n := 0
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	var first error
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // vanished or unreadable: carry on
 		}
@@ -93,8 +154,12 @@ func TreeProgress(root string, id uint32, done func(n int)) error {
 		if done != nil {
 			done(n)
 		}
-		return Apply(p, id)
+		if err := Apply(p, id); err != nil && first == nil {
+			first = err
+		}
+		return nil
 	})
+	return first
 }
 
 var (

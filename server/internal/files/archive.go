@@ -70,6 +70,11 @@ func (m *Manager) Zip(ctx context.Context, req *maitrev1.ZipRequest) (*maitrev1.
 	names := append([]string(nil), req.GetNames()...)
 	j := &job{pb: &maitrev1.Job{State: "queued", Kind: "zip", Summary: fmt.Sprintf("Zip %s into %s", what, name), BytesTotal: total, Current: filepath.Join(folder, name)}, owner: m.ownerOf(req.GetScope().GetSpaceId()), drives: scopeDrives(req.GetScope())}
 	j.run = func(ctx context.Context, j *job) error { return m.zip(ctx, j, dir, names, name) }
+	var trees []string
+	for _, n := range names {
+		trees = append(trees, filepath.Join(dir, n))
+	}
+	j.restore = m.restorer(m.mediaOf(ctx, req.GetScope().GetDriveId(), req.GetScope().GetSpaceId()), j.owner, base, dir, trees...)
 	return m.enqueue(j), name, nil
 }
 
@@ -188,6 +193,7 @@ func (m *Manager) Unzip(ctx context.Context, req *maitrev1.UnzipRequest) (*maitr
 	folder := freeName(dir, stem, "")
 	j := &job{pb: &maitrev1.Job{State: "queued", Kind: "unzip", Summary: fmt.Sprintf("Unzip %s into %s", filepath.Base(src), folder), BytesTotal: uint64(info.Size()), Current: r}, owner: m.ownerOf(req.GetScope().GetSpaceId()), drives: scopeDrives(req.GetScope())}
 	j.run = func(ctx context.Context, j *job) error { return m.unzip(ctx, j, src, kind, dir, folder) }
+	j.restore = m.restorer(m.mediaOf(ctx, req.GetScope().GetDriveId(), req.GetScope().GetSpaceId()), j.owner, base, dir, src, filepath.Join(dir, folder))
 	return m.enqueue(j), folder, nil
 }
 
