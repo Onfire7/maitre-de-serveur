@@ -107,7 +107,7 @@ type job struct {
 	phases *tracker
 	// restore, when set, gives the trees the job touches their Space's
 	// owner as root after the owner was refused somewhere in them, and the
-	// job runs once more (decision 333); nil when there is nothing to
+	// job runs once more (decision 334); nil when there is nothing to
 	// give (no owner, a Service's own folders, a peer's files).
 	restore func(j *job) error
 }
@@ -676,7 +676,7 @@ func (m *Manager) MoveThen(ctx context.Context, req *maitrev1.MoveRequest, done 
 			return nil, err
 		}
 		// Refused somewhere in the source, the job gives it its Space's
-		// owner and goes again (decision 333); a Drive's own files, which
+		// owner and goes again (decision 334); a Drive's own files, which
 		// have none, take the destination's, as they do once moved.
 		if done == nil {
 			id := m.ownerOf(req.GetFrom().GetSpaceId())
@@ -820,7 +820,7 @@ func (m *Manager) execute(parent context.Context, j *job) {
 		return m.move(ctx, j, req)
 	}
 	err := once()
-	// Decision 333: the job acts as the Space's owner (189), and a Space's
+	// Decision 334: the job acts as the Space's owner (189), and a Space's
 	// shared files are meant to be the owner's (173); where they are not (a
 	// container made them, an old system left them), the Node gives them
 	// the owner and tries once more.
@@ -1026,7 +1026,7 @@ var (
 
 // rsync copies src to dst with progress, then checks the copy (verify).
 // It runs as as (owner.Credential, on Linux), root for 0, with the group
-// of from (the source Space's owner, decision 333) so it reads what that
+// of from (the source Space's owner, decision 334) so it reads what that
 // owner shares with its group; new files take the destination's group
 // from its setgid folders either way.
 func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, as, from uint32) error {
@@ -1050,7 +1050,7 @@ func (m *Manager) rsync(ctx context.Context, j *job, src, dst string, dir bool, 
 			return err
 		}
 		// What went wrong, if anything: "exit status 23" alone said
-		// nothing (decision 333).
+		// nothing (decision 334).
 		var stderr tail
 		cmd.Stderr = &stderr
 		if err := cmd.Start(); err != nil {
@@ -1176,7 +1176,7 @@ func (m *Manager) forward(ctx context.Context, j *job, req *maitrev1.MoveRequest
 				err := fmt.Errorf("%s: %s", req.GetToNodeId(), rj.GetMessage())
 				if strings.Contains(strings.ToLower(rj.GetMessage()), "permission denied") {
 					// The peer read our Pool as the Space's owner and was
-					// refused: our files to give the owner (decision 333).
+					// refused: our files to give the owner (decision 334).
 					return &permError{err}
 				}
 				return err

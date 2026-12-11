@@ -32,7 +32,7 @@ var (
 // given its owner again walks fast. The mode and ACL changes hold the
 // entry open and do not follow a symbolic link, so a container swapping
 // an entry of a shared folder for a link while root walks the tree
-// changes nothing outside it (decision 333).
+// changes nothing outside it (decision 334).
 func Apply(path string, id uint32) error {
 	if id == 0 {
 		return nil

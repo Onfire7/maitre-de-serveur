@@ -107,7 +107,7 @@ func TestTreeProgress(t *testing.T) {
 	}
 }
 
-// A tree is owned to the end whatever one entry says (decision 333): the
+// A tree is owned to the end whatever one entry says (decision 334): the
 // walk used to stop at the first refusal, leaving the rest as it was, and
 // an unreadable folder is opened by giving it the owner before it is read.
 func TestTreeProgressCarriesOn(t *testing.T) {

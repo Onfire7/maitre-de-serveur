@@ -39,7 +39,7 @@ func (e *mismatch) Error() string { return fmt.Sprintf("the copy of %s %s", e.re
 // differs is copied once more and checked again; a second difference fails
 // the move, keeping the original. It runs as as, the owner rsync wrote as,
 // in the group of from, the source Space's owner, as rsync read (decision
-// 333): a source file just given its owner is 0660 at least, and the
+// 334): a source file just given its owner is 0660 at least, and the
 // destination's owner is another user.
 func (m *Manager) verify(ctx context.Context, j *job, src, dst string, as, from uint32) error {
 	var files, done uint64

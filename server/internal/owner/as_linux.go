@@ -26,7 +26,7 @@ func As(id uint32, fn func() error) error { return AsGroup(id, 0, fn) }
 
 // AsGroup is As in the group of another owner (0: id's own): a move
 // between Spaces reads the source as the destination's owner and the
-// source owner's group, as its rsync does (decision 333).
+// source owner's group, as its rsync does (decision 334).
 func AsGroup(id, gid uint32, fn func() error) error {
 	if id == 0 || os.Geteuid() != 0 {
 		return fn()

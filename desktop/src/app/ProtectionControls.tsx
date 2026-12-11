@@ -23,7 +23,7 @@ import { transportFor, type Target } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { currentRecord, putSigned } from "@/fleet/sign";
 import { nextOwnerId } from "@/fleet/owners";
-import { COPIES_HELP, DAY, PARITY_HELP, heldParity, maxCopies, nextSync, scheduleWords, type Word } from "@/protection";
+import { COPIES_HELP, DAY, PARITY_HELP, heldParity, maxCopies, nextSync, parityFailure, scheduleWords, type Word } from "@/protection";
 
 /** A Node that lacks a call answers Unimplemented: say what to do instead. */
 export function needsUpdate(e: unknown, nodeName: string): Error {
@@ -188,11 +188,13 @@ export function SyncLine({ snap, nodeId, status }: { snap: FleetSnapshot | undef
   if (p.job === "sync") return <span>Updating parity, {Math.round(p.progress * 100)}%</span>;
   if (p.job === "scrub") return <span>Checking files for damage, {Math.round(p.progress * 100)}%</span>;
   if (p.job === "fix") return <span>Rebuilding {snap?.drives.find((d) => d.driveId === p.jobDriveId)?.name ?? "a Drive"}, {Math.round(p.progress * 100)}%</span>;
-  if (!p.lastSyncUnixMs) return <span className="text-muted-foreground">Waiting for the first parity update</span>;
+  const failed = parityFailure(p);
+  if (!p.lastSyncUnixMs) return failed ? <span className="text-status-attention">The first parity update failed; nothing is protected yet</span> : <span className="text-muted-foreground">Waiting for the first parity update</span>;
   const next = p.nextSyncUnixMs ? new Date(Number(p.nextSyncUnixMs)) : nextSync(scheduleFor(snap, nodeId).schedule, new Date());
   return (
     <span>
       Protected as of {ago(Number(p.lastSyncUnixMs))}
+      {failed && <span className="text-status-attention"> · the last {failed.title}</span>}
       {p.unprotectedFiles > 0 && <span className="text-muted-foreground"> · {p.unprotectedFiles} newer files wait for {next.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>}
     </span>
   );

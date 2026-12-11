@@ -47,7 +47,7 @@ func getxattr(p, name string) string {
 }
 
 // sysProcAttr starts a helper in its own process group, as the owner as,
-// in the group of the owner from when that is another (decision 333: a
+// in the group of the owner from when that is another (decision 334: a
 // copy reads the source Space's files as their owner's group).
 func sysProcAttr(as, from uint32) *syscall.SysProcAttr {
 	cred := owner.Credential(as)

@@ -11,7 +11,7 @@ import (
 	"github.com/Onfire7/maitre-de-serveur/server/internal/owner"
 )
 
-// Decision 333: a file job acts as the Space's owner (189) and fails where
+// Decision 334: a file job acts as the Space's owner (189) and fails where
 // a file in a shared folder is not the owner's: a container running as
 // root made it, or an old system left it on a Drive. The Space's shared
 // files are meant to be the owner's (173), so the Node gives them the

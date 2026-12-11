@@ -33,7 +33,7 @@ func owned(t *testing.T, m *Manager, ctx context.Context) (chowned map[string]in
 	return chowned
 }
 
-// Decision 333: "open /var/mnt/pools/data/photos: permission denied" on a
+// Decision 334: "open /var/mnt/pools/data/photos: permission denied" on a
 // Delete of a folder a container had made in a shared Space. The job acts
 // as the Space's owner and is refused; the Node then gives the folder the
 // owner and deletes it.
@@ -89,7 +89,7 @@ func TestNoRestoreInAServicesOwnFolder(t *testing.T) {
 
 // "rsync: exit status 23; the source is untouched" said nothing: rsync's
 // complaint now comes with it, and a refusal has the source given its
-// Space's owner before a second try (decision 333). Between two Spaces
+// Space's owner before a second try (decision 334). Between two Spaces
 // here, so the copy goes through rsync.
 func TestMoveGivesTheOwnerWhenRsyncIsRefused(t *testing.T) {
 	if _, err := exec.LookPath("rsync"); err != nil {
