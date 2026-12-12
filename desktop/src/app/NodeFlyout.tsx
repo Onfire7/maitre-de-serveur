@@ -17,6 +17,7 @@ import { NodeMark, ServiceIcon, StatusWord } from "./status";
 import { colorOf } from "./StorageTab";
 import { useNodeLogs } from "./LogsTab";
 import { useRoute } from "./routes";
+import { FlyoutContent } from "./FlyoutContent";
 import { averageUpdateMs, formatDuration, updatingLine } from "@/fleet/updateTimes";
 import { closePanel, openPanel } from "./layout";
 
@@ -73,7 +74,7 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
       className="absolute inset-y-0 left-full z-10 border-r bg-popover text-popover-foreground shadow-lg"
       style={{ width }}
     >
-    <motion.div data-testid="flyout-content" initial={false} animate={{ bottom }} transition={{ bottom: { type: "spring", stiffness: 500, damping: 40 } }} className="absolute inset-x-0 border-y" style={{ bottom }}>
+    <FlyoutContent edge="bottom" offset={bottom}>
       <div className="flex items-center gap-2.5 border-b px-3 py-2.5">
         <NodeMark word={word} size={32} />
         <div className="min-w-0 flex-1">
@@ -187,7 +188,7 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
           </button>
         </div>
       </div>
-    </motion.div>
+    </FlyoutContent>
     </motion.div>
   );
 }

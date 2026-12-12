@@ -19,6 +19,7 @@ import { catalogById, StatusWord } from "./status";
 import { mainPage, pageViewOf, pageViews, type PageView } from "@/fleet/pages";
 import { canGo, frameCommand, idleRemaining, useFrame, type FrameCommand } from "./frames";
 import { closePanel, openPanel } from "./layout";
+import { FlyoutContent } from "./FlyoutContent";
 import { useRoute } from "./routes";
 
 /** The panel's width, which the page slides aside by. */
@@ -64,14 +65,7 @@ export function ServiceFlyout({
       className="absolute inset-y-0 left-full z-10 border-r bg-popover text-popover-foreground shadow-lg"
       style={{ width: FLYOUT_WIDTH }}
     >
-    <motion.div
-      data-testid="flyout-content"
-      initial={false}
-      animate={{ top }}
-      transition={{ top: { type: "spring", stiffness: 500, damping: 40 } }}
-      className="absolute inset-x-0 border-y"
-      style={{ top }}
-    >
+    <FlyoutContent edge="top" offset={top}>
       <FrameControls service={service} />
       <div className="border-b px-3 py-2">
         {collapsed && <div className="truncate text-sm font-medium">{service.spec.name}</div>}
@@ -110,7 +104,7 @@ export function ServiceFlyout({
           </li>
         ))}
       </ul>
-    </motion.div>
+    </FlyoutContent>
     </motion.div>
   );
 }
