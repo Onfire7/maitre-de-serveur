@@ -79,11 +79,11 @@ describe("the warning before an action that ends running Terminals (ADR 0011)", 
 });
 
 describe("Stop, Restart and Update ask first only while a Terminal runs", () => {
-  function Harness({ list, done }: { list: (t: typeof target, service: string) => Promise<ReturnType<typeof held>[]>; done: (go: boolean) => void }) {
+  function Harness({ list, done, containers }: { list: (t: typeof target, service: string) => Promise<ReturnType<typeof held>[]>; done: (go: boolean) => void; containers?: string[] }) {
     const [confirm, dialog] = useEndingConfirm(list);
     return (
       <>
-        <button onClick={() => confirm({ title: "Stop nextcloud?", action: "Stop", groups: [{ target, services: ["nextcloud"] }] }).then(done)}>stop</button>
+        <button onClick={() => confirm({ title: "Stop nextcloud?", action: "Stop", groups: [{ target, services: ["nextcloud"], containers }] }).then(done)}>stop</button>
         {dialog}
       </>
     );
@@ -109,6 +109,23 @@ describe("Stop, Restart and Update ask first only while a Terminal runs", () => 
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await flush();
     expect(answers).toEqual([true]);
+  });
+
+  it("names only the Terminals in the containers that restart (decision 337)", async () => {
+    const answers: boolean[] = [];
+    const list = async () => [held("nextcloud", "server", ["app", "migrate"]), held("nextcloud", "db", ["psql"])];
+    const { unmount } = render(<Harness list={list} containers={["db"]} done={(go) => answers.push(go)} />);
+    fireEvent.click(screen.getByText("stop"));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("A Terminal is running in db: psql. It will end.");
+    expect(dialog.textContent).not.toContain("app migrate");
+    unmount();
+    // None in a container that restarts: it goes ahead without asking.
+    render(<Harness list={list} containers={["redis"]} done={(go) => answers.push(go)} />);
+    fireEvent.click(screen.getByText("stop"));
+    await flush();
+    expect(answers).toEqual([true]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("does nothing when cancelled", async () => {

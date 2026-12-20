@@ -568,9 +568,17 @@ type PreviewSetupResponse struct {
 	Units     []*RenderedUnit        `protobuf:"bytes,1,rep,name=units,proto3" json:"units,omitempty"`
 	Protected []*ProtectedOption     `protobuf:"bytes,2,rep,name=protected,proto3" json:"protected,omitempty"`
 	// Services that restart when this Setup is applied, this one first.
-	Restarts      []string `protobuf:"bytes,3,rep,name=restarts,proto3" json:"restarts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Restarts []string `protobuf:"bytes,3,rep,name=restarts,proto3" json:"restarts,omitempty"`
+	// Decision 337: true when this Service does not restart whole. Then only
+	// the containers named in restart_components restart, and none when that
+	// is empty, because no unit a container was started from changes. False
+	// when the whole Service restarts, and from a Node before this, which
+	// always restarted it.
+	RestartPartial bool `protobuf:"varint,4,opt,name=restart_partial,json=restartPartial,proto3" json:"restart_partial,omitempty"`
+	// Component names, as a Terminal names its container.
+	RestartComponents []string `protobuf:"bytes,5,rep,name=restart_components,json=restartComponents,proto3" json:"restart_components,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *PreviewSetupResponse) Reset() {
@@ -620,6 +628,20 @@ func (x *PreviewSetupResponse) GetProtected() []*ProtectedOption {
 func (x *PreviewSetupResponse) GetRestarts() []string {
 	if x != nil {
 		return x.Restarts
+	}
+	return nil
+}
+
+func (x *PreviewSetupResponse) GetRestartPartial() bool {
+	if x != nil {
+		return x.RestartPartial
+	}
+	return false
+}
+
+func (x *PreviewSetupResponse) GetRestartComponents() []string {
+	if x != nil {
+		return x.RestartComponents
 	}
 	return nil
 }
@@ -4119,11 +4141,13 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\tstore_dir\x18\x05 \x01(\tR\bstoreDir\"Q\n" +
 	"\x13PreviewSetupRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
-	"\x05setup\x18\x02 \x01(\v2\x10.maitre.v1.SetupR\x05setup\"\x9b\x01\n" +
+	"\x05setup\x18\x02 \x01(\v2\x10.maitre.v1.SetupR\x05setup\"\xf3\x01\n" +
 	"\x14PreviewSetupResponse\x12-\n" +
 	"\x05units\x18\x01 \x03(\v2\x17.maitre.v1.RenderedUnitR\x05units\x128\n" +
 	"\tprotected\x18\x02 \x03(\v2\x1a.maitre.v1.ProtectedOptionR\tprotected\x12\x1a\n" +
-	"\brestarts\x18\x03 \x03(\tR\brestarts\"P\n" +
+	"\brestarts\x18\x03 \x03(\tR\brestarts\x12'\n" +
+	"\x0frestart_partial\x18\x04 \x01(\bR\x0erestartPartial\x12-\n" +
+	"\x12restart_components\x18\x05 \x03(\tR\x11restartComponents\"P\n" +
 	"\fRenderedUnit\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x18\n" +

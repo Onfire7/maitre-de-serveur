@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { createClient } from "@connectrpc/connect";
-import { ServiceService } from "@/gen/maitre/v1/service_pb";
+import { ServiceService, ServiceStatus_State } from "@/gen/maitre/v1/service_pb";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DemoFleet, NODE_B } from "@/demo/fleet";
 import { createDemoTransport } from "@/demo/transport";
@@ -115,12 +115,17 @@ describe("the Setup page (ADR 0010)", () => {
     await act(async () => {
       fireEvent.change(server, { target: { value: "/usr/bin/fish  -l" } });
     });
-    const apply = () => screen.getByRole("button", { name: /Apply and restart/ }) as HTMLButtonElement;
-    await waitFor(() => expect(apply().disabled).toBe(false));
+    // Decision 337: a Terminal's shell is in no unit, so nothing restarts
+    // and the button says so.
+    await waitFor(() => expect(screen.getByText("Applying restarts nothing: this changes no container.")).toBeTruthy());
+    const apply = () => screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+    expect(apply().disabled).toBe(false);
     await act(async () => {
       fireEvent.click(apply());
     });
     await waitFor(() => expect(fleet.services.find((s) => s.spec.name === "immich")!.spec.shells.map((x) => [x.component, ...x.argv])).toEqual([["server", "/usr/bin/fish", "-l"]]));
+    // It kept running: a restart would have left it starting.
+    expect(fleet.services.find((s) => s.spec.name === "immich")!.state).toBe(ServiceStatus_State.RUNNING);
   });
 
   it("a Service of one container has one shell field, and a relative program is refused", async () => {
