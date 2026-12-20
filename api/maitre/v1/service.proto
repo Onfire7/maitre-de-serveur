@@ -703,7 +703,8 @@ message SetExposureRequest {
   // Required when exposure is "direct".
   string public_host = 3;
   // The Page to change (ADR 0010); empty changes the Service's own level,
-  // which every Page without a level of its own follows.
+  // which every Page without a level of its own follows. With a Page, an
+  // empty exposure puts it back to following the Service (decision 336).
   string page = 4;
   // Further host names for "direct" (decision 332). A Console from before
   // this sends none, which leaves the Service with public_host alone.

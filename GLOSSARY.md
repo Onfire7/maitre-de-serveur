@@ -152,7 +152,7 @@ Exposure level of a Service reachable from the open internet, either through a r
 _Avoid_: Exposed, published, external
 
 **Domain**:
-A name on the internet the user owns and points at the home. A Fleet has a main domain, which a new Public Service's address defaults under, and any number of further ones (decision 332). A Service answers at one or more addresses, under these domains or not; the first is its main address, the one its links open.
+A name on the internet the user owns and points at the home. A Fleet has a main domain, which a new Public Service's address defaults under, and any number of further ones (decision 332). A Service answers at one or more addresses, under these domains or not; the first is its main address, the one its links open. A Page with an exposure level of its own has addresses of its own (decision 336).
 _Avoid_: Hostname, zone, URL (for the domain)
 
 **Infrastructure Service**:

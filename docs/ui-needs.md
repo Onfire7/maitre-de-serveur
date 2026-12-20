@@ -75,5 +75,8 @@ Scope selectors: a Space (the merged view of its Pool on a Node) or a Drive
   main one in `public_host`, the rest in `more_public_hosts`, each with its
   state in `PageStatus.hosts`. Several domains for the Fleet on the Remote
   tab (`FleetDomain.more_domains`), the first being the main one.
+- Access for one Page of a Service of several (decision 336):
+  `SetExposureRequest.page`, with an empty `exposure` to follow the Service
+  again; the Page's addresses and their states as for a Service.
 - Port forwarding dialog for Catalog entries with `port_forward`
   (`SetPortForwarding`); the row shows `public_ip:port` once forwarded.

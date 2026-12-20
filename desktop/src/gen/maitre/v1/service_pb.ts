@@ -2111,7 +2111,8 @@ export type SetExposureRequest = Message<"maitre.v1.SetExposureRequest"> & {
 
   /**
    * The Page to change (ADR 0010); empty changes the Service's own level,
-   * which every Page without a level of its own follows.
+   * which every Page without a level of its own follows. With a Page, an
+   * empty exposure puts it back to following the Service (decision 336).
    *
    * @generated from field: string page = 4;
    */

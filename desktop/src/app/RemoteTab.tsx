@@ -19,6 +19,8 @@ import { TailscaleConfigSchema } from "@/gen/maitre/v1/tailscale_pb";
 import { transportFor } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { useFleetServices } from "@/fleet/useFleet";
+import type { ServicePage } from "@/gen/maitre/v1/service_pb";
+import { pageLabel, pagesOf } from "@/fleet/pages";
 import { targetFor } from "@/fleet/actions";
 import { currentRecord, putSigned } from "@/fleet/sign";
 import type { ConsoleState } from "@/state";
@@ -49,7 +51,16 @@ export function RemoteTab({ snap, state }: { snap: FleetSnapshot | undefined; st
       return { queryKey: ["node-info", n.nodeId, t?.addr], enabled: !!t && !!config, refetchInterval: 5000, retry: false, queryFn: async () => (await createClient(NodeService, transportFor(t!)).getNodeInfo({})).node };
     }),
   });
-  const remote = useFleetServices(snap).filter((s) => s.spec.exposure && s.spec.exposure !== "private");
+  // A Service reachable from outside, and each Page with a level of its
+  // own that is (decision 336): a row apiece.
+  const remote = useFleetServices(snap).flatMap((s) => {
+    const away = (x: { exposure: string }) => !!x.exposure && x.exposure !== "private";
+    const own = pagesOf(s.spec).filter(away);
+    return [
+      ...(away(s.spec) ? [{ s, page: undefined as ServicePage | undefined, at: s.spec, url: s.status?.remoteUrl }] : []),
+      ...own.map((page) => ({ s, page: page as ServicePage | undefined, at: page, url: s.status?.pages.find((x) => x.name === page.name)?.remoteUrl })),
+    ];
+  });
   const words: Record<string, string> = { remote: "for you, anywhere", public: "public, Tailscale address", direct: "public, own address" };
   return (
     <div className="max-w-2xl space-y-8">
@@ -107,16 +118,17 @@ export function RemoteTab({ snap, state }: { snap: FleetSnapshot | undefined; st
           <p className="text-sm text-muted-foreground">None yet. A Service's menu has Access…, where you choose who can reach it from outside.</p>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
-            {remote.map((s) => (
-              <li key={s.spec.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+            {remote.map(({ s, page, at, url }) => (
+              <li key={`${s.spec.name}/${page?.name ?? ""}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <ServiceIcon catalogId={s.spec.catalogId} word={s.word} size={24} />
-                <button className="font-medium hover:underline" onClick={() => go({ name: "page", service: s.spec.name, page: "" })}>
+                <button className="font-medium hover:underline" onClick={() => go({ name: "page", service: s.spec.name, page: page?.name ?? "" })}>
                   {s.spec.name}
+                  {page && <span className="font-normal text-muted-foreground">, page {pageLabel(page)}</span>}
                 </button>
                 <Badge variant="outline">
-                  <Globe className="size-3" /> {words[s.spec.exposure] ?? s.spec.exposure}
+                  <Globe className="size-3" /> {words[at.exposure] ?? at.exposure}
                 </Badge>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{s.spec.exposure === "direct" ? `https://${s.spec.publicHost}${s.spec.morePublicHosts?.length ? ` and ${s.spec.morePublicHosts.length} more` : ""}` : s.status?.remoteUrl || ""}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{at.exposure === "direct" ? `https://${at.publicHost}${at.morePublicHosts?.length ? ` and ${at.morePublicHosts.length} more` : ""}` : url || ""}</span>
                 <StatusWord word={s.word} className="text-xs" />
               </li>
             ))}
