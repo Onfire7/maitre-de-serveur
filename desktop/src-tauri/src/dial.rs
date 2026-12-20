@@ -11,7 +11,8 @@
 //! beside it. The first to finish is used and remembered for that Node, so
 //! the next connection goes the same way, until it fails or the anchor
 //! changes. When the anchor changes, connections relayed through the old
-//! one are cut, so they reconnect through the new one.
+//! one are cut, so they reconnect through the new one, and a connection
+//! still being made goes through the new one too.
 
 use crate::identity::Identity;
 use crate::rpc::pinned_tls_config;
@@ -37,6 +38,10 @@ const RELAY_AFTER: Duration = Duration::from_secs(1);
 /// back on, before it counts as failed. An address of the home network
 /// seen from away is often silently dropped rather than refused.
 const DIRECT_TIMEOUT: Duration = Duration::from_secs(3);
+/// How many times a dial starts again because the anchor changed while it
+/// was connecting through it, before it gives up.
+const MAX_REDIALS: usize = 2;
+const ANCHOR_CHANGED: &str = "the anchor changed while connecting through it";
 
 /// The Node the Console reads the Fleet through, whose Relay reaches the
 /// Nodes this Device cannot reach itself.
@@ -154,36 +159,55 @@ impl Dialer {
     /// Connect to the Node `fingerprint` at `addr`, speaking `proto`:
     /// directly, or through the anchor's Relay when that finishes first
     /// (see the module's comment). Fails if neither reaches it or the key
-    /// there is not `fingerprint`.
+    /// there is not `fingerprint`. The Relay goes through the anchor of the
+    /// moment it starts; if the anchor changes before it has connected, the
+    /// dial starts again through the new one (a few times at most).
     pub async fn dial(&self, addr: &str, fingerprint: &str, proto: Proto) -> Result<NodeStream, String> {
+        let mut tries = 0;
+        loop {
+            match self.dial_once(addr, fingerprint, proto).await? {
+                Some(s) => return Ok(s),
+                None if tries < MAX_REDIALS => tries += 1,
+                None => return Err(ANCHOR_CHANGED.into()),
+            }
+        }
+    }
+
+    /// One `dial`: None if it connected through an anchor that is no
+    /// longer the anchor.
+    async fn dial_once(&self, addr: &str, fingerprint: &str, proto: Proto) -> Result<Option<NodeStream>, String> {
         let node = node_key(fingerprint);
-        let (anchor, generation, remembered) = {
-            let route = self.route.lock().unwrap();
-            let anchor = route.anchor.clone().filter(|a| !same_node(&a.fingerprint, fingerprint));
-            (anchor, route.generation, route.ways.get(&node).copied())
-        };
+        let (anchor, generation) = self.anchor_for(fingerprint);
+        let remembered = self.way(fingerprint);
         let Some(anchor) = anchor else {
             let s = self.direct(addr, fingerprint, proto).await;
             self.note(&node, generation, s.is_ok().then_some(Way::Direct));
-            return s;
+            return s.map(Some);
         };
         if remembered == Some(Way::Relayed) {
             match self.relayed(&anchor, fingerprint, proto).await {
-                Ok(s) => return self.keep_relayed(s, &node, generation),
+                Ok(s) => return Ok(self.keep_relayed(s, &node, generation)),
                 Err(_) => self.note(&node, generation, None),
             }
         }
-        match self.race(addr, &anchor, fingerprint, proto).await {
-            Ok((s, Way::Relayed)) => self.keep_relayed(s, &node, generation),
-            Ok((s, way)) => {
+        match self.race(addr, anchor, generation, fingerprint, proto).await {
+            Ok((s, Way::Relayed, relay_generation)) => Ok(self.keep_relayed(s, &node, relay_generation)),
+            Ok((s, way, _)) => {
                 self.note(&node, generation, Some(way));
-                Ok(s)
+                Ok(Some(s))
             }
             Err(e) => {
                 self.note(&node, generation, None);
                 Err(e)
             }
         }
+    }
+
+    /// The anchor to relay through to the Node `fingerprint` (none to the
+    /// anchor itself), with the generation it belongs to.
+    fn anchor_for(&self, fingerprint: &str) -> (Option<Anchor>, u64) {
+        let route = self.route.lock().unwrap();
+        (route.anchor.clone().filter(|a| !same_node(&a.fingerprint, fingerprint)), route.generation)
     }
 
     /// Remember `way` for `node` (or forget it), unless the anchor changed
@@ -200,23 +224,25 @@ impl Dialer {
     }
 
     /// Hand out a relayed stream that is cut when the anchor changes, or
-    /// fail if it already has.
-    fn keep_relayed(&self, s: NodeStream, node: &str, generation: u64) -> Result<NodeStream, String> {
+    /// None if it already has.
+    fn keep_relayed(&self, s: NodeStream, node: &str, generation: u64) -> Option<NodeStream> {
         let cut = Arc::new(Cut::default());
         let mut route = self.route.lock().unwrap();
         if route.generation != generation {
-            return Err("the anchor changed while connecting through it".into());
+            return None;
         }
         route.relayed.retain(|c| c.strong_count() > 0);
         route.relayed.push(Arc::downgrade(&cut));
         route.ways.insert(node.to_string(), Way::Relayed);
-        Ok(Box::new(Severable { inner: s, cut }))
+        Some(Box::new(Severable { inner: s, cut }))
     }
 
     /// Direct first; the Relay beside it once direct has had RELAY_AFTER
-    /// (or at once if direct fails sooner). The first to connect wins and
-    /// the other is dropped.
-    async fn race(&self, addr: &str, anchor: &Anchor, fingerprint: &str, proto: Proto) -> Result<(NodeStream, Way), String> {
+    /// (or at once if direct fails sooner), through the anchor of that
+    /// moment: `anchor`, of `generation`, unless it has changed since. The
+    /// first to connect wins and the other is dropped. A relayed win comes
+    /// with the generation of the anchor it went through.
+    async fn race(&self, addr: &str, anchor: Anchor, generation: u64, fingerprint: &str, proto: Proto) -> Result<(NodeStream, Way, u64), String> {
         let direct = async {
             match tokio::time::timeout(DIRECT_TIMEOUT, self.direct(addr, fingerprint, proto)).await {
                 Ok(r) => r,
@@ -227,22 +253,33 @@ impl Dialer {
         let mut direct_err = None;
         tokio::select! {
             r = &mut direct => match r {
-                Ok(s) => return Ok((s, Way::Direct)),
+                Ok(s) => return Ok((s, Way::Direct, generation)),
                 Err(e) => direct_err = Some(e),
             },
             _ = tokio::time::sleep(RELAY_AFTER) => {}
         }
-        let relay = self.relayed(anchor, fingerprint, proto);
+        let (anchor, generation) = match self.anchor_for(fingerprint) {
+            (_, g) if g == generation => (anchor, generation),
+            (Some(now), g) => (now, g),
+            // No anchor any more (or it is this Node): direct alone.
+            (None, _) => {
+                return match direct_err {
+                    Some(e) => Err(e),
+                    None => direct.await.map(|s| (s, Way::Direct, generation)),
+                };
+            }
+        };
+        let relay = self.relayed(&anchor, fingerprint, proto);
         tokio::pin!(relay);
         let mut relay_err = None;
         loop {
             tokio::select! {
                 r = &mut direct, if direct_err.is_none() => match r {
-                    Ok(s) => return Ok((s, Way::Direct)),
+                    Ok(s) => return Ok((s, Way::Direct, generation)),
                     Err(e) => direct_err = Some(e),
                 },
                 r = &mut relay, if relay_err.is_none() => match r {
-                    Ok(s) => return Ok((s, Way::Relayed)),
+                    Ok(s) => return Ok((s, Way::Relayed, generation)),
                     Err(e) => relay_err = Some(e),
                 },
             }
@@ -816,6 +853,49 @@ mod tests {
         // The direct one is untouched.
         direct.write_all(b"still\n").await.unwrap();
         assert_eq!(read_line(&mut direct).await, "still");
+    }
+
+    // On Windows a refused connection is retried for about two seconds, so
+    // the anchor can change while direct is still trying (#64).
+    #[tokio::test]
+    async fn when_the_anchor_changes_before_the_relay_starts_it_relays_through_the_new_one() {
+        let target = echo_node().await;
+        let old = fake::anchor_to(target.addr.clone(), Arc::new(Mutex::new(Vec::new()))).await;
+        let new = fake::anchor_to(target.addr.clone(), Arc::new(Mutex::new(Vec::new()))).await;
+        let dialer = Dialer::new(fake::temp_identity("device"));
+        dialer.relay_through(anchor_of(&old));
+        let (hole, _) = fake::black_hole().await;
+        let fail_over = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            dialer.relay_through(anchor_of(&new));
+        };
+        let (s, _) = tokio::join!(dialer.dial(&hole, &target.fingerprint, Proto::H2), fail_over);
+        let mut s = s.expect("relayed through the new anchor");
+        assert_eq!(read_line(&mut s).await, "h2");
+        assert_eq!(old.connections.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(new.connections.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(dialer.way(&target.fingerprint), Some(Way::Relayed));
+    }
+
+    #[tokio::test]
+    async fn when_the_anchor_changes_while_relaying_through_the_old_one_it_relays_through_the_new_one() {
+        let target = echo_node().await;
+        let old = fake::anchor_to(target.addr.clone(), Arc::new(Mutex::new(Vec::new()))).await;
+        let new = fake::anchor_to(target.addr.clone(), Arc::new(Mutex::new(Vec::new()))).await;
+        // The old anchor is slow to answer, so the switch comes mid-Relay.
+        let slow_old = Anchor { addr: fake::slow(old.addr.clone(), Duration::from_millis(600)).await, fingerprint: old.fingerprint.clone() };
+        let dialer = Dialer::new(fake::temp_identity("device"));
+        dialer.relay_through(Some(slow_old));
+        let (hole, _) = fake::black_hole().await;
+        let fail_over = async {
+            tokio::time::sleep(Duration::from_millis(1300)).await;
+            dialer.relay_through(anchor_of(&new));
+        };
+        let (s, _) = tokio::join!(dialer.dial(&hole, &target.fingerprint, Proto::H2), fail_over);
+        let mut s = s.expect("relayed through the new anchor");
+        assert_eq!(read_line(&mut s).await, "h2");
+        assert_eq!(new.connections.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(dialer.way(&target.fingerprint), Some(Way::Relayed));
     }
 
     #[tokio::test]
