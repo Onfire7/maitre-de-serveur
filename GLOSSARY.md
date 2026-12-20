@@ -98,6 +98,14 @@ _Avoid_: Dedicated, locked
 The one Space new Service volumes go to unless the user picks another. A Fleet with no Default Space cannot install Services.
 _Avoid_: Primary, main storage
 
+**Scratch Space**:
+The one Space, with no protection, that Services' scratch volumes go to unless the user picks another, on every Node with a Drive in it. A Fleet may have none; scratch volumes then go to the Default Space (decision 335).
+_Avoid_: Cache space, temp space, tmp
+
+**Scratch volume**:
+A Service volume the Catalog marks as holding data the Service can make again: a cache, kept between starts, or temporary, emptied every time the Service starts. A move to another Node leaves it behind.
+_Avoid_: Temp volume, ephemeral volume
+
 **Parity Drive**:
 A Drive on a Node dedicated to SnapRAID parity for the Spaces on that Node's other Drives that have a Parity Level. Excluded from all Spaces (ADR 0009).
 _Avoid_: Parity disk, backup drive

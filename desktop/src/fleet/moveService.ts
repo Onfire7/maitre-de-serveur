@@ -15,6 +15,7 @@ import type { KnownNode } from "@/state";
 import { transportFor, type Target } from "@/transport";
 import { controlService, needComponents, node, removeService, services, targetFor } from "./actions";
 import type { FleetService, FleetSnapshot } from "./useFleet";
+import { isScratch, scratchSpaceOn } from "@/scratch";
 
 export interface VolumePlan {
   volume: string;
@@ -24,6 +25,9 @@ export interface VolumePlan {
   picked: boolean;
   /** Its folder is copied to the new Node (then removed from the old). */
   copy: boolean;
+  /** A scratch volume (decision 335): it starts empty on the new Node, and
+   * the old Node deletes its folder. */
+  leftBehind?: boolean;
 }
 
 export interface MovePlan {
@@ -50,6 +54,9 @@ export function planMove(snap: FleetSnapshot | undefined, s: FleetService, toNod
   const target = snap?.nodes.find((n) => n.nodeId === toNodeId)?.name ?? "that Node";
   const from = snap?.nodes.find((n) => n.nodeId === s.spec.nodeId)?.name ?? "its Node";
   const def = spaces.find((sp) => sp.defaultForNew && own.has(sp.spaceId))?.spaceId;
+  // Decision 335: where scratch volumes go on the new Node, as its own
+  // install would place them.
+  const scratch = scratchSpaceOn(spaces, ownSpacesOn(snap, toNodeId))?.spaceId;
   const plan: MovePlan = { volumes: [], blockers: [], warnings: [] };
 
   for (const v of s.spec.volumes) {
@@ -59,6 +66,13 @@ export function planMove(snap: FleetSnapshot | undefined, s: FleetService, toNod
       if (!reach.has(fromSpace)) plan.blockers.push(`${v.name} uses the folder ${folder} in ${name(fromSpace)}, which ${target} cannot reach. Point it at a folder ${target} can reach in Storage first.`);
       else if (!spans(fromSpace)) plan.warnings.push(`${v.name} uses the folder ${folder} in ${name(fromSpace)}. ${name(fromSpace)} is not shared between Nodes, so on ${target} that folder holds ${target}'s own files, not ${from}'s.`);
       plan.volumes.push({ volume: v.name, fromSpace, toSpace: fromSpace, picked: true, copy: false });
+      continue;
+    }
+    if (isScratch(v)) {
+      // The Service can make these files again, so nothing is copied.
+      const toSpace = choice[v.name] ?? scratch ?? def ?? [...own][0] ?? "";
+      if (!toSpace) plan.blockers.push(`${target} has no Drive in a Storage Space for ${v.name}.`);
+      plan.volumes.push({ volume: v.name, fromSpace, toSpace, picked: false, copy: false, leftBehind: true });
       continue;
     }
     const toSpace = choice[v.name] ?? (own.has(fromSpace) ? fromSpace : (def ?? [...own][0] ?? ""));
@@ -86,10 +100,11 @@ export interface Step {
 
 export function stepsFor(s: FleetService, plan: MovePlan, fromName: string, toName: string, running: boolean): Step[] {
   const copies = plan.volumes.filter((v) => v.copy);
+  const left = plan.volumes.filter((v) => v.leftBehind);
   return [
     { id: "stop", label: `Turn off ${s.spec.name}`, state: running ? "todo" : "skipped" },
     { id: "copy", label: copies.length ? `Move ${copies.map((v) => v.volume).join(", ")} to ${toName}` : "No data to move", state: copies.length ? "todo" : "skipped" },
-    { id: "remove", label: `Remove it from ${fromName}, keeping its data`, state: "todo" },
+    { id: "remove", label: left.length ? `Remove it from ${fromName}, keeping its data except ${left.map((v) => v.volume).join(", ")}, which ${left.length === 1 ? "starts" : "start"} empty on ${toName}` : `Remove it from ${fromName}, keeping its data`, state: "todo" },
     { id: "wait", label: `Wait for ${toName} to hear of it`, state: "todo" },
     { id: "install", label: `Install it on ${toName}`, state: "todo" },
     { id: "start", label: running ? "Start it" : "Leave it off, as it was", state: "todo" },
@@ -199,7 +214,9 @@ export async function moveService(
     }
     step = "remove";
     set("remove", { state: "doing" });
-    await removeService(from, name, false);
+    // Scratch volumes stay behind and are deleted here (decision 335): from
+    // now on a move that fails puts the Service back with them empty.
+    await removeService(from, name, false, plan.volumes.some((v) => v.leftBehind));
     removed = true;
     set("remove", { state: "done" });
     step = "wait";

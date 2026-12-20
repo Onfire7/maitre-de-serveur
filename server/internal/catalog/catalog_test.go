@@ -300,3 +300,45 @@ func TestABadShellIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A volume says its data can be made again (decision 335): the kind reaches
+// the Service and the index the Console bundles, and anything else is refused.
+func TestScratchVolumesAreDeclaredAndCarriedToTheService(t *testing.T) {
+	pin := "@sha256:" + repeat("a", 64)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "manifest.yaml"), []byte("id: xy\nname: X\nsummary: s\nexposure: private\nimage: docker.io/x/x:1"+pin+"\nvolumes:\n  - name: data\n    path: /data\n  - name: store\n    path: /nix\n    scratch: cache\n  - name: tmp\n    path: /tmp\n    scratch: temporary\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "xy.container"), []byte("[Container]\nVolume={{ .Volumes.data }}:/data\nVolume={{ .Volumes.store }}:/nix\nVolume={{ .Volumes.tmp }}:/tmp\n"), 0o644)
+	m, err := catalog.LoadEntry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, v := range catalog.SpecFor(m, "", nil, "").GetVolumes() {
+		got[v.GetName()] = v.GetScratch()
+	}
+	if got["data"] != "" || got["store"] != catalog.ScratchCache || got["tmp"] != catalog.ScratchTemporary {
+		t.Fatalf("the Service's volumes are %v", got)
+	}
+	raw, _ := json.Marshal(&catalog.Index{Format: 1, Entries: []catalog.Manifest{*m}})
+	back, err := catalog.ParseIndex(raw)
+	if err != nil || back.Entries[0].Volumes[1].Scratch != catalog.ScratchCache || back.Entries[0].Volumes[0].Scratch != "" {
+		t.Fatalf("round trip: %v %+v", err, back.Entries[0].Volumes)
+	}
+
+	entry := func(v catalog.Volume) catalog.Manifest {
+		return catalog.Manifest{ID: "xy", Name: "X", Summary: "s", Image: "docker.io/x/x:1" + pin, Exposure: "remote",
+			Quadlet: "[Container]\nVolume={{ .Volumes.data }}:/data\n", Volumes: []catalog.Volume{v}}
+	}
+	good := entry(catalog.Volume{Name: "data", Path: "/data", Scratch: catalog.ScratchTemporary})
+	if err := good.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, v := range map[string]catalog.Volume{
+		"an unknown kind":         {Name: "data", Path: "/data", Scratch: "true"},
+		"a shared scratch volume": {Name: "data", Path: "/data", Scratch: catalog.ScratchCache, Shared: true},
+	} {
+		if bad := entry(v); bad.Validate() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

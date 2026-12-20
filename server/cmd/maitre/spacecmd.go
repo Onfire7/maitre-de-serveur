@@ -35,6 +35,7 @@ func runSpace(args []string) error {
 	span := fs.Bool("span", false, "create: one Pool across Nodes")
 	exclusive := fs.Bool("exclusive", false, "create: member Drives serve this Space only")
 	def := fs.Bool("default", false, "create: new Service volumes land here")
+	scratch := fs.Bool("scratch", false, "create: the Fleet's Scratch Space, where Services' scratch volumes land (no protection, not with -span)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -70,6 +71,9 @@ func runSpace(args []string) error {
 			if s.GetDefaultForNew() {
 				flags = append(flags, "default")
 			}
+			if s.GetScratchForNew() {
+				flags = append(flags, "scratch")
+			}
 			if s.GetSpanNodes() {
 				flags = append(flags, "spans")
 			}
@@ -92,7 +96,7 @@ func runSpace(args []string) error {
 				req = append(req, t)
 			}
 		}
-		s := &maitrev1.Space{SpaceId: *id, Name: *name, Placement: *placement, RequireTags: req, SpanNodes: *span, Exclusive: *exclusive, DefaultForNew: *def, CreatedUnixMs: time.Now().UnixMilli()}
+		s := &maitrev1.Space{SpaceId: *id, Name: *name, Placement: *placement, RequireTags: req, SpanNodes: *span, Exclusive: *exclusive, DefaultForNew: *def, ScratchForNew: *scratch, CreatedUnixMs: time.Now().UnixMilli()}
 		if err := storage.ValidateSpace(s); err != nil {
 			return err
 		}

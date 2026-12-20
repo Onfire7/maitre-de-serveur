@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { clone, create } from "@bufbuild/protobuf";
 import { ServiceMountSchema, ServiceSpecSchema, SetupSchema, type Device, type ServiceSpec, type Setup } from "@/gen/maitre/v1/service_pb";
 import { FoldersEditor, defaultFolders, type Folders } from "@/files/FoldersEditor";
+import { scratchSpaceOn } from "@/scratch";
 import { folderSource, ownSpacesOn, spacesOn } from "@/files/sources";
 import { cn } from "@/lib/utils";
 import bundledCatalog from "@/catalog/index.json";
@@ -341,7 +342,10 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
   // A Service's own folders only in Spaces with a Drive on its Node (208).
   const ownHere = ownSpacesOn(snap, effNode);
   const fallback = ownHere.find((s) => s.defaultForNew)?.spaceId ?? ownHere[0]?.spaceId ?? "";
-  const eff = folders ?? (entry ? defaultFolders(entry.volumes, here, fallback) : { volumeSpaces: {}, volumeFolders: {}, mounts: [] });
+  // Decision 335: scratch volumes start in the Scratch Space, when this
+  // Node has a Drive in it.
+  const scratchHere = scratchSpaceOn(spaces, ownHere);
+  const eff = folders ?? (entry ? defaultFolders(entry.volumes, here, fallback, scratchHere?.spaceId) : { volumeSpaces: {}, volumeFolders: {}, mounts: [] });
   useEffect(() => setFolders(null), [entry?.id, effNode]);
   return (
     <Sheet
@@ -390,7 +394,7 @@ function InstallSheet({ entry, snap, onClose, onInstall, devices, target }: { en
                 {spaces.length === 0 ? (
                   <p className="text-sm text-destructive">No Storage Space exists yet; create one on the Storage page first.</p>
                 ) : (
-                  <FoldersEditor volumes={entry.volumes} spaces={here} ownSpaces={ownHere} value={eff} onChange={setFolders} source={(sp) => folderSource(snap, effNode, sp)} serviceName={effName} />
+                  <FoldersEditor volumes={entry.volumes} spaces={here} ownSpaces={ownHere} scratch={scratchHere} value={eff} onChange={setFolders} source={(sp) => folderSource(snap, effNode, sp)} serviceName={effName} />
                 )}
               </div>
               <details className="group rounded-lg border" open={!!entry.settings?.length}>

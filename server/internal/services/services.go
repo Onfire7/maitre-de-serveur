@@ -91,6 +91,10 @@ type Config struct {
 	// DefaultSpace returns the id of the Space new volumes land in, or "" when
 	// the Fleet has none marked (install then fails with a clear message).
 	DefaultSpace func(ctx context.Context) string
+	// ScratchSpace returns the id of the Fleet's Scratch Space when this
+	// Node has a Drive in it, or "" (decision 335): a scratch volume with
+	// no Space chosen lands there, and in the default Space otherwise.
+	ScratchSpace func(ctx context.Context) string
 	// HostPortBase..HostPortBase+9999 are loopback ports the agent assigns to
 	// Services' web ports for Caddy and health checks.
 	HostPortBase int
@@ -257,8 +261,20 @@ func (m *Manager) Install(ctx context.Context, in *maitrev1.ServiceSpec) (*maitr
 	if spec.VolumeSpaces == nil {
 		spec.VolumeSpaces = map[string]string{}
 	}
+	if err := checkScratch(spec.GetVolumes()); err != nil {
+		return nil, err
+	}
 	for _, v := range spec.GetVolumes() {
 		if spec.VolumeSpaces[v.GetName()] == "" {
+			// Decision 335: data the Service can make again goes where
+			// nothing copies or scans it, when this Node has such a place.
+			// Decided here so the CLI and the Console agree.
+			if isScratch(v) && m.cfg.ScratchSpace != nil {
+				if id := m.cfg.ScratchSpace(ctx); id != "" {
+					spec.VolumeSpaces[v.GetName()] = id
+					continue
+				}
+			}
 			def := ""
 			if m.cfg.DefaultSpace != nil {
 				def = m.cfg.DefaultSpace(ctx)
@@ -470,6 +486,14 @@ func (m *Manager) apply(ctx context.Context, spec *maitrev1.ServiceSpec) error {
 			_ = os.Remove(filepath.Join(m.cfg.UnitsDir, name))
 		}
 	}
+	// A Service whose last temporary volume now points at a picked folder
+	// must not keep the unit that emptied its old one.
+	if tu := temporaryUnit(spec.GetName()); set[tu] == "" {
+		if _, err := os.Stat(m.unitPath(tu)); err == nil {
+			_, _ = m.run.Run(ctx, "systemctl", "disable", tu)
+			_ = os.Remove(m.unitPath(tu))
+		}
+	}
 	if _, err := m.run.Run(ctx, "systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("daemon-reload: %w", err)
 	}
@@ -519,7 +543,7 @@ func (m *Manager) RepairUnits(ctx context.Context) {
 // .image and .build; a .target in its directory is silently ignored, and
 // "Unit <name>.target not found" was every multi-container Service's start.
 func isSystemdUnit(name string) bool {
-	return strings.HasSuffix(name, ".target")
+	return strings.HasSuffix(name, ".target") || strings.HasSuffix(name, ".service")
 }
 
 // unitPath is where a Service's unit file lives on this Node.
@@ -1021,11 +1045,16 @@ func (m *Manager) Control(ctx context.Context, req *maitrev1.ControlServiceReque
 		if _, err := m.run.Run(ctx, "systemctl", "daemon-reload"); err != nil {
 			return nil, err
 		}
-		if req.GetDeleteData() && m.cfg.PoolsDir != "" {
-			// Every volume, on whichever Space's Pool it lives.
+		if (req.GetDeleteData() || req.GetDeleteScratch()) && m.cfg.PoolsDir != "" {
+			// Every volume, on whichever Space's Pool it lives; or, for
+			// a Service moving to another Node, only the scratch volumes
+			// it leaves behind (decision 335).
 			for _, v := range spec.GetVolumes() {
 				if _, picked := spec.GetVolumeFolders()[v.GetName()]; picked {
 					continue // a folder the user picked is never deleted (174)
+				}
+				if !req.GetDeleteData() && !isScratch(v) {
+					continue
 				}
 				base := filepath.Join(m.cfg.PoolsDir, spec.GetVolumeSpaces()[v.GetName()])
 				if err := os.RemoveAll(filepath.Join(base, layout.VolumeDir(spec.GetName(), v.GetName()))); err != nil {

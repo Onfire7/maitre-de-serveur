@@ -70,8 +70,17 @@ func ValidateSpace(b *maitrev1.Space) error {
 		return errors.New("a Space keeps 1, 2 or 3 copies")
 	case b.GetMirrored() && b.GetParityLevel() > 0:
 		return errors.New("a Mirrored Space has no Parity Level; its Drives already survive a failed disk")
+	case b.GetScratchForNew() && !Unprotected(b):
+		return errors.New("the Scratch Space holds files a Service can make again, so it has no Parity Level, one copy and plain Drives, and does not span Nodes")
 	}
 	return nil
+}
+
+// Unprotected says whether a Space can be the Scratch Space (decision 335):
+// nothing copies, scans or mirrors its files, and they stay on the Node
+// that wrote them.
+func Unprotected(b *maitrev1.Space) bool {
+	return b.GetParityLevel() == 0 && Copies(b) == 1 && !b.GetMirrored() && !b.GetSpanNodes()
 }
 
 // Copies is how many Drives must hold each of a Space's files: at least 1.
@@ -193,6 +202,43 @@ func DefaultSpace(spaces []*maitrev1.Space) *maitrev1.Space {
 		}
 	}
 	return best
+}
+
+// ScratchSpace returns the Space a Service's scratch volumes land in
+// (decision 335), or nil when the Fleet has none marked. A marked Space
+// that has since gained protection does not count: ValidateSpace refuses
+// such a record, but a Node that does not know the mark could have written
+// one.
+func ScratchSpace(spaces []*maitrev1.Space) *maitrev1.Space {
+	var best *maitrev1.Space
+	for _, b := range spaces {
+		if b.GetScratchForNew() && Unprotected(b) && (best == nil || b.GetCreatedUnixMs() > best.GetCreatedUnixMs()) {
+			best = b
+		}
+	}
+	return best
+}
+
+// ScratchSpaceOn is the id of the Scratch Space when the Node has a Drive
+// in it, or "": a Service's own folders stay on its Node's Drives, so a
+// Scratch Space made of another Node's Drives is of no use to this one.
+// spaces must be sorted as Spaces sorts them (SpacesOf needs it).
+func ScratchSpaceOn(spaces []*maitrev1.Space, drives []*maitrev1.DriveRecord, nodeID string) string {
+	b := ScratchSpace(spaces)
+	if b == nil {
+		return ""
+	}
+	for _, d := range drives {
+		if d.GetNodeId() != nodeID {
+			continue
+		}
+		for _, id := range SpacesOf(d, spaces) {
+			if id == b.GetSpaceId() {
+				return id
+			}
+		}
+	}
+	return ""
 }
 
 // LocalBranches groups this Node's mounted Drives' Space folders by Space: the

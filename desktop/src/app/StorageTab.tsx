@@ -32,7 +32,8 @@ import { targetFor } from "@/fleet/actions";
 import { currentRecord, putSigned } from "@/fleet/sign";
 import type { ConsoleState } from "@/state";
 import { nextOwnerId } from "@/fleet/owners";
-import { spacesOf } from "@/spaces";
+import { defaultSpace, spacesOf } from "@/spaces";
+import { isScratch, notScratchBecause, protectionOf, scratchSpace, unprotected } from "@/scratch";
 import { useRoute } from "./routes";
 // ADR 0009: a Space's protection on its card and the Parity Drive switch
 // on each Drive row; the Protection tab has the rest.
@@ -101,6 +102,38 @@ export function StorageTab({ snap, state }: { snap: FleetSnapshot | undefined; s
       toast.error(String((e as Error).message ?? e));
     }
   };
+  // Decision 335: one Space is the Scratch Space, or none; it can be turned off again.
+  const makeScratch = async (s: Space, on: boolean) => {
+    try {
+      if (on) for (const other of spaces.filter((o) => o.scratchForNew && o.spaceId !== s.spaceId)) await put(create(SpaceSchema, { ...other, scratchForNew: false }));
+      await put(create(SpaceSchema, { ...s, scratchForNew: on }));
+      toast.success(on ? `Scratch volumes go to ${s.name}` : `${s.name} is no longer the Scratch Space`);
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    }
+  };
+  // Offered once a Service has scratch volumes and they would land in a
+  // protected default Space: a Space is a folder on its Drives, so one on
+  // the default Space's Drives costs no Drive.
+  const def = defaultSpace(spaces);
+  const wantScratch = (snap?.specs ?? []).filter((spec) => spec.volumes.some(isScratch)).map((spec) => spec.name);
+  const offerScratch = !!def && !scratchSpace(spaces) && wantScratch.length > 0 && protectionOf(def) !== "no protection";
+  const createScratch = async () => {
+    if (!def) return;
+    const ids = new Set(spaces.map((x) => x.spaceId));
+    const names = new Set(spaces.map((x) => x.name));
+    let n = 1;
+    while (ids.has(n === 1 ? "scratch" : `scratch-${n}`) || names.has(n === 1 ? "Scratch" : `Scratch ${n}`)) n++;
+    // An exclusive Space keeps its Drives to itself and a Mirrored one has
+    // Drives a plain Space cannot take, so there it takes every plain Drive.
+    const same = !def.exclusive && !def.mirrored;
+    try {
+      await put(create(SpaceSchema, { spaceId: n === 1 ? "scratch" : `scratch-${n}`, name: n === 1 ? "Scratch" : `Scratch ${n}`, placement: "local_first", requireTags: same ? def.requireTags : [], nodeIds: same ? def.nodeIds : [], spanNodes: false, exclusive: false, scratchForNew: true, parityLevel: 0, copies: 1, priority: 0, createdUnixMs: BigInt(Date.now()) }));
+      toast.success("Scratch created", { description: "Each Service's Storage shows which of its volumes can move there." });
+    } catch (e) {
+      toast.error(String((e as Error).message ?? e));
+    }
+  };
   /** Member Drives grouped by Node, Nodes by letter, Drives by name. */
   const byNode = (ds: DriveRecord[]): [string, DriveRecord[]][] => {
     const m = new Map<string, DriveRecord[]>();
@@ -157,6 +190,19 @@ export function StorageTab({ snap, state }: { snap: FleetSnapshot | undefined; s
           </div>
         )}
         {spaces.length > 0 && !spaces.some((s) => s.defaultForNew) && <p className="rounded-lg border border-status-attention/60 bg-status-attention/10 p-3 text-sm">No Space is marked as the default for new volumes; installing a Service will fail until one is.</p>}
+        {offerScratch && def && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">Create a Scratch Space</div>
+              <div className="text-muted-foreground">
+                {wantScratch.join(", ")} {wantScratch.length === 1 ? "keeps" : "keep"} files that can be made again, such as caches and temporary files. With no Scratch Space they sit in {def.name} ({protectionOf(def)}), where every change is protected like app data. "Scratch" uses {def.exclusive || def.mirrored ? "every plain Drive" : `the same Drives as ${def.name}`} with no protection. Or turn Scratch on for a Space below that has none.
+              </div>
+            </div>
+            <Button variant="outline" onClick={createScratch}>
+              Create Scratch
+            </Button>
+          </div>
+        )}
         <ul className="space-y-2">
           {listed.map((s) => {
             const cap = capacity(s);
@@ -224,10 +270,18 @@ export function StorageTab({ snap, state }: { snap: FleetSnapshot | undefined; s
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <label className="flex items-center gap-1.5">
-                          <Switch checked={s.spanNodes} onCheckedChange={(v) => tryPut(create(SpaceSchema, { ...s, spanNodes: v }))} /> Spans Nodes
+                          <Switch checked={s.scratchForNew} disabled={!s.scratchForNew && !unprotected(s)} onCheckedChange={(v) => makeScratch(s, v)} aria-label={`${s.name} is the Scratch Space`} /> Scratch
                         </label>
                       </TooltipTrigger>
-                      <TooltipContent className="max-w-xs">On: one Pool across every Node with a Drive of this Space, shared over the network, so every Node sees the same files. Off: each Node has its own Pool of its own Drives.</TooltipContent>
+                      <TooltipContent className="max-w-xs">{(!s.scratchForNew && notScratchBecause(s)) || "On: Services keep the files they can make again here, such as caches and temporary files, where nothing copies them or covers them with parity. One Space is the Scratch Space."}</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <label className="flex items-center gap-1.5">
+                          <Switch checked={s.spanNodes} disabled={s.scratchForNew && !s.spanNodes} onCheckedChange={(v) => tryPut(create(SpaceSchema, { ...s, spanNodes: v }))} /> Spans Nodes
+                        </label>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs">{s.scratchForNew && !s.spanNodes ? `${s.name} is the Scratch Space, which stays on each Node's own Drives. ` : ""}On: one Pool across every Node with a Drive of this Space, shared over the network, so every Node sees the same files. Off: each Node has its own Pool of its own Drives.</TooltipContent>
                     </Tooltip>
                     <label className="flex items-center gap-1.5">
                       New files go to

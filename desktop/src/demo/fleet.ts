@@ -29,6 +29,7 @@ import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
 import { JobPhaseSchema, type Entry, type Job, type MoveRequest } from "@/gen/maitre/v1/files_pb";
 import { TailscaleConfigSchema } from "@/gen/maitre/v1/tailscale_pb";
 import bundledCatalog from "@/catalog/index.json";
+import { isScratch, scratchSpace, unprotected } from "@/scratch";
 
 export const NODE_A = "a1".repeat(32);
 export const NODE_B = "b2".repeat(32);
@@ -380,7 +381,7 @@ function idle(image: string, digest: string): UpdateStatus {
   } as UpdateStatus;
 }
 
-const catalogEntries = (bundledCatalog as { entries: { id: string; name: string; image: string; quadlet: string; exposure?: string; infrastructure?: boolean; host_ports?: string[]; web?: { port: number; path?: string }; health?: { http?: string }; volumes?: { name: string; path: string; size?: string; shared?: boolean }[] }[] }).entries;
+const catalogEntries = (bundledCatalog as { entries: { id: string; name: string; image: string; quadlet: string; exposure?: string; infrastructure?: boolean; host_ports?: string[]; web?: { port: number; path?: string }; health?: { http?: string }; volumes?: { name: string; path: string; size?: string; shared?: boolean; scratch?: string }[] }[] }).entries;
 
 type SpecInit = Exclude<MessageInitShape<typeof ServiceSpecSchema>, ServiceSpec>;
 
@@ -404,7 +405,7 @@ function specFromCatalog(id: string, name: string, nodeId: string, webHostPort: 
     webPath: e.web?.path ?? "/",
     healthHttp: e.health?.http ?? "",
     pages: e.web ? [{ name: "web", port: e.web.port, path: e.web.path ?? "/", healthHttp: e.health?.http ?? "", hostPort: webHostPort }] : [],
-    volumes: (e.volumes ?? []).map((v) => ({ name: v.name, path: v.path, size: v.size ?? "", shared: !!v.shared })),
+    volumes: (e.volumes ?? []).map((v) => ({ name: v.name, path: v.path, size: v.size ?? "", shared: !!v.shared, scratch: v.scratch ?? "" })),
     // Shared volumes point at the top of their Space (decision 175).
     volumeFolders: Object.fromEntries((e.volumes ?? []).filter((v) => v.shared).map((v) => [v.name, ""])),
     hostPorts: e.host_ports ?? [],
@@ -678,6 +679,11 @@ export class DemoFleet {
     const old = this.records.find((x) => x.kind === r.kind && x.id === r.id);
     // Decision 189's replay rule; the demo checks no signature.
     if (old && r.signedUnixMs && r.signedUnixMs <= old.signedUnixMs) throw new Error(`this change to ${r.kind} ${r.id} was signed before the version it would replace`);
+    // What a Node refuses (storage.ValidateSpace), before anything changes.
+    if (r.kind === "space" && !r.deleted && r.body) {
+      const sp = fromBinary(SpaceSchema, r.body);
+      if (sp.scratchForNew && !unprotected(sp)) throw new Error("the Scratch Space holds files a Service can make again, so it has no Parity Level, one copy and plain Drives, and does not span Nodes");
+    }
     const owner = old?.ownerNodeId ?? NODE_A;
     const rec = this.rec(r.kind, r.id, owner, r.deleted ? new Uint8Array() : (r.body ?? new Uint8Array()), !!r.deleted, r.signedUnixMs);
     this.records = [...this.records.filter((x) => !(x.kind === r.kind && x.id === r.id)), rec];
@@ -960,7 +966,9 @@ export class DemoFleet {
     let n = 10;
     while (used.has(`10.90.0.${n}`)) n++;
     const full = create(ServiceSpecSchema, { ...spec, $typeName: undefined, nodeId, createdUnixMs: BigInt(this.now), pages, webHostPort: pages[0]?.hostPort ?? 0, address: spec.address || `10.90.0.${n}` } as unknown as SpecInit);
-    for (const v of full.volumes) if (!full.volumeSpaces[v.name]) full.volumeSpaces[v.name] = def.spaceId;
+    // Decision 335: scratch volumes go to the Scratch Space when there is one.
+    const scratch = scratchSpace(this.spaces);
+    for (const v of full.volumes) if (!full.volumeSpaces[v.name]) full.volumeSpaces[v.name] = (isScratch(v) && scratch?.spaceId) || def.spaceId;
     const s = this.service(full, ServiceStatus_State.STARTING, { readyAt: this.tickCount + 8, message: "pulling image" });
     this.services.push(s);
     this.rebuildRecords();

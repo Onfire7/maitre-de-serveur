@@ -28,6 +28,7 @@ import { spacesOf } from "@/spaces";
 import { useRoute } from "./routes";
 import { FoldersEditor, type Folders } from "@/files/FoldersEditor";
 import { folderSource, ownSpacesOn } from "@/files/sources";
+import { scratchSpaceOn } from "@/scratch";
 import { acmeEmail, domainOver, domainsOf, fleetDomain, fleetDomainNames } from "@/fleet/domain";
 
 export type SheetKind = "ports" | "grants";
@@ -440,6 +441,8 @@ export function StorageEditor({ service, target, snap }: { service: FleetService
   const here = spaces.filter((sp) => sp.spanNodes || (snap?.drives ?? []).some((d) => d.nodeId === service.spec.nodeId && spacesOf(d, spaces).includes(sp.spaceId)));
   // Its own folders move only to Spaces with a Drive on its Node (208).
   const ownHere = ownSpacesOn(snap, service.spec.nodeId);
+  // Decision 335: where this Node keeps files a Service can make again.
+  const scratchHere = scratchSpaceOn(spaces, ownHere);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [moving, setMoving] = useState<string | null>(null);
   // Each volume's move job, followed until it ends (decision 207): a move
@@ -490,8 +493,8 @@ export function StorageEditor({ service, target, snap }: { service: FleetService
       setSaving(false);
     }
   }
-  async function move(volume: string) {
-    const to = picked[volume];
+  async function move(volume: string, toSpace?: string) {
+    const to = toSpace ?? picked[volume];
     if (!to || !target) return;
     setMoving(volume);
     try {
@@ -513,6 +516,8 @@ export function StorageEditor({ service, target, snap }: { service: FleetService
           <FoldersEditor volumes={service.spec.volumes} spaces={here} value={folders} onChange={setFolders} source={(sp) => folderSource(snap, service.spec.nodeId, sp)}
             serviceName={service.spec.name}
             lockOwnSpace
+            scratch={scratchHere}
+            onMoveToScratch={scratchHere && !service.nodeUnreachable && moving === null ? (v) => !jobs[v] && move(v, scratchHere.spaceId) : undefined}
             onOpen={(at) => files({ service: service.spec.name, folder: "volume" in at ? at.volume : `mount:${at.mount}` })}
             ownExtra={(v) => {
               // An own folder changes Space by moving its data (MoveVolume).
@@ -547,6 +552,7 @@ export function StorageEditor({ service, target, snap }: { service: FleetService
                         .map((sp) => (
                           <SelectItem key={sp.spaceId} value={sp.spaceId}>
                             Move the data to {sp.name}
+                            {scratchHere?.spaceId === sp.spaceId ? " (Scratch Space)" : ""}
                           </SelectItem>
                         ))}
                     </SelectContent>
