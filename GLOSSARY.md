@@ -114,8 +114,8 @@ _Avoid_: Parity disk, backup drive
 A Space option (Off, 1, 2): how many failed Drives on one Node its files survive, from that Node's Parity Drives. Updated on a schedule, so recent changes are not yet covered.
 _Avoid_: RAID level, redundancy
 
+**Copies**:
 A Space option (1, 2, 3, no more than its Drives on separate disks): the minimum number of Drives holding each of its files. The agent copies a file soon after it changes and checks every file hourly.
-A Space option (1, 2, 3): the minimum number of Drives holding each of its files, kept by a pass the agent runs.
 _Avoid_: Replicas, mirrors, duplicates
 
 **Mirrored Drive**:

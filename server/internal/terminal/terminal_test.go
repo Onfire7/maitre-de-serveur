@@ -43,6 +43,9 @@ type env struct {
 
 	podman   string
 	launcher terminal.Launcher
+	// run, if set, runs the endpoint's commands instead of running them
+	// for real.
+	run func(ctx context.Context, name string, args ...string) (string, error)
 }
 
 // put records a Service as the Node knows it.
@@ -132,6 +135,7 @@ func serveAgent(t *testing.T, e env) env {
 		Podman:   e.podman,
 		Launcher: e.launcher,
 		Dir:      e.dir,
+		Run:      e.run,
 	})
 	inner := h.Wrap(svcproxy.Header, svcproxy.Handler(e.st, http.NotFoundHandler()))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -350,6 +354,37 @@ func TestAServiceThatIsNotRunningHasNoTerminal(t *testing.T) {
 	x := s.next().GetExit()
 	if x.GetReason() != maitrev1.TerminalExit_REASON_FAILED || !strings.Contains(x.GetMessage(), "not running") {
 		t.Fatalf("exit %v", x)
+	}
+}
+
+// A Service still starting or restarting, which a Terminal is now offered
+// for (#68), says so when its container is not up yet (#70).
+func TestAServiceStillStartingSaysItsContainerIsNotUpYet(t *testing.T) {
+	for _, c := range []struct{ show, want string }{
+		{"ActiveState=activating\nSubState=start-pre\n", "kuma is still starting, and its container is not up yet"},
+		{"ActiveState=activating\nSubState=auto-restart\n", "kuma is restarting, and its container is not up"},
+		{"ActiveState=inactive\nSubState=dead\n", "kuma is not running"},
+	} {
+		e := start(t, "kuma")
+		e.run = func(ctx context.Context, name string, args ...string) (string, error) {
+			if name == "systemctl" {
+				if args[0] != "show" || args[1] != "kuma.service" {
+					t.Errorf("systemctl %v", args)
+				}
+				return c.show, nil
+			}
+			return services.ExecRunner{}.Run(ctx, name, args...)
+		}
+		e = serveAgent(t, e)
+		s, _, err := open(t, e, "kuma", "laptop")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.start("kuma", 80, 24)
+		x := s.next().GetExit()
+		if x.GetReason() != maitrev1.TerminalExit_REASON_FAILED || !strings.HasPrefix(x.GetMessage(), c.want) {
+			t.Errorf("%q: exit %v", c.show, x)
+		}
 	}
 }
 

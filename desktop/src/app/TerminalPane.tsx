@@ -119,7 +119,7 @@ function TerminalPane({ terminal, shown, grants, onClose, onList }: { terminal: 
       )}
       {ended && info.phase !== "no-shell" && (
         <div role="status" className="flex shrink-0 items-center gap-3 border-t border-white/10 px-3 py-2 text-sm">
-          <span className="text-neutral-300">{info.phase === "exited" ? `The shell exited with code ${info.code}.` : info.message}</span>
+          <span className="text-neutral-300">{info.phase === "exited" ? info.message || `The shell exited with code ${info.code}.` : info.message}</span>
           <Button size="sm" variant="secondary" className="ml-auto" onClick={() => runAgain(key)}>
             <Play /> Run again
           </Button>
@@ -142,13 +142,14 @@ const time = (ms: bigint) => new Date(Number(ms)).toLocaleTimeString([], { hour:
 
 /**
  * The Node's record of a Terminal it holds, briefly (#8): who opened it,
- * when, and how it ended, "Opened by Laptop, 14:02, exit 0 at 14:05". A
- * Device the Node has no name for is named by its key's fingerprint.
+ * when, and how it ended, "Opened by Laptop, 14:02, exit 0 at 14:05", or
+ * "container stopped at 14:05" when that ended it (#70). A Device the Node
+ * has no name for is named by its key's fingerprint.
  */
 export function terminalState(t: HeldTerminal): string {
   const by = t.opened?.deviceName || t.opened?.device;
   const opened = by ? `Opened by ${by}, ${time(t.startedUnixMs)}` : `Opened ${time(t.startedUnixMs)}`;
-  return `${opened}, ${t.running ? "running" : `exit ${t.code} at ${time(t.endedUnixMs)}`}`;
+  return `${opened}, ${t.running ? "running" : `${t.containerStopped ? "container stopped" : `exit ${t.code}`} at ${time(t.endedUnixMs)}`}`;
 }
 
 /**

@@ -47,7 +47,8 @@ export interface SessionState {
   user: string;
   /** The shell's exit code, once exited. */
   code?: number;
-  /** Why, for no-shell and failed. */
+  /** Why, for no-shell and failed; for exited, set when something other
+   * than the shell ended it, such as its container stopping (#70). */
   message?: string;
 }
 
@@ -154,7 +155,7 @@ export class TerminalSession {
       case "exit": {
         const x = f.frame.value;
         if (x.reason === TerminalExit_Reason.NO_SHELL) this.set({ phase: "no-shell", message: x.message || "This container has no shell" });
-        else if (x.reason === TerminalExit_Reason.EXITED) this.set({ phase: "exited", code: x.code });
+        else if (x.reason === TerminalExit_Reason.EXITED) this.set({ phase: "exited", code: x.code, message: x.message || undefined });
         else this.set({ phase: "failed", message: x.message || "The Terminal could not start." });
       }
     }

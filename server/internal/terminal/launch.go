@@ -26,7 +26,7 @@ func HoldArgs(socket string, spec HoldSpec) []string {
 	w := winsize(spec.Size)
 	info, _ := proto.Marshal(spec.Info)
 	return append([]string{"terminal-hold", "--socket", socket, "--cols", strconv.Itoa(int(w.Cols)), "--rows", strconv.Itoa(int(w.Rows)),
-		"--info", base64.RawURLEncoding.EncodeToString(info), "--"}, spec.Argv...)
+		"--info", base64.RawURLEncoding.EncodeToString(info), "--container", spec.Container, "--"}, spec.Argv...)
 }
 
 // HoldMain is `maitre terminal-hold` (args after the subcommand): it holds
@@ -37,13 +37,14 @@ func HoldMain(args []string) error {
 	cols := fs.Uint("cols", 80, "columns")
 	rows := fs.Uint("rows", 24, "rows")
 	info := fs.String("info", "", "the Terminal, a maitre.v1.Terminal, protobuf in unpadded base64url")
+	container := fs.String("container", "", "the container argv execs into, asked about when the shell is killed")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *socket == "" || fs.NArg() == 0 {
-		return fmt.Errorf("usage: maitre terminal-hold --socket path [--cols n --rows n --info b64] -- argv...")
+		return fmt.Errorf("usage: maitre terminal-hold --socket path [--cols n --rows n --info b64 --container name] -- argv...")
 	}
-	spec := HoldSpec{Argv: fs.Args(), Size: &maitrev1.TerminalSize{Cols: uint32(*cols), Rows: uint32(*rows)}, Info: &maitrev1.Terminal{}}
+	spec := HoldSpec{Argv: fs.Args(), Size: &maitrev1.TerminalSize{Cols: uint32(*cols), Rows: uint32(*rows)}, Info: &maitrev1.Terminal{}, Container: *container}
 	if b, err := base64.RawURLEncoding.DecodeString(*info); err != nil || proto.Unmarshal(b, spec.Info) != nil {
 		return fmt.Errorf("terminal-hold: --info is not a Terminal")
 	}

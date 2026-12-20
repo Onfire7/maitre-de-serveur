@@ -244,10 +244,55 @@ func TestStoppingTheContainerEndsItsTerminals(t *testing.T) {
 	if out, err := exec.Command(e.podman, "stop", "kuma").CombinedOutput(); err != nil {
 		t.Fatalf("stop: %v %s", err, out)
 	}
-	if x := s.exit(); x.GetCode() != 128+9 {
+	x := s.exit()
+	if x.GetCode() != 128+9 {
 		t.Fatalf("exit %v", x)
 	}
+	// It says that is what ended it (#70).
+	if x.GetMessage() != terminal.ContainerStopped {
+		t.Fatalf("message %q", x.GetMessage())
+	}
 	_ = id
+}
+
+// A Terminal nobody was viewing when its container stopped, as in a
+// restart loop, is listed as ended by its container, and a later view is
+// told so (#70).
+func TestATerminalEndedByItsContainerIsListedAndReplayedSo(t *testing.T) {
+	e := start(t, "kuma")
+	e.container(t, "kuma", "", "bash")
+	s, id := opened(t, e, "kuma")
+	s.typ("echo up\n")
+	s.until("up")
+	s.c.CloseNow()
+	if out, err := exec.Command(e.podman, "stop", "kuma").CombinedOutput(); err != nil {
+		t.Fatalf("stop: %v %s", err, out)
+	}
+	eventually(t, "the Terminal is listed as finished", func() bool {
+		f := find(list(t, e, "kuma"), id)
+		return f != nil && !f.GetRunning()
+	})
+	if f := find(list(t, e, "kuma"), id); !f.GetContainerStopped() || f.GetCode() != 128+9 {
+		t.Fatalf("finished %v", f)
+	}
+	v, _ := reattached(t, e, "kuma", id)
+	if x := v.exit(); x.GetMessage() != terminal.ContainerStopped {
+		t.Fatalf("exit %v", x)
+	}
+}
+
+// A shell killed while its container runs on (Ctrl-C at its own prompt,
+// End, a kill from inside) is not said to have been ended by the
+// container (#70).
+func TestAShellKilledInARunningContainerIsNotBlamedOnTheContainer(t *testing.T) {
+	e := start(t, "kuma")
+	e.container(t, "kuma", "", "bash")
+	s, _ := opened(t, e, "kuma")
+	s.typ("kill -KILL $$\n")
+	x := s.exit()
+	if x.GetCode() != 128+9 || x.GetMessage() != "" {
+		t.Fatalf("exit %v", x)
+	}
 }
 
 // The agent restarting (an update, say) in the middle of a long command
