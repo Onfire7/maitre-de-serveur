@@ -3,6 +3,7 @@
 # mutual TLS, and both sides refuse unknown keys.
 set -euo pipefail
 MAITRE=${1:?path to maitre binary}
+source "$(dirname "$0")/lib.sh"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STATE=$(mktemp -d)
 trap 'kill ${NODE_PID:-} 2>/dev/null || true; rm -rf "$STATE"' EXIT
@@ -16,7 +17,7 @@ NODE_FP=$("$MAITRE" keygen --out "$STATE/node" | awk '/^identity/{print $2}')
 mkdir -p "$STATE/trusted" && cp "$STATE/rustdev/identity.pub" "$STATE/trusted/rustdev.pub"
 
 "$MAITRE" dev --listen "127.0.0.1:$PORT" 2>"$STATE/node.log" & NODE_PID=$!
-for _ in $(seq 1 50); do grep -q listening "$STATE/node.log" 2>/dev/null && break; sleep 0.1; done
+wait_listening "$STATE/node.log" $NODE_PID
 
 ( cd "$ROOT/desktop/src-tauri" && \
   MAITRE_TEST_NODE_ADDR="127.0.0.1:$PORT" MAITRE_TEST_NODE_FP="$NODE_FP" MAITRE_TEST_DEVICE_DIR="$STATE/rustdev" \

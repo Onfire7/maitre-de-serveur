@@ -5,6 +5,7 @@
 # accepts exactly the device that provisioned it.
 set -euo pipefail
 MAITRE=${1:?path to maitre binary}
+source "$(dirname "$0")/lib.sh"
 STATE=$(mktemp -d)
 trap 'kill ${INST_PID:-} ${AGENT_PID:-} 2>/dev/null || true; rm -rf "$STATE"' EXIT
 PORT=$(( 20000 + RANDOM % 20000 ))
@@ -12,7 +13,7 @@ PORT=$(( 20000 + RANDOM % 20000 ))
 "$MAITRE" installer --no-mdns --no-screen --no-reboot --image example.invalid/maitre:test \
   --state "$STATE/installer" --fake-install "$STATE/config" --listen "127.0.0.1:$PORT" \
   2>"$STATE/installer.log" & INST_PID=$!
-for _ in $(seq 1 50); do grep -q listening "$STATE/installer.log" 2>/dev/null && break; sleep 0.1; done
+wait_listening "$STATE/installer.log" $INST_PID
 
 "$MAITRE" provision --identity "$STATE/device" --addr "127.0.0.1:$PORT" \
   --fleet "Test Fleet" --name "node-one" --disk /dev/fake-ssd --yes | tee "$STATE/provision.log"
@@ -23,7 +24,7 @@ kill $INST_PID; wait $INST_PID 2>/dev/null || true
 test -f "$STATE/config/node/identity.key" && test -f "$STATE/config/fleet.db"
 
 "$MAITRE" agent --no-screen --state "$STATE/config" --no-mdns --listen "127.0.0.1:$PORT" 2>"$STATE/agent.log" & AGENT_PID=$!
-for _ in $(seq 1 50); do grep -q listening "$STATE/agent.log" 2>/dev/null && break; sleep 0.1; done
+wait_listening "$STATE/agent.log" $AGENT_PID
 
 mkdir -p "$STATE/device/trusted" && cp "$STATE/config/node/identity.pub" "$STATE/device/trusted/node.pub"
 "$MAITRE" info --identity "$STATE/device" --trust "$STATE/device/trusted" --addr "127.0.0.1:$PORT" | tee "$STATE/info.log"
