@@ -273,6 +273,7 @@ func runInfo(args []string) error {
 	rename := fs.String("rename", "", "give the Node this name instead")
 	hist := fs.Duration("history", 0, "print the Node's stored metrics over this long (e.g. 1h, 168h) instead: each series' step, latest average and peak")
 	series := fs.String("series", "", "with --history: comma-separated series or prefixes ending in / (default node/ and drive/)")
+	points := fs.Bool("points", false, "with --history: also print every point of each series, its time, average and peak, so a rise can be dated")
 	logs := fs.String("logs", "", "print the Node's logs from this source instead (\"agent\", \"pool\", \"caddy\", \"health\", \"panic\", \"kernel\", \"kernel-prev\", \"selinux\", \"selinux-prev\", \"system\", \"system-prev\"); --lines says how many")
 	logLines := fs.Uint("lines", 300, "with --logs: how many lines, at most 5000")
 	if err := fs.Parse(args); err != nil {
@@ -337,6 +338,15 @@ func runInfo(args []string) error {
 				}
 			}
 			fmt.Printf("%-34s step=%-6s points=%-4d with-data=%-4d last=%-12.2f peak=%.2f\n", s.GetName(), time.Duration(s.GetStepMs())*time.Millisecond, len(s.GetAvg()), n, last, peak)
+			if *points {
+				for i, a := range s.GetAvg() {
+					if math.IsNaN(a) {
+						continue
+					}
+					at := time.UnixMilli(s.GetStartUnixMs() + int64(i)*s.GetStepMs())
+					fmt.Printf("  %s  avg=%-14.2f max=%.2f\n", at.Format("2006-01-02 15:04:05"), a, s.GetMax()[i])
+				}
+			}
 		}
 		return nil
 	}
