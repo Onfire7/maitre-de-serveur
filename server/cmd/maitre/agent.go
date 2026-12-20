@@ -331,6 +331,19 @@ func runAgent(args []string) error {
 		}
 		return ""
 	}
+	// Decision 335: where a Service's scratch volumes land, when this Node
+	// has a Drive in the Fleet's Scratch Space.
+	scratchSpace := func(ctx context.Context) string {
+		spaces, err := storage.Spaces(ctx, st)
+		if err != nil {
+			return ""
+		}
+		drives, err := store.ListLive(ctx, st, storage.KindDrive, func() *maitrev1.DriveRecord { return &maitrev1.DriveRecord{} })
+		if err != nil {
+			return ""
+		}
+		return storage.ScratchSpaceOn(spaces, drives, id.Fingerprint())
+	}
 	// Built below, once its dependencies exist; the closures that follow
 	// are called long after that.
 	var mgr *services.Manager
@@ -563,7 +576,7 @@ func runAgent(args []string) error {
 		}
 		return 0
 	}
-	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, PublicHosts: dir.All, Forward: pmap.State,
+	mgr = services.New(services.Config{ImageStore: imageStoreDir, UnitsDir: *unitsDir, PoolsDir: *poolsDir, DefaultSpace: defaultSpace, ScratchSpace: scratchSpace, SpaceOwner: spaceOwner, Log: log, Remote: exposureStatus, AtHome: dir.HomeStatus, PublicHosts: dir.All, Forward: pmap.State,
 		DeviceSigned: policy.SignedByDevice, Authentic: policy.SignedBySelf, ValidateUnits: true,
 		// Decision 327: where a Service given an address of its own on
 		// the home network sits. Read each time rather than once at

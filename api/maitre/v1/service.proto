@@ -384,6 +384,14 @@ message ServiceVolume {
   // user picks (a media library other Services use too) rather than giving
   // it a folder of its own.
   bool shared = 4;
+  // Decision 335: data the Service can make again, which needs no
+  // protection and goes to the Fleet's Scratch Space when it has one:
+  //   ""          an ordinary volume
+  //   "cache"     kept between starts (a Nix store, a package cache)
+  //   "temporary" emptied by the Node every time the Service starts
+  // Either way the Service starts correctly from an empty volume, and a
+  // move to another Node leaves the volume behind.
+  string scratch = 5;
 }
 
 // ServiceMount is an extra folder of a Space mounted into a Service
@@ -673,6 +681,10 @@ message ControlServiceRequest {
   string name = 1;
   ControlServiceRequest.Action action = 2;
   bool delete_data = 3;
+  // With ACTION_REMOVE and without delete_data: delete the folders of the
+  // Service's scratch volumes and keep the rest (decision 335). A move to
+  // another Node asks for this, since scratch volumes start empty there.
+  bool delete_scratch = 4;
 }
 
 message ControlServiceResponse {

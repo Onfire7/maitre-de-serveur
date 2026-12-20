@@ -107,6 +107,9 @@ func unitFiles(spec *maitrev1.ServiceSpec) []string {
 	for _, u := range spec.GetUnits() {
 		out = append(out, spec.GetName()+"-"+u.GetName())
 	}
+	if len(temporaryVolumes(spec)) > 0 {
+		out = append(out, temporaryUnit(spec.GetName()))
+	}
 	out = append(out, spec.GetName()+".target")
 	return out
 }
@@ -144,6 +147,9 @@ func renderMulti(spec *maitrev1.ServiceSpec, vols map[string]string, extra Extra
 			return nil, fmt.Errorf("component %s: %w", c.Name, err)
 		}
 		set[unitBase(spec.GetName(), c)+".container"] = body
+	}
+	if cmds := emptyCommands(spec, vols); len(cmds) > 0 {
+		set[temporaryUnit(spec.GetName())] = fromText(renderTemporaryUnit(spec, cmds), srcAgent)
 	}
 	set[spec.GetName()+".target"] = fromText(renderTarget(spec), srcAgent)
 	return set, nil

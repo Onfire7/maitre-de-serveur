@@ -3084,7 +3084,14 @@ type Space struct {
 	CopiesOnDifferentNodes bool `protobuf:"varint,16,opt,name=copies_on_different_nodes,json=copiesOnDifferentNodes,proto3" json:"copies_on_different_nodes,omitempty"`
 	// Decision 255: this Space takes Mirrored Drives only; a plain Space
 	// takes none. Chosen when the Space is made.
-	Mirrored      bool `protobuf:"varint,17,opt,name=mirrored,proto3" json:"mirrored,omitempty"`
+	Mirrored bool `protobuf:"varint,17,opt,name=mirrored,proto3" json:"mirrored,omitempty"`
+	// Decision 335: the Fleet's Scratch Space. A Service's scratch volumes
+	// (ServiceVolume.scratch) land here unless the user picks another Space,
+	// on a Node that has a Drive in it; otherwise in the default Space. Only
+	// a Space with no protection can carry it: parity_level 0, copies at most
+	// 1, not mirrored and not span_nodes. Exactly one Space should carry
+	// this; the newest wins otherwise.
+	ScratchForNew bool `protobuf:"varint,18,opt,name=scratch_for_new,json=scratchForNew,proto3" json:"scratch_for_new,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3234,6 +3241,13 @@ func (x *Space) GetCopiesOnDifferentNodes() bool {
 func (x *Space) GetMirrored() bool {
 	if x != nil {
 		return x.Mirrored
+	}
+	return false
+}
+
+func (x *Space) GetScratchForNew() bool {
+	if x != nil {
+		return x.ScratchForNew
 	}
 	return false
 }
@@ -3460,7 +3474,7 @@ const file_maitre_v1_storage_proto_rawDesc = "" +
 	"\x12ForgetDriveRequest\x12\x19\n" +
 	"\bdrive_id\x18\x01 \x01(\tR\adriveId\x12\x18\n" +
 	"\aconfirm\x18\x02 \x01(\tR\aconfirm\"\x15\n" +
-	"\x13ForgetDriveResponse\"\xa1\x04\n" +
+	"\x13ForgetDriveResponse\"\xc9\x04\n" +
 	"\x05Space\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
@@ -3480,7 +3494,8 @@ const file_maitre_v1_storage_proto_rawDesc = "" +
 	"\fparity_level\x18\x0e \x01(\rR\vparityLevel\x12\x16\n" +
 	"\x06copies\x18\x0f \x01(\rR\x06copies\x129\n" +
 	"\x19copies_on_different_nodes\x18\x10 \x01(\bR\x16copiesOnDifferentNodes\x12\x1a\n" +
-	"\bmirrored\x18\x11 \x01(\bR\bmirrored2\xe9\v\n" +
+	"\bmirrored\x18\x11 \x01(\bR\bmirrored\x12&\n" +
+	"\x0fscratch_for_new\x18\x12 \x01(\bR\rscratchForNew2\xe9\v\n" +
 	"\x0eStorageService\x12K\n" +
 	"\n" +
 	"ListDrives\x12\x1c.maitre.v1.ListDrivesRequest\x1a\x1d.maitre.v1.ListDrivesResponse\"\x00\x12T\n" +

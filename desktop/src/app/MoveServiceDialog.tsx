@@ -14,6 +14,7 @@ import { moveService, planMove, stepsFor, type Step, type StepId } from "@/fleet
 import { nodeDown, nodeWord, type FleetService, type FleetSnapshot } from "@/fleet/useFleet";
 import type { ConsoleState } from "@/state";
 import { targetFor } from "@/fleet/actions";
+import { scratchSpaceOn, scratchWarning } from "@/scratch";
 import { EndsTerminals } from "@/terminal/warning";
 
 export function MoveServiceDialog({ service, snap, state, onClose, onDone }: { service: FleetService | null; snap: FleetSnapshot | undefined; state: ConsoleState; onClose: () => void; onDone: () => void }) {
@@ -40,6 +41,11 @@ export function MoveServiceDialog({ service, snap, state, onClose, onDone }: { s
   const plan = toNodeId ? planMove(snap, service, toNodeId, choice) : undefined;
   const reach = toNodeId ? ownSpacesOn(snap, toNodeId) : [];
   const spaceName = (id: string) => snap?.spaces.find((sp) => sp.spaceId === id)?.name ?? id;
+  // Decision 335: what a protected Space does with a scratch volume's files.
+  const scratchNote = (volume: string, spaceId: string) => {
+    const v = service.spec.volumes.find((x) => x.name === volume);
+    return v && scratchWarning(v, snap?.spaces.find((sp) => sp.spaceId === spaceId), scratchSpaceOn(snap?.spaces ?? [], reach));
+  };
   const busy = !!steps && !error && steps.some((s) => s.state === "todo" || s.state === "doing");
   const finished = !!steps && !busy;
 
@@ -116,13 +122,13 @@ export function MoveServiceDialog({ service, snap, state, onClose, onDone }: { s
                 <div className="mb-1.5 text-muted-foreground">Its data</div>
                 <ul className="divide-y rounded-lg border">
                   {plan.volumes.map((v) => (
-                    <li key={v.volume} className="flex items-center gap-2 px-3 py-2">
+                    <li key={v.volume} className="flex flex-wrap items-center gap-2 px-3 py-2">
                       <span className="w-20 shrink-0 truncate font-medium">{v.volume}</span>
                       {v.picked ? (
                         <span className="text-muted-foreground">its folder {service.spec.volumeFolders[v.volume] || ""} in {spaceName(v.fromSpace)}, unchanged</span>
                       ) : (
                         <>
-                          <span className="shrink-0 text-muted-foreground">{spaceName(v.fromSpace)}</span>
+                          <span className="shrink-0 text-muted-foreground">{v.leftBehind ? "scratch, not copied" : spaceName(v.fromSpace)}</span>
                           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
                           <Select value={v.toSpace} onValueChange={(sp) => setChoice((c) => ({ ...c, [v.volume]: sp }))}>
                             <SelectTrigger size="sm" className="w-32" aria-label={`Space for ${v.volume}`}>
@@ -136,7 +142,12 @@ export function MoveServiceDialog({ service, snap, state, onClose, onDone }: { s
                               ))}
                             </SelectContent>
                           </Select>
-                          <span className="ml-auto text-xs text-muted-foreground">copied to {toName}</span>
+                          <span className="ml-auto text-xs text-muted-foreground">{v.leftBehind ? `starts empty on ${toName}` : `copied to ${toName}`}</span>
+                          {v.leftBehind && scratchNote(v.volume, v.toSpace) && (
+                            <p role="alert" className="w-full rounded-md border border-status-attention/60 bg-status-attention/10 px-2 py-1.5 text-xs">
+                              {scratchNote(v.volume, v.toSpace)}
+                            </p>
+                          )}
                         </>
                       )}
                     </li>

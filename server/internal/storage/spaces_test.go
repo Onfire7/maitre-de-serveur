@@ -252,3 +252,49 @@ func TestBranchesGetTheSpaceOwner(t *testing.T) {
 		t.Fatalf("ownerless Space folder changed: %v", info.Mode())
 	}
 }
+
+// Decision 335: the Scratch Space is the newest marked Space, and only a
+// Space with no protection that stays on its Node can be marked.
+func TestScratchSpace(t *testing.T) {
+	plain := func(id string, created int64) *maitrev1.Space {
+		return &maitrev1.Space{SpaceId: id, Name: id, Placement: PlacementMostFree, CreatedUnixMs: created, ScratchForNew: true}
+	}
+	if ScratchSpace([]*maitrev1.Space{{SpaceId: "general", Name: "General", Placement: PlacementMostFree, DefaultForNew: true}}) != nil {
+		t.Fatal("a Fleet with no marked Space has a Scratch Space")
+	}
+	if got := ScratchSpace([]*maitrev1.Space{plain("old", 1), plain("new", 2)}).GetSpaceId(); got != "new" {
+		t.Fatalf("the Scratch Space is %q, want the newest marked", got)
+	}
+	if err := ValidateSpace(plain("scratch", 1)); err != nil {
+		t.Fatal(err)
+	}
+	copies1 := plain("scratch", 1)
+	copies1.Copies = 1
+	if err := ValidateSpace(copies1); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*maitrev1.Space){
+		"a Parity Level": func(b *maitrev1.Space) { b.ParityLevel = 1 },
+		"two copies":     func(b *maitrev1.Space) { b.Copies = 2 },
+		"Mirrored":       func(b *maitrev1.Space) { b.Mirrored = true },
+		"spanning Nodes": func(b *maitrev1.Space) { b.SpanNodes = true },
+	} {
+		b := plain("scratch", 3)
+		change(b)
+		if ValidateSpace(b) == nil {
+			t.Errorf("a Scratch Space with %s accepted", name)
+		}
+		// A record from a Node that does not know the mark is not used.
+		if got := ScratchSpace([]*maitrev1.Space{plain("old", 1), b}).GetSpaceId(); got != "old" {
+			t.Errorf("with %s the Scratch Space is %q, want the unprotected one", name, got)
+		}
+	}
+	// A Node with no Drive in the Scratch Space has none to use.
+	spaces := []*maitrev1.Space{{SpaceId: "general", Name: "General", Placement: PlacementMostFree, DefaultForNew: true}, {SpaceId: "scratch", Name: "Scratch", Placement: PlacementMostFree, ScratchForNew: true, RequireTags: []string{"ssd"}}}
+	drives := []*maitrev1.DriveRecord{{DriveId: "d1", NodeId: "a", AutoTags: []string{"ssd"}}, {DriveId: "d2", NodeId: "b", AutoTags: []string{"hdd"}}, {DriveId: "d3", NodeId: "c", AutoTags: []string{"ssd"}, Role: RoleParity}}
+	for node, want := range map[string]string{"a": "scratch", "b": "", "c": ""} {
+		if got := ScratchSpaceOn(spaces, drives, node); got != want {
+			t.Errorf("on Node %s the Scratch Space is %q, want %q", node, got, want)
+		}
+	}
+}

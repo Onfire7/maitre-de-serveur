@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 import { DemoFleet, NODE_A, NODE_B } from "@/demo/fleet";
 import { createDemoTransport } from "@/demo/transport";
-import { carryMetrics, planMove, specFor } from "./moveService";
+import { create } from "@bufbuild/protobuf";
+import { SpaceSchema } from "@/gen/maitre/v1/storage_pb";
+import { carryMetrics, planMove, specFor, stepsFor } from "./moveService";
 import { readFleet, type FleetService, type FleetSnapshot } from "./useFleet";
 
 async function setup() {
@@ -47,6 +49,35 @@ describe("planMove (decision 191)", () => {
     const adguard = svc("adguard");
     const infra = { ...adguard, spec: { ...adguard.spec, infrastructure: true } } as FleetService;
     expect(planMove(snap, infra, NODE_B).warnings.join(" ")).toMatch(/network infrastructure/);
+  });
+});
+
+describe("planMove with scratch volumes (decision 335)", () => {
+  // uptime's one volume marked as a cache, and a Scratch Space on SSDs.
+  async function scratchSetup(scratchOn: string[]) {
+    const { snap, svc } = await setup();
+    const uptime = svc("uptime");
+    const vol = uptime.spec.volumes[0].name;
+    const service = { ...uptime, spec: { ...uptime.spec, volumes: [{ ...uptime.spec.volumes[0], scratch: "cache" }] } } as FleetService;
+    const scratch = create(SpaceSchema, { spaceId: "scratch", name: "Scratch", placement: "local_first", nodeIds: scratchOn, scratchForNew: true, createdUnixMs: 5n });
+    return { snap: { ...snap, spaces: [...snap.spaces, scratch] } as FleetSnapshot, service, vol };
+  }
+
+  it("leaves a scratch volume behind: nothing is copied and it starts empty in the new Node's Scratch Space", async () => {
+    const { snap, service, vol } = await scratchSetup([NODE_A, NODE_B]);
+    const plan = planMove(snap, service, NODE_B);
+    expect(plan.blockers).toEqual([]);
+    expect(plan.volumes[0]).toMatchObject({ volume: vol, toSpace: "scratch", copy: false, leftBehind: true, picked: false });
+    expect(specFor(service.spec, plan).volumeSpaces[vol]).toBe("scratch");
+    const steps = stepsFor(service, plan, "Avalon", "Basalt", true);
+    expect(steps.find((s) => s.id === "copy")).toMatchObject({ label: "No data to move", state: "skipped" });
+    expect(steps.find((s) => s.id === "remove")!.label).toBe(`Remove it from Avalon, keeping its data except ${vol}, which starts empty on Basalt`);
+  });
+
+  it("uses the default Space on a Node with no Drive in the Scratch Space, and a Space the person picks", async () => {
+    const { snap, service, vol } = await scratchSetup([NODE_A]);
+    expect(planMove(snap, service, NODE_B).volumes[0]).toMatchObject({ toSpace: "general", copy: false, leftBehind: true });
+    expect(planMove(snap, service, NODE_B, { [vol]: "appdata" }).volumes[0]).toMatchObject({ toSpace: "appdata", copy: false, leftBehind: true });
   });
 });
 

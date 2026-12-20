@@ -495,4 +495,11 @@ message Space {
   // Decision 255: this Space takes Mirrored Drives only; a plain Space
   // takes none. Chosen when the Space is made.
   bool mirrored = 17;
+  // Decision 335: the Fleet's Scratch Space. A Service's scratch volumes
+  // (ServiceVolume.scratch) land here unless the user picks another Space,
+  // on a Node that has a Drive in it; otherwise in the default Space. Only
+  // a Space with no protection can carry it: parity_level 0, copies at most
+  // 1, not mirrored and not span_nodes. Exactly one Space should carry
+  // this; the newest wins otherwise.
+  bool scratch_for_new = 18;
 }
