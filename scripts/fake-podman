@@ -7,15 +7,22 @@
 # around it is pretend: the program finds its container's directory in
 # MAITRE_FAKE_PODMAN_CONTAINER and the --user it was given, if any, in
 # MAITRE_FAKE_PODMAN_USER. `podman stop` kills what exec started in it, as
-# stopping a real container does. Used by internal/terminal's tests and
-# tunnel-check.
+# stopping a real container does, and leaves it stopped: `ps` no longer
+# lists it and `container inspect` says it is not running. Used by
+# internal/terminal's tests and tunnel-check.
 root=$MAITRE_FAKE_PODMAN_ROOT
 cmd=$1; shift
 case $cmd in
 ps)
   unit=${2#label=PODMAN_SYSTEMD_UNIT=}
   name=${unit%.service}
-  [ -d "$root/$name" ] && echo "$name"
+  [ -d "$root/$name" ] && [ ! -e "$root/$name/stopped" ] && echo "$name"
+  exit 0;;
+container)
+  # container inspect --format {{.State.Running}} NAME
+  ctr=$4
+  [ -d "$root/$ctr" ] || { echo "Error: no such container $ctr" >&2; exit 125; }
+  if [ -e "$root/$ctr/stopped" ]; then echo false; else echo true; fi
   exit 0;;
 inspect)
   cat "$root/$3/user" 2>/dev/null
@@ -38,6 +45,7 @@ stop)
   ctr=$1
   [ -f "$root/$ctr/pids" ] && xargs kill -KILL <"$root/$ctr/pids" 2>/dev/null
   rm -f "$root/$ctr/pids"
+  touch "$root/$ctr/stopped"
   exit 0;;
 esac
 echo "fake podman: $cmd not understood" >&2

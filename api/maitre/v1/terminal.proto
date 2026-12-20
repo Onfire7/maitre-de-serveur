@@ -106,6 +106,10 @@ message Terminal {
   // (it restarted, or the holder went away); ended_unix_ms is when the Node
   // noticed, and code means nothing.
   bool lost = 13;
+  // Once finished: its container had stopped or gone when the shell
+  // ended, which is what ended it (#70), rather than the shell exiting on
+  // its own. A Service in a restart loop does this to its Terminals.
+  bool container_stopped = 14;
 }
 
 // TerminalVisit is a Trusted Device opening or attaching to a Terminal.
@@ -192,6 +196,8 @@ message TerminalExit {
   }
   Reason reason = 1;
   int32 code = 2;
-  // In the Console's words, for REASON_NO_SHELL and REASON_FAILED.
+  // In the Console's words, for REASON_NO_SHELL and REASON_FAILED; for
+  // REASON_EXITED, set when something other than the shell ended it, such
+  // as its container stopping (#70), and empty when the shell exited.
   string message = 3;
 }

@@ -509,9 +509,13 @@ type Terminal struct {
 	// In the record only: the Node lost the Terminal without seeing it end
 	// (it restarted, or the holder went away); ended_unix_ms is when the Node
 	// noticed, and code means nothing.
-	Lost          bool `protobuf:"varint,13,opt,name=lost,proto3" json:"lost,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Lost bool `protobuf:"varint,13,opt,name=lost,proto3" json:"lost,omitempty"`
+	// Once finished: its container had stopped or gone when the shell
+	// ended, which is what ended it (#70), rather than the shell exiting on
+	// its own. A Service in a restart loop does this to its Terminals.
+	ContainerStopped bool `protobuf:"varint,14,opt,name=container_stopped,json=containerStopped,proto3" json:"container_stopped,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Terminal) Reset() {
@@ -631,6 +635,13 @@ func (x *Terminal) GetCode() int32 {
 func (x *Terminal) GetLost() bool {
 	if x != nil {
 		return x.Lost
+	}
+	return false
+}
+
+func (x *Terminal) GetContainerStopped() bool {
+	if x != nil {
+		return x.ContainerStopped
 	}
 	return false
 }
@@ -1142,7 +1153,9 @@ type TerminalExit struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Reason TerminalExit_Reason    `protobuf:"varint,1,opt,name=reason,proto3,enum=maitre.v1.TerminalExit_Reason" json:"reason,omitempty"`
 	Code   int32                  `protobuf:"varint,2,opt,name=code,proto3" json:"code,omitempty"`
-	// In the Console's words, for REASON_NO_SHELL and REASON_FAILED.
+	// In the Console's words, for REASON_NO_SHELL and REASON_FAILED; for
+	// REASON_EXITED, set when something other than the shell ended it, such
+	// as its container stopping (#70), and empty when the shell exited.
 	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1222,7 +1235,7 @@ const file_maitre_v1_terminal_proto_rawDesc = "" +
 	"\x12EndTerminalRequest\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x15\n" +
-	"\x13EndTerminalResponse\"\x84\x03\n" +
+	"\x13EndTerminalResponse\"\xb1\x03\n" +
 	"\bTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x1c\n" +
@@ -1237,7 +1250,8 @@ const file_maitre_v1_terminal_proto_rawDesc = "" +
 	" \x01(\bR\arunning\x12\"\n" +
 	"\rended_unix_ms\x18\v \x01(\x03R\vendedUnixMs\x12\x12\n" +
 	"\x04code\x18\f \x01(\x05R\x04code\x12\x12\n" +
-	"\x04lost\x18\r \x01(\bR\x04lost\"a\n" +
+	"\x04lost\x18\r \x01(\bR\x04lost\x12+\n" +
+	"\x11container_stopped\x18\x0e \x01(\bR\x10containerStopped\"a\n" +
 	"\rTerminalVisit\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1f\n" +
 	"\vdevice_name\x18\x02 \x01(\tR\n" +

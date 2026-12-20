@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -84,6 +85,11 @@ type HoldSpec struct {
 	// Info is the Terminal's id, Service, container, user and argv as the
 	// Console shows them; the holder fills in its times and state.
 	Info *maitrev1.Terminal
+	// Container is the container Argv execs into, by podman's ID, and
+	// Argv[0] is podman. When the shell is killed, the holder asks
+	// whether the container stopped, so the Console can say that is what
+	// ended it (#70). "" asks nothing.
+	Container string
 }
 
 // Hold runs argv on a new PTY and serves the Terminal on ln to any number
@@ -146,7 +152,8 @@ func Hold(ln net.Listener, spec HoldSpec) error {
 		ptmx.Close()
 		<-drained
 	}
-	h.finish(exitCode(cmd, werr))
+	code := exitCode(cmd, werr)
+	h.finish(code, code >= 128 && spec.Container != "" && containerStopped(spec.Argv[0], spec.Container))
 	select {
 	case <-h.gone:
 	case <-time.After(time.Duration(keepFinished.Load())):
@@ -224,13 +231,14 @@ func (h *holder) sizeTo(v *viewer) {
 	h.broadcast(sizeFrame(h.size))
 }
 
-func (h *holder) finish(code int32) {
+func (h *holder) finish(code int32, stopped bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.info.Running = false
 	h.info.Code = code
+	h.info.ContainerStopped = stopped
 	h.info.EndedUnixMs = time.Now().UnixMilli()
-	h.broadcast(&maitrev1.TerminalFrame{Frame: &maitrev1.TerminalFrame_Exit{Exit: &maitrev1.TerminalExit{Reason: maitrev1.TerminalExit_REASON_EXITED, Code: code}}})
+	h.broadcast(exitFrame(h.info))
 	// The exit is every view's last frame.
 	for v := range h.viewers {
 		delete(h.viewers, v)
@@ -319,7 +327,7 @@ func (h *holder) attach(c net.Conn, a *maitrev1.TerminalAttach) {
 	if h.info.GetRunning() {
 		h.viewers[v] = true
 	} else {
-		first = append(first, &maitrev1.TerminalFrame{Frame: &maitrev1.TerminalFrame_Exit{Exit: &maitrev1.TerminalExit{Reason: maitrev1.TerminalExit_REASON_EXITED, Code: h.info.GetCode()}}})
+		first = append(first, exitFrame(h.info))
 		close(v.out)
 	}
 	h.mu.Unlock()
@@ -382,6 +390,45 @@ func (h *holder) attach(c net.Conn, a *maitrev1.TerminalAttach) {
 		// Wait for the view to say it has seen the exit, or to leave.
 		<-read
 	}
+}
+
+// ContainerStopped is what the Console shows, as it is, when a Terminal
+// ended because its container stopped (#70).
+const ContainerStopped = "The container stopped, which ended this Terminal. If the Service is restarting, open a new Terminal once it runs again."
+
+// exitFrame is a finished Terminal's last frame, saying so when its
+// container stopping is what ended it.
+func exitFrame(info *maitrev1.Terminal) *maitrev1.TerminalFrame {
+	x := &maitrev1.TerminalExit{Reason: maitrev1.TerminalExit_REASON_EXITED, Code: info.GetCode()}
+	if info.GetContainerStopped() {
+		x.Message = ContainerStopped
+	}
+	return &maitrev1.TerminalFrame{Frame: &maitrev1.TerminalFrame_Exit{Exit: x}}
+}
+
+// containerStopped is whether container ctr has stopped or gone, asked of
+// podman. A container that is stopping can still read as running for a
+// moment after its exec sessions are killed, so a running one is asked
+// once more. podman answering that there is no such container reads as
+// stopped (a Quadlet's container is removed when it stops); podman failing
+// to run at all reads as running, so the Console says only how the shell
+// exited, as it did before #70.
+func containerStopped(podman, ctr string) bool {
+	for i := 0; i < 2; i++ {
+		if i > 0 {
+			time.Sleep(300 * time.Millisecond)
+		}
+		out, err := exec.Command(podman, "container", "inspect", "--format", "{{.State.Running}}", ctr).Output()
+		if err != nil {
+			// No such container: removed, as a Quadlet's is when it stops.
+			var ee *exec.ExitError
+			return errors.As(err, &ee)
+		}
+		if strings.TrimSpace(string(out)) != "true" {
+			return true
+		}
+	}
+	return false
 }
 
 // exitCode is the process's exit code, 128+n when signal n ended it.
