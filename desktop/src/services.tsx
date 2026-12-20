@@ -185,7 +185,8 @@ const PROJECTS: Record<string, { name: string; url: string; licence: string; pre
   "dashboard-icons": { name: "dashboard-icons by Homarr Labs", url: "https://github.com/homarr-labs/dashboard-icons", licence: "Apache License 2.0" },
   "selfh.st/icons": { name: "selfh.st/icons", url: "https://selfh.st/icons", licence: "CC BY 4.0" },
   casaos: { name: "CasaOS AppStore by IceWhale Technology", url: "https://github.com/IceWhaleTech/CasaOS-AppStore", licence: "Apache License 2.0" },
-  bigbear: { name: "Big Bear CasaOS, © 2023 Big Bear Enterprises, LLC", url: "https://github.com/bigbeartechworld/big-bear-casaos", licence: "MIT License" },
+  // The original, github.com/bigbeartechworld/big-bear-casaos, is private since November 2026 (issue #53); this fork keeps the commits cited.
+  bigbear: { name: "Big Bear CasaOS, © 2023 Big Bear Enterprises, LLC", url: "https://github.com/ReCasaOS/big-bear-casaos", licence: "MIT License" },
 };
 
 export interface Credit {
