@@ -30,7 +30,7 @@ import type { ServiceSpec } from "@/gen/maitre/v1/service_pb";
 import { AddNode, type Provisioning } from "./AddNode";
 import { CodeScreen } from "./FirstRun";
 import { SIDEBAR_COLLAPSED, SIDEBAR_WIDTH, Sidebar, sidebarNodes } from "./Sidebar";
-import type { FlyoutItem } from "./ServiceFlyout";
+import { terminalContainers, type FlyoutItem } from "./ServiceFlyout";
 import { ServicePage } from "./ServicePage";
 import { ServiceViews } from "./ServiceViews";
 import { TerminalLayer, TerminalList } from "./TerminalPane";
@@ -311,7 +311,7 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
                 const s = services.find((x) => x.spec.name === route.service);
                 const t = s && target(s);
                 return t ? (
-                  <TerminalList service={route.service} target={t} containers={s.spec.components.map((c) => c.name)} onOpen={(view) => go({ name: "terminal", service: route.service, view })} />
+                  <TerminalList service={route.service} target={t} containers={terminalContainers(s)} onOpen={(view) => go({ name: "terminal", service: route.service, view })} />
                 ) : (
                   <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{snap ? `There is no Service named ${route.service}.` : "Reaching the Fleet…"}</div>
                 );
@@ -391,7 +391,7 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
       {terminalFor && (
         <OpenTerminalDialog
           service={terminalFor.spec.name}
-          containers={terminalFor.spec.components.map((c) => c.name)}
+          containers={terminalContainers(terminalFor)}
           onClose={() => setTerminalFor(null)}
           onOpen={(choice) => {
             const s = terminalFor;
