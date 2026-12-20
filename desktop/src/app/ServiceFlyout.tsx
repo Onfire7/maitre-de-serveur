@@ -190,18 +190,38 @@ export interface FlyoutEntry {
   danger?: boolean;
 }
 
+/** A container is up while its unit runs or starts: a unit that waits on its
+ * health check (Notify=healthy) stays starting with its container running,
+ * and a Terminal is how to find out why it is not healthy yet (#68). */
+const containerUp = (state: number | undefined) => state === 2 || state === 3;
+
+/** The containers a Terminal can open in, for a Service of several: those
+ * whose unit runs or starts. Every component when the Node does not report
+ * them one by one; none for a Service of one container. */
+export function terminalContainers(service: FleetService): string[] {
+  const names = service.spec.components.map((c) => c.name);
+  const reported = service.status?.components ?? [];
+  if (names.length === 0 || reported.length === 0) return names;
+  return names.filter((n) => containerUp(reported.find((c) => c.name === n)?.state));
+}
+
 /** The Terminal item (ADR 0011): only on a Node that offers Terminals and
- * not in the demo Fleet, which has no Node; disabled, saying why, while
- * the Service is not running. */
+ * not in the demo Fleet, which has no Node; disabled, saying why, while no
+ * container of the Service is up. Health does not matter: the Node opens a
+ * Terminal in any running container. */
 function terminalItem(service: FleetService, features: readonly string[]): FlyoutEntry[] {
   if (isDemo() || !features.includes(TERMINAL_FEATURE)) return [];
+  const several = service.spec.components.length > 0 && (service.status?.components.length ?? 0) > 0;
+  const up = several ? terminalContainers(service).length > 0 : containerUp(service.status?.state);
   const reason = service.nodeUnreachable
     ? `${service.node?.name ?? "Its Node"} is unreachable`
-    : service.status?.state === 3
+    : up
       ? undefined
       : service.word === "Stopped"
         ? "The Service is stopped"
-        : "The Service is not running";
+        : service.status?.state === 4
+          ? "The Service has failed"
+          : "The Service is not running";
   return [{ id: "terminal", label: "Terminal", icon: <SquareTerminal />, disabled: !!reason, reason }];
 }
 
