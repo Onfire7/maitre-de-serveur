@@ -7,6 +7,8 @@
 // parity file, Parity Drive 2 the level-2 array's second. Syncs run on a
 // schedule and are held when a Drive is missing or empty or too many files
 // were deleted (231); scrubs check a share of the data each time (230).
+// An array's content file is kept on each of its Parity Drives and on two
+// of its data Drives, not on all of them (333).
 package parity
 
 import (
@@ -15,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -45,6 +48,11 @@ const (
 	MaxParityDrives   = 2
 	HeldDeletedShare  = 0.05
 	SuggestSecondFrom = 5
+	// ContentCopies is how many of an array's data Drives hold a copy of
+	// its content file, beside its Parity Drives (decision 333). SnapRAID
+	// asks for one copy more than the array has parity levels, on separate
+	// disks; this gives it two more.
+	ContentCopies = 2
 )
 
 // ValidateSchedule is what a Node accepts as a ProtectionSchedule record.
@@ -90,6 +98,9 @@ type Manager struct {
 	Mounted func(dir string) bool
 	// Used reports a mounted Drive's used bytes (decision 227's measure).
 	Used func(dir string) uint64
+	// Free reports a mounted Drive's free bytes, for choosing the Drives
+	// that hold content files (decision 333).
+	Free func(dir string) uint64
 	// Now is the clock.
 	Now func() time.Time
 	// Nice runs commands at idle IO priority when true (false in tests).
@@ -113,6 +124,11 @@ type state struct {
 	Missing         []string `json:"missing"`
 	LastError       string   `json:"last_error"`
 	LastAttemptSync int64    `json:"last_attempt_sync"`
+	// HadFiles is, for each array ("1", "2"), the data Drives that held
+	// protected files when it last synced: the Drives the guard expects
+	// files on. Absent for an array last synced before decision 333, when
+	// a content file on the Drive itself said the same.
+	HadFiles map[string][]string `json:"had_files,omitempty"`
 }
 
 // New builds a Manager over the storage and drain managers.
@@ -120,7 +136,7 @@ func New(st *store.Store, log *slog.Logger, self string, stor *storage.Manager, 
 	m := &Manager{
 		st: st, log: log, self: self, stor: stor, drains: drains,
 		Mounts: pool.DrivesDir, ConfigDir: "/run/maitre/snapraid", Run: storage.ExecRunner{},
-		Mounted: pool.Mounted, Used: storage.UsedBytes, Now: time.Now, Nice: true,
+		Mounted: pool.Mounted, Used: storage.UsedBytes, Free: storage.FreeBytes, Now: time.Now, Nice: true,
 	}
 	if drains != nil {
 		drains.Then = m.afterDrain
@@ -129,11 +145,13 @@ func New(st *store.Store, log *slog.Logger, self string, stor *storage.Manager, 
 }
 
 // Array is one SnapRAID array: a level, its Spaces and its data Drives.
+// Content are the data Drives that hold a copy of its content file.
 type Array struct {
 	Level    int
 	Spaces   []*maitrev1.Space
 	Drives   []*maitrev1.DriveRecord
 	Parity   []*maitrev1.DriveRecord
+	Content  []*maitrev1.DriveRecord
 	LevelGot int
 }
 
@@ -197,9 +215,136 @@ func (m *Manager) Arrays(ctx context.Context) ([]Array, error) {
 		if len(a.Drives) == 0 || a.LevelGot == 0 {
 			continue
 		}
+		a.Content = m.contentDrives(a)
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+func contentName(level int) string { return fmt.Sprintf("level%d.content", level) }
+
+// contentPath is where a Drive keeps an array's content file.
+func (m *Manager) contentPath(driveID string, level int) string {
+	return filepath.Join(m.Mounts, driveID, storage.ParityDir, contentName(level))
+}
+
+// contentDrives chooses the data Drives that hold a copy of an array's
+// content file (decision 333): ContentCopies of them. The file grows with
+// the array (3 GB on Avalon), is rewritten whole at every save, and a save
+// fails when any one copy has no room, so a copy on every Drive made the
+// fullest Drive decide whether parity could be updated at all.
+//
+// A Drive that holds a copy keeps it while it has room for the next save,
+// which is written beside the old one before it replaces it; otherwise the
+// Drives with the most free space are taken. Keeping the same Drives is
+// what makes the choice safe to repeat: SnapRAID loads the first copy it
+// finds, so a copy must never be left behind on a Drive that may be chosen
+// again (see dropOldContent). The Parity Drives' copies come first in the
+// config for the same reason.
+func (m *Manager) contentDrives(a Array) []*maitrev1.DriveRecord {
+	var size uint64
+	for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Parity...), a.Drives...) {
+		if info, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err == nil && uint64(info.Size()) > size {
+			size = uint64(info.Size())
+		}
+	}
+	// Room for the next save, a little larger than the last.
+	need := size + size/4
+	type candidate struct {
+		d     *maitrev1.DriveRecord
+		holds bool
+		free  uint64 // what is left once it holds a copy
+	}
+	var cs []candidate
+	for _, d := range a.Drives {
+		dir := filepath.Join(m.Mounts, d.GetDriveId())
+		if !m.Mounted(dir) {
+			continue
+		}
+		c := candidate{d: d, free: m.Free(dir)}
+		if _, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err == nil {
+			c.holds = true
+		} else if c.free > size {
+			c.free -= size
+		} else {
+			c.free = 0
+		}
+		cs = append(cs, c)
+	}
+	sort.SliceStable(cs, func(i, j int) bool {
+		ki, kj := cs[i].holds && cs[i].free >= need, cs[j].holds && cs[j].free >= need
+		if ki != kj {
+			return ki
+		}
+		if cs[i].free != cs[j].free {
+			return cs[i].free > cs[j].free
+		}
+		return cs[i].d.GetDriveId() < cs[j].d.GetDriveId()
+	})
+	var out []*maitrev1.DriveRecord
+	for _, c := range cs[:min(ContentCopies, len(cs))] {
+		out = append(out, c.d)
+	}
+	return out
+}
+
+// dropOldContent deletes the copies of an array's content file on data
+// Drives that no longer hold one: every Drive but two, the first time a
+// Node from before decision 333 runs this. A copy goes only once every
+// copy the config names exists and is at least as new, so the newest
+// state of the array is never the one deleted. A save that was cut short
+// leaves a .tmp file, which nothing reads.
+func (m *Manager) dropOldContent(a Array) {
+	named := map[string]bool{}
+	var oldest time.Time
+	complete := true
+	for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Parity[:min(a.LevelGot, len(a.Parity))]...), a.Content...) {
+		named[d.GetDriveId()] = true
+		info, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level))
+		if err != nil {
+			complete = false
+			continue
+		}
+		if oldest.IsZero() || info.ModTime().Before(oldest) {
+			oldest = info.ModTime()
+		}
+	}
+	for _, d := range a.Drives {
+		if named[d.GetDriveId()] || !m.Mounted(filepath.Join(m.Mounts, d.GetDriveId())) {
+			continue
+		}
+		path := m.contentPath(d.GetDriveId(), a.Level)
+		_ = os.Remove(path + ".tmp")
+		info, err := os.Stat(path)
+		if err != nil || !complete || info.ModTime().After(oldest) {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			m.log.Warn("old content file", "drive", d.GetName(), "err", err)
+			continue
+		}
+		m.log.Info("deleted a content file no longer kept on this Drive", "drive", d.GetName(), "level", a.Level, "bytes", info.Size())
+	}
+}
+
+// keepHadFiles records which of an array's Drives hold protected files,
+// after a sync that covered them, for the next sync's guard.
+func (m *Manager) keepHadFiles(a Array) {
+	had := []string{}
+	for _, d := range a.Drives {
+		for _, s := range a.Spaces {
+			if storage.HasFiles(filepath.Join(m.Mounts, d.GetDriveId(), s.GetSpaceId())) {
+				had = append(had, d.GetDriveId())
+				break
+			}
+		}
+	}
+	m.mu.Lock()
+	if m.state.HadFiles == nil {
+		m.state.HadFiles = map[string][]string{}
+	}
+	m.state.HadFiles[strconv.Itoa(a.Level)] = had
+	m.mu.Unlock()
 }
 
 func contains(xs []string, x string) bool {
@@ -231,11 +376,12 @@ func (m *Manager) Config(a Array) string {
 		}
 		fmt.Fprintf(&b, "%s %s\n", key, filepath.Join(m.Mounts, a.Parity[i].GetDriveId(), storage.ParityDir, tag+"."+key))
 	}
+	// The Parity Drives' copies first: SnapRAID loads the first it finds.
 	for _, p := range a.Parity[:min(a.LevelGot, len(a.Parity))] {
-		fmt.Fprintf(&b, "content %s\n", filepath.Join(m.Mounts, p.GetDriveId(), storage.ParityDir, tag+".content"))
+		fmt.Fprintf(&b, "content %s\n", m.contentPath(p.GetDriveId(), a.Level))
 	}
-	for _, d := range a.Drives {
-		fmt.Fprintf(&b, "content %s\n", filepath.Join(m.Mounts, d.GetDriveId(), storage.ParityDir, tag+".content"))
+	for _, d := range a.Content {
+		fmt.Fprintf(&b, "content %s\n", m.contentPath(d.GetDriveId(), a.Level))
 	}
 	for _, d := range a.Drives {
 		fmt.Fprintf(&b, "data %s %s/\n", Name(d), filepath.Join(m.Mounts, d.GetDriveId()))
@@ -267,7 +413,7 @@ func (m *Manager) WriteConfigs(ctx context.Context) ([]Array, error) {
 		if err := os.WriteFile(m.configPath(a.Level), []byte(m.Config(a)), 0o644); err != nil {
 			return nil, err
 		}
-		for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Drives...), a.Parity...) {
+		for _, d := range append(append([]*maitrev1.DriveRecord(nil), a.Content...), a.Parity...) {
 			dir := filepath.Join(m.Mounts, d.GetDriveId())
 			if m.Mounted(dir) {
 				_ = os.MkdirAll(filepath.Join(dir, storage.ParityDir), 0o700)
@@ -674,7 +820,10 @@ func (m *Manager) Schedule(ctx context.Context) {
 				if every == 0 {
 					every = 7
 				}
-				if m.state.Held == "" && now.Sub(time.UnixMilli(m.state.LastScrub)) >= time.Duration(every)*24*time.Hour {
+				// An array that has never finished a sync has nothing to
+				// scrub; trying would put "The array appears to be empty"
+				// over the reason the sync failed.
+				if m.state.LastSync != 0 && m.state.Held == "" && now.Sub(time.UnixMilli(m.state.LastScrub)) >= time.Duration(every)*24*time.Hour {
 					if err := m.Scrub(ctx, int(sched.GetScrubPercent())); err != nil {
 						m.log.Warn("scheduled scrub", "err", err)
 					}
@@ -743,13 +892,15 @@ func (m *Manager) Sync(ctx context.Context, force bool) error {
 		}
 	}
 	for _, a := range arrays {
-		if err := m.snapraid(ctx, a.Level, "sync"); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("sync of level %d: %v", a.Level, err)
-			m.mu.Unlock()
-			m.save()
+		err := m.snapraid(ctx, a.Level, nil, "sync")
+		// Also after a sync that failed: one that ends with file errors
+		// has saved its content all the same.
+		m.dropOldContent(a)
+		if err != nil {
+			m.failed(fmt.Sprintf("sync of level %d", a.Level), err)
 			return err
 		}
+		m.keepHadFiles(a)
 	}
 	m.mu.Lock()
 	m.state.LastSync, m.state.Held, m.state.Unprotected, m.state.LastError = m.Now().UnixMilli(), "", 0, ""
@@ -771,10 +922,16 @@ func (m *Manager) hold(why string) error {
 // included folders are all gone (mounted, but empty: a filesystem that
 // came back blank), or deletions above the threshold.
 func (m *Manager) guard(ctx context.Context, a Array) string {
+	m.mu.Lock()
+	had, known := m.state.HadFiles[strconv.Itoa(a.Level)]
+	m.mu.Unlock()
 	for _, d := range a.Drives {
 		dir := filepath.Join(m.Mounts, d.GetDriveId())
-		content := filepath.Join(dir, storage.ParityDir, fmt.Sprintf("level%d.content", a.Level))
-		if _, err := os.Stat(content); err != nil {
+		if known {
+			if !contains(had, d.GetDriveId()) {
+				continue // held no protected files at the last sync: nothing to lose
+			}
+		} else if _, err := os.Stat(m.contentPath(d.GetDriveId(), a.Level)); err != nil {
 			continue // never synced: nothing to lose
 		}
 		any := false
@@ -789,6 +946,7 @@ func (m *Manager) guard(ctx context.Context, a Array) string {
 	}
 	diff, err := m.diff(ctx, a.Level)
 	if err != nil {
+		m.warn("parity check before the sync", err)
 		return ""
 	}
 	total := diff.equal + diff.removed + diff.updated + diff.moved + diff.copied + diff.restored
@@ -802,16 +960,21 @@ type diffCounts struct{ equal, added, removed, updated, moved, copied, restored 
 
 var diffRe = regexp.MustCompile(`^\s*(\d+)\s+(equal|added|removed|updated|moved|copied|restored)\b`)
 
+// changeRe is one line of `snapraid diff` per changed file. A first sync
+// that never finished lists every file of the array this way, so the
+// lines are passed over, not kept.
+var changeRe = regexp.MustCompile(`^(add|remove|update|move|copy|restore) `)
+
 // diff runs `snapraid diff` and reads its summary.
 func (m *Manager) diff(ctx context.Context, level int) (diffCounts, error) {
 	var c diffCounts
-	out, err := m.Run.Run(ctx, "snapraid", "-c", m.configPath(level), "diff")
-	// Exit status 2 means "there are differences"; the summary is printed anyway.
-	for _, line := range strings.Split(out, "\n") {
+	summary := false
+	err := m.snapraid(ctx, level, func(line string) bool {
 		mm := diffRe.FindStringSubmatch(line)
 		if mm == nil {
-			continue
+			return changeRe.MatchString(line)
 		}
+		summary = true
 		n, _ := strconv.Atoi(mm[1])
 		switch mm[2] {
 		case "equal":
@@ -829,8 +992,10 @@ func (m *Manager) diff(ctx context.Context, level int) (diffCounts, error) {
 		case "restored":
 			c.restored = n
 		}
-	}
-	if err != nil && c.equal == 0 && c.added == 0 && c.removed == 0 && c.updated == 0 {
+		return true
+	}, "diff")
+	// Exit status 2 means "there are differences"; the summary is printed anyway.
+	if err != nil && !summary {
 		return c, err
 	}
 	return c, nil
@@ -850,9 +1015,14 @@ func (m *Manager) countUnprotected(ctx context.Context) {
 	}
 	var n int
 	for _, a := range arrays {
-		if d, err := m.diff(ctx, a.Level); err == nil {
-			n += d.added + d.removed + d.updated
+		d, err := m.diff(ctx, a.Level)
+		if err != nil {
+			if ctx.Err() == nil {
+				m.warn("counting unprotected files", err)
+			}
+			continue
 		}
+		n += d.added + d.removed + d.updated
 	}
 	m.mu.Lock()
 	m.state.Unprotected = uint32(n)
@@ -875,11 +1045,8 @@ func (m *Manager) Scrub(ctx context.Context, percent int) error {
 	defer end()
 	ctx = joined(ctx, jctx)
 	for _, a := range arrays {
-		if err := m.snapraid(ctx, a.Level, "scrub", "-p", strconv.Itoa(percent), "-o", "10"); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("scrub of level %d: %v", a.Level, err)
-			m.mu.Unlock()
-			m.save()
+		if err := m.snapraid(ctx, a.Level, nil, "scrub", "-p", strconv.Itoa(percent), "-o", "10"); err != nil {
+			m.failed(fmt.Sprintf("scrub of level %d", a.Level), err)
 			return err
 		}
 	}
@@ -914,11 +1081,8 @@ func (m *Manager) Fix(ctx context.Context, driveID string) error {
 		if !in {
 			continue
 		}
-		if err := m.snapraid(ctx, a.Level, "fix", "-d", Name(&rec)); err != nil {
-			m.mu.Lock()
-			m.state.LastError = fmt.Sprintf("rebuild of %s: %v", rec.GetName(), err)
-			m.mu.Unlock()
-			m.save()
+		if err := m.snapraid(ctx, a.Level, nil, "fix", "-d", Name(&rec)); err != nil {
+			m.failed("rebuild of "+rec.GetName(), err)
 			return err
 		}
 	}
@@ -932,14 +1096,45 @@ func (m *Manager) Fix(ctx context.Context, driveID string) error {
 var percentRe = regexp.MustCompile(`^\s*(\d+)%`)
 
 // snapraid runs one command on one array at idle priority, following its
-// progress lines.
-func (m *Manager) snapraid(ctx context.Context, level int, verb string, extra ...string) error {
+// progress lines. each, when given, is shown every other line and says
+// whether it took it; what it leaves is kept as a digest (said), which a
+// failure carries.
+func (m *Manager) snapraid(ctx context.Context, level int, each func(line string) bool, verb string, extra ...string) error {
 	args := []string{"-c", m.configPath(level), verb}
 	args = append(args, extra...)
+	heard := &said{}
+	line := func(line string) {
+		if mm := percentRe.FindStringSubmatch(line); mm != nil {
+			p, _ := strconv.Atoi(mm[1])
+			m.mu.Lock()
+			m.progress = float64(p) / 100
+			m.mu.Unlock()
+			return
+		}
+		if each != nil && each(line) {
+			return
+		}
+		heard.add(line)
+	}
+	fail := func(err error) error {
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return &failure{verb: verb, err: err, said: heard}
+	}
 	if _, ok := m.Run.(storage.ExecRunner); !ok {
-		// Tests: the fake runner sees the same arguments, no progress.
-		_, err := m.Run.Run(ctx, "snapraid", args...)
-		return err
+		// Tests: the fake runner sees the same arguments, and what it
+		// answers is read as the command's output would be.
+		out, err := m.Run.Run(ctx, "snapraid", args...)
+		sc := bufio.NewScanner(strings.NewReader(out))
+		sc.Split(scanLinesOrCR)
+		for sc.Scan() {
+			line(sc.Text())
+		}
+		return fail(err)
 	}
 	name := "snapraid"
 	if m.Nice {
@@ -958,30 +1153,157 @@ func (m *Manager) snapraid(ctx context.Context, level int, verb string, extra ..
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	sc.Split(scanLinesOrCR)
-	var tail []string
 	for sc.Scan() {
-		line := sc.Text()
-		if mm := percentRe.FindStringSubmatch(line); mm != nil {
-			p, _ := strconv.Atoi(mm[1])
-			m.mu.Lock()
-			m.progress = float64(p) / 100
-			m.mu.Unlock()
-			continue
-		}
-		if t := strings.TrimSpace(line); t != "" {
-			tail = append(tail, t)
-			if len(tail) > 5 {
-				tail = tail[1:]
-			}
-		}
+		line(sc.Text())
 	}
-	if err := cmd.Wait(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("snapraid %s: %w: %s", verb, err, strings.Join(tail, " / "))
+	// A line past the scanner's limit ends the scan: read on, so the
+	// command is never left blocked on a full pipe.
+	_, _ = io.Copy(io.Discard, out)
+	err = cmd.Wait()
+	// `snapraid diff` ends with status 2 when it found differences.
+	var exit *exec.ExitError
+	if verb == "diff" && errors.As(err, &exit) && exit.ExitCode() == 2 {
+		err = nil
 	}
-	return nil
+	return fail(err)
+}
+
+// failure is a SnapRAID command that ended badly, with what it said.
+type failure struct {
+	verb string
+	err  error
+	said *said
+}
+
+func (f *failure) Error() string {
+	if s := f.said.short(); s != "" {
+		return fmt.Sprintf("snapraid %s: %v: %s", f.verb, f.err, s)
+	}
+	return fmt.Sprintf("snapraid %s: %v", f.verb, f.err)
+}
+
+func (f *failure) Unwrap() error { return f.err }
+
+// warn logs a failed command with everything it said, which the error's
+// own text only summarises.
+func (m *Manager) warn(what string, err error) {
+	var f *failure
+	if errors.As(err, &f) {
+		m.log.Warn(what, "err", f.err, "said", f.said.long())
+		return
+	}
+	m.log.Warn(what, "err", err)
+}
+
+// failed records why a sync, scrub or rebuild failed, for the Console,
+// and logs all of it. One that was stopped (a restart, a cancel) did not
+// fail: the next run takes it up again.
+func (m *Manager) failed(what string, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	m.mu.Lock()
+	m.state.LastError = fmt.Sprintf("%s: %v", what, err)
+	m.mu.Unlock()
+	m.save()
+	m.warn(what, err)
+}
+
+// Limits on what is kept of a command's output: a sync can report tens of
+// thousands of files, one line or three for each.
+const (
+	saidKinds = 64  // different kinds of line
+	saidLast  = 5   // lines kept from the end, as they were said
+	saidWidth = 400 // characters kept of one line
+)
+
+// said is a digest of a SnapRAID command's output, small whatever the
+// command printed. Lines that differ only in the names and numbers they
+// carry are one kind, kept as its first line and a count; the last few
+// lines are kept as they were, because SnapRAID ends with its verdict.
+type said struct {
+	kinds []*saidKind
+	by    map[string]*saidKind
+	other int
+	last  []string
+}
+
+type saidKind struct {
+	first string
+	n     int
+}
+
+var (
+	// noiseRe is the backtrace SnapRAID prints before it aborts. It shells
+	// out to addr2line for each frame, which a Node does not have, and the
+	// answers bury the one line that says what went wrong.
+	noiseRe = regexp.MustCompile(`addr2line|^\[bt\]|^(exit|signal):\d+$|^Stacktrace of |^Please report this error|sourceforge\.net/p/snapraid`)
+	quoteRe = regexp.MustCompile(`'[^']*'`)
+	digitRe = regexp.MustCompile(`\d+`)
+)
+
+func (s *said) add(line string) {
+	line = strings.TrimSpace(line)
+	if line == "" || noiseRe.MatchString(line) {
+		return
+	}
+	if len(line) > saidWidth {
+		line = strings.ToValidUTF8(line[:saidWidth], "") + "…"
+	}
+	s.last = append(s.last, line)
+	if len(s.last) > saidLast {
+		s.last = s.last[1:]
+	}
+	key := digitRe.ReplaceAllString(quoteRe.ReplaceAllString(line, "''"), "0")
+	if k := s.by[key]; k != nil {
+		k.n++
+		return
+	}
+	if len(s.kinds) >= saidKinds {
+		s.other++
+		return
+	}
+	if s.by == nil {
+		s.by = map[string]*saidKind{}
+	}
+	k := &saidKind{first: line, n: 1}
+	s.by[key] = k
+	s.kinds = append(s.kinds, k)
+}
+
+// short is one line for the Console: how the command ended, then the
+// lines it repeated most, which a long run's ending does not name.
+func (s *said) short() string {
+	out := strings.Join(s.last, " / ")
+	top := append([]*saidKind(nil), s.kinds...)
+	sort.SliceStable(top, func(i, j int) bool { return top[i].n > top[j].n })
+	var most []string
+	for _, k := range top {
+		if k.n < 2 || len(most) == 3 {
+			break
+		}
+		most = append(most, fmt.Sprintf("%s (%d times)", k.first, k.n))
+	}
+	if len(most) > 0 {
+		out += ". Most repeated: " + strings.Join(most, " / ")
+	}
+	return out
+}
+
+// long is every kind of line in the order it first came, for the journal.
+func (s *said) long() string {
+	var b strings.Builder
+	for _, k := range s.kinds {
+		b.WriteString(k.first)
+		if k.n > 1 {
+			fmt.Fprintf(&b, " (and %d more like it)", k.n-1)
+		}
+		b.WriteByte('\n')
+	}
+	if s.other > 0 {
+		fmt.Fprintf(&b, "(%d more lines of other kinds)\n", s.other)
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func scanLinesOrCR(data []byte, atEOF bool) (advance int, token []byte, err error) {

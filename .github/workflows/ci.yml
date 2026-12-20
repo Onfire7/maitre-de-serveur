@@ -34,6 +34,10 @@ jobs:
 
   desktop:
     strategy:
+      # Each system reports on its own: with the default, a failure on one
+      # cancels the others mid-build, so a failure on Windows alone (issue 64)
+      # left most runs not saying whether macOS still built.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -112,7 +116,12 @@ jobs:
       - run: make m3-check
 
   image:
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-26.04, which ubuntu-latest became on 2026-10-30,
+    # bootc-image-builder cannot mount the runner's container store ("mount:
+    # /run/osbuild/containers/storage: permission denied"), so the boot test
+    # fails before QEMU starts and nothing after it publishes (issue 54).
+    # Back to ubuntu-latest once the builder runs there.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write

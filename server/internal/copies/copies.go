@@ -38,6 +38,11 @@ import (
 // Quiet is how long a changed file is left alone before it is copied.
 const Quiet = 15 * time.Second
 
+// errGone is a file deleted between finding it and copying it, as a
+// Service's short-lived files are: nothing to copy, so nothing short
+// (issue 40).
+var errGone = errors.New("deleted before it was copied")
+
 // Manager keeps the copies of one Node's Spaces.
 type Manager struct {
 	st   *store.Store
@@ -229,7 +234,9 @@ func (m *Manager) passSpace(ctx context.Context, p plan) int {
 		if ctx.Err() != nil {
 			return short
 		}
-		if got, err := m.ensure(ctx, p, rel); err != nil {
+		if got, err := m.ensure(ctx, p, rel); errors.Is(err, errGone) {
+			continue
+		} else if err != nil {
 			m.log.Warn("copies", "space", p.space.GetSpaceId(), "file", rel, "err", err)
 			short++
 		} else if got < p.want {
@@ -256,7 +263,7 @@ func (m *Manager) ensure(ctx context.Context, p plan, rel string) (int, error) {
 		}
 	}
 	if len(have) == 0 {
-		return 0, nil // gone between the walk and now
+		return 0, errGone // between the walk and now
 	}
 	sort.SliceStable(have, func(i, j int) bool { return have[i].info.ModTime().After(have[j].info.ModTime()) })
 	src := have[0]
@@ -316,15 +323,19 @@ func (m *Manager) ensure(ctx context.Context, p plan, rel string) (int, error) {
 // copy writes src to dst (through a temporary name), keeping mode, owner
 // and times, and reads dst back against src's hash.
 func (m *Manager) copy(ctx context.Context, src, dst string, info os.FileInfo) error {
+	// The source is opened before dst's folders are made, so a source
+	// already deleted leaves none behind; once open, it copies whole.
+	in, err := os.Open(src)
+	if errors.Is(err, fs.ErrNotExist) {
+		return errGone
+	} else if err != nil {
+		return err
+	}
+	defer in.Close()
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
 	m.mirrorDirs(src, dst)
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
 	tmp := filepath.Join(filepath.Dir(dst), ".maitre-copy-"+filepath.Base(dst))
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, info.Mode().Perm())
 	if err != nil {
@@ -456,7 +467,7 @@ func (m *Manager) flush(ctx context.Context) time.Duration {
 					continue
 				}
 				rel, _ := filepath.Rel(b.Path, path)
-				if _, err := m.ensure(ctx, p, rel); err != nil {
+				if _, err := m.ensure(ctx, p, rel); err != nil && !errors.Is(err, errGone) {
 					m.log.Warn("copy after a change", "file", rel, "err", err)
 				}
 			}

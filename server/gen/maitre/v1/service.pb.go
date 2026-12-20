@@ -2187,7 +2187,17 @@ type ServiceVolume struct {
 	// Decision 175: the Catalog suggests pointing this volume at a folder the
 	// user picks (a media library other Services use too) rather than giving
 	// it a folder of its own.
-	Shared        bool `protobuf:"varint,4,opt,name=shared,proto3" json:"shared,omitempty"`
+	Shared bool `protobuf:"varint,4,opt,name=shared,proto3" json:"shared,omitempty"`
+	// Decision 335: data the Service can make again, which needs no
+	// protection and goes to the Fleet's Scratch Space when it has one:
+	//
+	//	""          an ordinary volume
+	//	"cache"     kept between starts (a Nix store, a package cache)
+	//	"temporary" emptied by the Node every time the Service starts
+	//
+	// Either way the Service starts correctly from an empty volume, and a
+	// move to another Node leaves the volume behind.
+	Scratch       string `protobuf:"bytes,5,opt,name=scratch,proto3" json:"scratch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2248,6 +2258,13 @@ func (x *ServiceVolume) GetShared() bool {
 		return x.Shared
 	}
 	return false
+}
+
+func (x *ServiceVolume) GetScratch() string {
+	if x != nil {
+		return x.Scratch
+	}
+	return ""
 }
 
 // ServiceMount is an extra folder of a Space mounted into a Service
@@ -3549,10 +3566,14 @@ func (x *InstallServiceResponse) GetService() *ServiceStatus {
 }
 
 type ControlServiceRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Name          string                       `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Action        ControlServiceRequest_Action `protobuf:"varint,2,opt,name=action,proto3,enum=maitre.v1.ControlServiceRequest_Action" json:"action,omitempty"`
-	DeleteData    bool                         `protobuf:"varint,3,opt,name=delete_data,json=deleteData,proto3" json:"delete_data,omitempty"`
+	state      protoimpl.MessageState       `protogen:"open.v1"`
+	Name       string                       `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Action     ControlServiceRequest_Action `protobuf:"varint,2,opt,name=action,proto3,enum=maitre.v1.ControlServiceRequest_Action" json:"action,omitempty"`
+	DeleteData bool                         `protobuf:"varint,3,opt,name=delete_data,json=deleteData,proto3" json:"delete_data,omitempty"`
+	// With ACTION_REMOVE and without delete_data: delete the folders of the
+	// Service's scratch volumes and keep the rest (decision 335). A move to
+	// another Node asks for this, since scratch volumes start empty there.
+	DeleteScratch bool `protobuf:"varint,4,opt,name=delete_scratch,json=deleteScratch,proto3" json:"delete_scratch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3604,6 +3625,13 @@ func (x *ControlServiceRequest) GetAction() ControlServiceRequest_Action {
 func (x *ControlServiceRequest) GetDeleteData() bool {
 	if x != nil {
 		return x.DeleteData
+	}
+	return false
+}
+
+func (x *ControlServiceRequest) GetDeleteScratch() bool {
+	if x != nil {
+		return x.DeleteScratch
 	}
 	return false
 }
@@ -4211,12 +4239,13 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x03 \x01(\tR\x05value\x12\x16\n" +
-	"\x06remove\x18\x04 \x01(\bR\x06remove\"c\n" +
+	"\x06remove\x18\x04 \x01(\bR\x06remove\"}\n" +
 	"\rServiceVolume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\tR\x04size\x12\x16\n" +
-	"\x06shared\x18\x04 \x01(\bR\x06shared\"r\n" +
+	"\x06shared\x18\x04 \x01(\bR\x06shared\x12\x18\n" +
+	"\ascratch\x18\x05 \x01(\tR\ascratch\"r\n" +
 	"\fServiceMount\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x12\x12\n" +
@@ -4355,12 +4384,13 @@ const file_maitre_v1_service_proto_rawDesc = "" +
 	"\x15InstallServiceRequest\x12*\n" +
 	"\x04spec\x18\x05 \x01(\v2\x16.maitre.v1.ServiceSpecR\x04specJ\x04\b\x01\x10\x05\"L\n" +
 	"\x16InstallServiceResponse\x122\n" +
-	"\aservice\x18\x01 \x01(\v2\x18.maitre.v1.ServiceStatusR\aservice\"\xa2\x02\n" +
+	"\aservice\x18\x01 \x01(\v2\x18.maitre.v1.ServiceStatusR\aservice\"\xc9\x02\n" +
 	"\x15ControlServiceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x06action\x18\x02 \x01(\x0e2'.maitre.v1.ControlServiceRequest.ActionR\x06action\x12\x1f\n" +
 	"\vdelete_data\x18\x03 \x01(\bR\n" +
-	"deleteData\"\x92\x01\n" +
+	"deleteData\x12%\n" +
+	"\x0edelete_scratch\x18\x04 \x01(\bR\rdeleteScratch\"\x92\x01\n" +
 	"\x06Action\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fACTION_START\x10\x01\x12\x0f\n" +

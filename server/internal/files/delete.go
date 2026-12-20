@@ -81,6 +81,7 @@ func (m *Manager) Delete(ctx context.Context, req *maitrev1.DeleteRequest) (*mai
 		what = req.GetNames()[0]
 	}
 	j := &job{pb: &maitrev1.Job{State: "queued", Kind: "delete", Summary: "Delete " + what, BytesTotal: total, Current: folder}, owner: m.ownerOf(req.GetScope().GetSpaceId()), drives: scopeDrives(req.GetScope())}
+	j.restore = m.restorer(m.mediaOf(ctx, req.GetScope().GetDriveId(), req.GetScope().GetSpaceId()), j.owner, base, filepath.Join(base, folder), paths...)
 	j.run = func(ctx context.Context, j *job) error { return m.remove(ctx, j, paths) }
 	return m.enqueue(j), nil
 }

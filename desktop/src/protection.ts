@@ -3,7 +3,7 @@
 // the most copies a Space can ask for (decision 259). Pure functions, so
 // the Protection tab, the Storage tab's cards and the tests share them.
 import type { FleetNodeStatus } from "@/gen/maitre/v1/node_pb";
-import type { Drive, DriveRecord, Space } from "@/gen/maitre/v1/storage_pb";
+import type { Drive, DriveRecord, ParityStatus, Space } from "@/gen/maitre/v1/storage_pb";
 import { spacesOf } from "@/spaces";
 
 export type Word = "Protected" | "Partly protected" | "Not protected" | "Off" | "Held" | "Drive missing" | "Building parity" | "Rebuilding";
@@ -31,6 +31,18 @@ export function roleOf(d: DriveRecord): "data" | "parity" | "mirrored" {
  */
 export function heldParity(d: Drive): boolean {
   return !d.adopted && d.fstype === "btrfs" && d.label.startsWith("maitre-parity-");
+}
+
+/**
+ * A Node's last sync, scrub or rebuild that failed and has not succeeded
+ * since, in the Node's own words (issue 34); undefined while one runs or
+ * when the last one worked. A held update is not a failure: it has its own
+ * banner and its own word.
+ */
+export function parityFailure(p: ParityStatus | undefined): { title: string; detail: string } | undefined {
+  if (!p || !p.lastError || p.job) return undefined;
+  const title = p.lastError.startsWith("scrub") ? "check for damage failed" : p.lastError.startsWith("rebuild") ? "rebuild failed" : p.lastSyncUnixMs ? "parity update failed" : "first parity update failed";
+  return { title, detail: p.lastError };
 }
 
 /** The Drives of a Space on a Node that hold its files: not Parity Drives, not replaced ones. */
@@ -67,6 +79,7 @@ export function coverage(space: Space, nodeId: string, spaces: Space[], drives: 
   const levelGot = Math.min(level, parityCount);
   const withLevel = { ...base, levelGot };
   if (level > 0 && parity?.job === "fix") return { ...withLevel, word: "Rebuilding", why: `Rebuilding ${drives.find((d) => d.driveId === parity.jobDriveId)?.name ?? "a Drive"} from parity, ${Math.round(parity.progress * 100)}%` };
+  if (level > 0 && levelGot > 0 && parity && !parity.lastSyncUnixMs && parityFailure(parity)) return { ...withLevel, levelGot: 0, word: "Not protected", why: `The first parity update failed on ${nodeName}, so there is no parity yet` };
   if (level > 0 && levelGot > 0 && parity && !parity.lastSyncUnixMs) return { ...withLevel, word: "Building parity", why: parity.job === "sync" ? `First parity update, ${Math.round(parity.progress * 100)}%` : "Waiting for the first parity update" };
   if (level > 0 && levelGot > 0 && parity?.held) return { ...withLevel, word: "Held", why: parity.held };
   const shortParity = level > 0 && levelGot < level;

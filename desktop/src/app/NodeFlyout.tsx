@@ -11,11 +11,13 @@ import { formatBytes, ago } from "@/lib/format";
 import type { FleetService, FleetSnapshot } from "@/fleet/useFleet";
 import { nodeWord, provisioningLine, STALE_MS } from "@/fleet/useFleet";
 import { wayLine } from "@/fleet/reach";
+import { parityFailure } from "@/protection";
 import { spacesOf } from "@/spaces";
 import { NodeMark, ServiceIcon, StatusWord } from "./status";
 import { colorOf } from "./StorageTab";
 import { useNodeLogs } from "./LogsTab";
 import { useRoute } from "./routes";
+import { FlyoutContent } from "./FlyoutContent";
 import { averageUpdateMs, formatDuration, updatingLine } from "@/fleet/updateTimes";
 import { closePanel, openPanel } from "./layout";
 
@@ -72,7 +74,7 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
       className="absolute inset-y-0 left-full z-10 border-r bg-popover text-popover-foreground shadow-lg"
       style={{ width }}
     >
-    <motion.div data-testid="flyout-content" initial={false} animate={{ bottom }} transition={{ bottom: { type: "spring", stiffness: 500, damping: 40 } }} className="absolute inset-x-0 border-y" style={{ bottom }}>
+    <FlyoutContent edge="bottom" offset={bottom}>
       <div className="flex items-center gap-2.5 border-b px-3 py-2.5">
         <NodeMark word={word} size={32} />
         <div className="min-w-0 flex-1">
@@ -96,6 +98,8 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
         </div>
       ))}
       {st?.lastRollback && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Rolled back its last update: {st.lastRollback}</div>}
+      {st?.parity?.held && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Its parity update was held. See the Protection tab.</div>}
+      {parityFailure(st?.parity) && <div className="border-b bg-status-attention/10 px-3 py-1.5 text-xs">Its {parityFailure(st?.parity)?.title}. See the Protection tab.</div>}
       {st?.updateState === 3 && <div className="border-b bg-destructive/10 px-3 py-1.5 text-xs">Last update failed{st.updateMessage ? `: ${st.updateMessage}` : ""}</div>}
       {st?.updateStaged && st.updateState !== 2 && (
         <div className="flex items-center gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
@@ -184,7 +188,7 @@ export function NodeFlyout({ nodeId, snap, services, bottom, onEnter, onLeave, o
           </button>
         </div>
       </div>
-    </motion.div>
+    </FlyoutContent>
     </motion.div>
   );
 }

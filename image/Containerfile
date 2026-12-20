@@ -44,7 +44,7 @@ FROM registry.fedoraproject.org/fedora-bootc:42
 # ktls-utils: tlshd, the TLS handshake for NFS over TLS (decision 188).
 # ipxe-bootimgs-x86: undionly.kpxe, how a Depot netboots BIOS machines
 # (decision 223); noarch, no dependencies.
-# snapraid: parity per Space on Parity Drives (ADR 0009); Fedora packages 15.0.
+# snapraid: parity per Space on Parity Drives (ADR 0009); Fedora 42 packages 13.0.
 # zram-generator: swap in compressed RAM rather than on a disk (decision
 # 322), so a memory spike stops being terminal on a Node with no swap at
 # all and no good place to put a swap file.
@@ -82,6 +82,9 @@ COPY image/logind.conf /usr/lib/systemd/logind.conf.d/10-maitre.conf
 # Decision 322: a quarter of RAM as compressed swap, never more than 4 GiB.
 COPY image/zram-generator.conf /usr/lib/systemd/zram-generator.conf
 COPY image/tlshd.conf /etc/tlshd/config
+# Issue 34: no core dump is ever written to the system drive. The file
+# says why both settings are needed.
+COPY image/coredump.conf /usr/lib/systemd/coredump.conf.d/10-maitre.conf
 # Decision 327: a port bound on an address the Node has not been given
 # yet. The file says why.
 COPY image/sysctl.d/10-maitre.conf /usr/lib/sysctl.d/10-maitre.conf

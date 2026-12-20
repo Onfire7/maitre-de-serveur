@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MotionConfig } from "motion/react";
 import { create } from "@bufbuild/protobuf";
-import { ServiceSpecSchema, ServiceStatusSchema } from "@/gen/maitre/v1/service_pb";
+import { ComponentStatusSchema, ServiceComponentSchema, ServiceSpecSchema, ServiceStatusSchema } from "@/gen/maitre/v1/service_pb";
 import type { FleetService } from "@/fleet/useFleet";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ServiceFlyout, flyoutItems } from "./ServiceFlyout";
+import { ServiceFlyout, flyoutItems, terminalContainers } from "./ServiceFlyout";
 import { reportFrame, resetFrames, setFrameHost, showFrame } from "./frames";
 
 const service: FleetService = {
@@ -89,6 +89,29 @@ describe("the Terminal item (ADR 0011)", () => {
     const away = { ...service, nodeUnreachable: true };
     expect(terminal(away, ["terminal"])).toMatchObject({ disabled: true });
     expect(terminal(away, ["terminal"])?.reason).toMatch(/unreachable/);
+  });
+
+  it("opens into a Service whose container runs but is not healthy yet (#68)", () => {
+    // A unit waiting on Notify=healthy stays starting with its container up.
+    const waiting: FleetService = { ...service, status: create(ServiceStatusSchema, { state: 2, healthy: false }), word: "Starting" };
+    expect(terminal(waiting, ["terminal"])).toMatchObject({ disabled: false });
+    const unhealthy: FleetService = { ...service, status: create(ServiceStatusSchema, { state: 3, healthy: false, restarts: 5 }), word: "Attention" };
+    expect(terminal(unhealthy, ["terminal"])).toMatchObject({ disabled: false });
+    const failed: FleetService = { ...service, status: create(ServiceStatusSchema, { state: 4 }), word: "Attention" };
+    expect(terminal(failed, ["terminal"])).toMatchObject({ disabled: true, reason: "The Service has failed" });
+  });
+
+  it("offers the containers that are up in a Service of several, even when one has failed (#68)", () => {
+    const spec = create(ServiceSpecSchema, { name: "immich", components: ["server", "ml", "db"].map((name) => create(ServiceComponentSchema, { name })) });
+    const comp = (name: string, state: number) => create(ComponentStatusSchema, { name, state });
+    const several: FleetService = { ...service, spec, status: create(ServiceStatusSchema, { state: 4, components: [comp("server", 2), comp("ml", 4), comp("db", 3)] }), word: "Attention" };
+    expect(terminalContainers(several)).toEqual(["server", "db"]);
+    expect(terminal(several, ["terminal"])).toMatchObject({ disabled: false });
+    const down: FleetService = { ...several, status: create(ServiceStatusSchema, { state: 4, components: [comp("server", 4), comp("ml", 1), comp("db", 1)] }) };
+    expect(terminalContainers(down)).toEqual([]);
+    expect(terminal(down, ["terminal"])).toMatchObject({ disabled: true });
+    // A Node that does not report components one by one: every container.
+    expect(terminalContainers({ ...several, status: create(ServiceStatusSchema, { state: 3 }) })).toEqual(["server", "ml", "db"]);
   });
 
   it("is absent on a Node without Terminals, and in the demo Fleet", () => {

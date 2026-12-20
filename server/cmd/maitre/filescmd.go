@@ -18,15 +18,17 @@ import (
 	"github.com/Onfire7/maitre-de-serveur/server/internal/trust"
 )
 
-// runFiles is `maitre files ls|du|mv|jobs|cancel`: the file manager's back
+// runFiles is `maitre files ls|du|mv|rm|jobs|cancel`: the file manager's back
 // end (decision 122) from a terminal, for checking a Node.
 func runFiles(args []string) error {
 	fs := flag.NewFlagSet("files", flag.ExitOnError)
 	idDir := fs.String("identity", filepath.Join(defaultState(), "device"), "directory holding the caller's identity")
 	trustDir := fs.String("trust", filepath.Join(defaultState(), "device", "trusted"), "directory of *.pub files for Nodes to trust")
+	fingerprint := fs.String("fingerprint", "", "trust the Node with this key fingerprint, which is its Node id, instead of (or as well as) a trust directory")
 	addr := fs.String("addr", "127.0.0.1:7443", "Node address")
 	scope := fs.String("scope", "", "space:<id> or drive:<id>")
 	path := fs.String("path", "/", "path inside the scope")
+	names := fs.String("names", "", "rm: comma-separated names in the folder at -path")
 	toSpace := fs.String("to-space", "", "mv: destination Space")
 	toPath := fs.String("to-path", "", "mv: destination path (default: same)")
 	toNode := fs.String("to-node", "", "mv: destination Node id")
@@ -35,15 +37,18 @@ func runFiles(args []string) error {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: maitre files [flags] ls|du|mv|jobs|cancel <job>")
+		return fmt.Errorf("usage: maitre files [flags] ls|du|mv|rm|jobs|cancel <job>")
 	}
 	id, err := identity.Load(*idDir)
 	if err != nil {
 		return err
 	}
 	list := trust.New()
-	if err := list.LoadDir(*trustDir); err != nil {
+	if err := list.LoadDir(*trustDir); err != nil && *fingerprint == "" {
 		return err
+	}
+	if *fingerprint != "" {
+		list.Add(strings.ToLower(strings.TrimSpace(*fingerprint)))
 	}
 	c := maitrev1connect.NewFilesServiceClient(connect.NewClient(connecthttp.NewTransport(NewHTTPClient(mtls.ClientConfig(id, list)), "https://"+*addr)))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -88,6 +93,13 @@ func runFiles(args []string) error {
 		}
 	case "mv":
 		res, err := c.Move(ctx, &maitrev1.MoveRequest{From: sc, Path: *path, ToSpace: *toSpace, ToPath: *toPath, ToNodeId: *toNode, ToDriveId: *toDrive})
+		if err != nil {
+			return err
+		}
+		fmt.Println("queued", res.GetJobId())
+	case "rm":
+		folder := strings.Trim(*path, "/")
+		res, err := c.Delete(ctx, &maitrev1.DeleteRequest{Scope: sc, Folder: folder, Names: strings.Split(*names, ",")})
 		if err != nil {
 			return err
 		}

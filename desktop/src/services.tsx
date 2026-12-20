@@ -29,7 +29,7 @@ export interface CatalogEntry {
   /** The entry only carries other Services' traffic (a VPN client): other
    * Services may join its network in their Setup (ADR 0010). */
   tunnel?: boolean;
-  volumes: { name: string; path: string; size?: string; shared?: boolean }[];
+  volumes: { name: string; path: string; size?: string; shared?: boolean; scratch?: string }[];
   /** device: a Node device the person picks (G5); format and bytes shape a generated secret (G7). */
   settings?: { key: string; label: string; type: string; default?: string; device?: string; format?: string; bytes?: number }[];
   health?: { http?: string };
@@ -170,7 +170,7 @@ export function specFor(e: CatalogEntry, name: string, settings: Record<string, 
     healthHttp: entryPages(e)[0]?.health ?? "",
     ports: e.ports ?? [],
     tunnel: !!e.tunnel,
-    volumes: e.volumes.map((v) => ({ name: v.name, path: v.path, size: v.size ?? "", shared: !!v.shared })),
+    volumes: e.volumes.map((v) => ({ name: v.name, path: v.path, size: v.size ?? "", shared: !!v.shared, scratch: v.scratch ?? "" })),
     components: (e.components ?? []).map((c) => ({ name: c.name, image: c.image, quadlet: c.quadlet, after: c.after ?? [], waitHealthy: !!c.wait_healthy, egress: !!c.egress, shell: c.shell ?? [] })),
     shell: e.shell ?? [],
     webComponent: entryPages(e)[0]?.component ?? "",

@@ -465,8 +465,9 @@ func (m *Manager) formatted(ctx context.Context, device, label string) (*maitrev
 // ParityLabelPrefix starts the filesystem label of a Parity Drive.
 const ParityLabelPrefix = "maitre-parity-"
 
-// ParityDir is where a Parity Drive keeps SnapRAID's files, and where a
-// protected Drive keeps its content files (decision 229), under the mount.
+// ParityDir is where a Parity Drive keeps SnapRAID's files, and where the
+// data Drives chosen for it keep a content file (decision 333), under the
+// mount.
 const ParityDir = ".maitre/snapraid"
 
 // Reformat erases an adopted Drive of this Node and records it anew with a

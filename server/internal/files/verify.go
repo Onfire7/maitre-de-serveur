@@ -37,12 +37,15 @@ func (e *mismatch) Error() string { return fmt.Sprintf("the copy of %s %s", e.re
 // The copy is flushed and dropped from memory before it is read, so the
 // check reads what is on the Drive, not what was just written. A file that
 // differs is copied once more and checked again; a second difference fails
-// the move, keeping the original. It runs as as, the owner rsync wrote as.
-func (m *Manager) verify(ctx context.Context, j *job, src, dst string, as uint32) error {
+// the move, keeping the original. It runs as as, the owner rsync wrote as,
+// in the group of from, the source Space's owner, as rsync read (decision
+// 334): a source file just given its owner is 0660 at least, and the
+// destination's owner is another user.
+func (m *Manager) verify(ctx context.Context, j *job, src, dst string, as, from uint32) error {
 	var files, done uint64
 	recopied := map[string]bool{}
 	progress := func(b uint64) { j.advance(phaseVerifying, files, b) }
-	return owner.As(as, func() error {
+	return owner.AsGroup(as, from, func() error {
 		check := func(p string, d fs.DirEntry) error {
 			rel := relTo(src, p)
 			to := dst
@@ -75,7 +78,7 @@ func (m *Manager) verify(ctx context.Context, j *job, src, dst string, as uint32
 				if errors.As(err, &mm) && !recopied[rel] && len(recopied) < recopyLimit {
 					recopied[rel] = true
 					m.log.Warn("copy differs; copying it again", "file", rel, "why", mm.why)
-					if err := m.recopy(ctx, p, to, as); err != nil {
+					if err := m.recopy(ctx, p, to, as, from); err != nil {
 						return fmt.Errorf("copy %s again: %w", rel, err)
 					}
 					err = m.sameFile(ctx, j, p, to, rel, want.Size(), nil, &done, progress)
@@ -176,9 +179,9 @@ func (m *Manager) sameFile(ctx context.Context, j *job, a, b, rel string, size i
 }
 
 // recopy copies one file again, as rsync would have.
-func (m *Manager) recopy(ctx context.Context, src, dst string, as uint32) error {
+func (m *Manager) recopy(ctx context.Context, src, dst string, as, from uint32) error {
 	cmd := exec.CommandContext(ctx, m.Rsync, "-a", src, dst)
-	cmd.SysProcAttr = sysProcAttr(as)
+	cmd.SysProcAttr = sysProcAttr(as, from)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
 	}

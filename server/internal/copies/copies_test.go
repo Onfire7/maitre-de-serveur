@@ -1,7 +1,9 @@
 package copies
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -111,6 +113,88 @@ func TestPass(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// A file deleted between the walk and its copy is not short of copies and
+// not worth a warning, and its copy leaves no folders behind (issue 40).
+func TestDeletedBeforeCopy(t *testing.T) {
+	for _, via := range []string{"pass", "flush"} {
+		t.Run(via, func(t *testing.T) {
+			ctx := context.Background()
+			m, _, _ := setup(t)
+			var logs bytes.Buffer
+			m.log = slog.New(slog.NewTextHandler(&logs, nil))
+			now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+			m.Now = func() time.Time { return now }
+			src := filepath.Join(m.Mounts, "d1", "photos", "cache", "tmp", "x.part")
+			write(t, src, "short-lived", now)
+			// Free is asked once the source is chosen and before it is
+			// copied: the Service deletes its file just then.
+			m.Free = func(string) uint64 {
+				os.Remove(src)
+				return 10 << 30
+			}
+			if via == "pass" {
+				if err := m.Pass(ctx); err != nil {
+					t.Fatal(err)
+				}
+				if short := m.Statuses()[0].ShortFiles; short != 0 {
+					t.Errorf("short %d", short)
+				}
+			} else {
+				m.Changed(src)
+				now = now.Add(Quiet)
+				m.flush(ctx)
+			}
+			if logs.Len() > 0 {
+				t.Errorf("warned: %s", logs.String())
+			}
+			for _, d := range []string{"d2", "d3"} {
+				if _, err := os.Stat(filepath.Join(m.Mounts, d, "photos", "cache")); err == nil {
+					t.Errorf("folder left on %s", d)
+				}
+			}
+		})
+	}
+}
+
+// A file already gone when its copies are looked for is not short either.
+func TestDeletedBeforeLook(t *testing.T) {
+	ctx := context.Background()
+	m, _, _ := setup(t)
+	plans, err := m.plans(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range plans {
+		if p.space.GetSpaceId() != "photos" {
+			continue
+		}
+		if _, err := m.ensure(ctx, p, "gone.jpg"); !errors.Is(err, errGone) {
+			t.Fatalf("ensure on a missing file: %v", err)
+		}
+		return
+	}
+	t.Fatal("no plan for photos")
+}
+
+// Any other error still warns and counts the file short.
+func TestCopyErrorStillShort(t *testing.T) {
+	ctx := context.Background()
+	m, _, _ := setup(t)
+	var logs bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&logs, nil))
+	write(t, filepath.Join(m.Mounts, "d1", "photos", "album", "a.jpg"), "a", time.Now())
+	// A file where the copy's folder must go on both other Drives.
+	write(t, filepath.Join(m.Mounts, "d2", "photos", "album"), "in the way", time.Now())
+	write(t, filepath.Join(m.Mounts, "d3", "photos", "album"), "in the way", time.Now())
+	if err := m.Pass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// a.jpg, and "album" itself, which has no other disk to go to.
+	if short := m.Statuses()[0].ShortFiles; short != 2 || logs.Len() == 0 {
+		t.Errorf("short %d, logs %q", short, logs.String())
+	}
 }
 
 func TestChangedThenFlush(t *testing.T) {

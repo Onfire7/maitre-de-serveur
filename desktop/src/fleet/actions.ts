@@ -92,8 +92,10 @@ export async function controlService(t: Target, name: string, action: ServiceAct
   return (await services(t).controlService({ name, action: actionCode[action] })).service;
 }
 
-export async function removeService(t: Target, name: string, deleteData: boolean) {
-  return (await services(t).controlService({ name, action: ControlServiceRequest_Action.REMOVE, deleteData })).service;
+/** Removes a Service. deleteScratch deletes only the folders of its scratch
+ * volumes, for a move to another Node, which leaves them behind (decision 335). */
+export async function removeService(t: Target, name: string, deleteData: boolean, deleteScratch = false) {
+  return (await services(t).controlService({ name, action: ControlServiceRequest_Action.REMOVE, deleteData, deleteScratch })).service;
 }
 
 /**

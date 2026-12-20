@@ -23,7 +23,7 @@ import { transportFor, type Target } from "@/transport";
 import type { FleetSnapshot } from "@/fleet/useFleet";
 import { currentRecord, putSigned } from "@/fleet/sign";
 import { nextOwnerId } from "@/fleet/owners";
-import { COPIES_HELP, DAY, PARITY_HELP, heldParity, maxCopies, nextSync, scheduleWords, type Word } from "@/protection";
+import { COPIES_HELP, DAY, PARITY_HELP, heldParity, maxCopies, nextSync, parityFailure, scheduleWords, type Word } from "@/protection";
 
 /** A Node that lacks a call answers Unimplemented: say what to do instead. */
 export function needsUpdate(e: unknown, nodeName: string): Error {
@@ -40,7 +40,7 @@ export function useSpacePut(snap: FleetSnapshot | undefined) {
     try {
       await putSigned({ addr: snap.anchor.addr, fingerprint: snap.anchor.nodeId }, { kind: "space", id: s.spaceId, body: toBinary(SpaceSchema, s) }, currentRecord(snap.records, "space", s.spaceId));
     } catch (e) {
-      throw /Parity Level|copies|Mirrored Space/.test(String((e as Error).message)) ? e : needsUpdate(e, snap.nodes.find((n) => n.nodeId === snap.anchor.nodeId)?.name ?? "the Node");
+      throw /Parity Level|copies|Mirrored Space|Scratch Space/.test(String((e as Error).message)) ? e : needsUpdate(e, snap.nodes.find((n) => n.nodeId === snap.anchor.nodeId)?.name ?? "the Node");
     }
     await qc.invalidateQueries({ queryKey: ["fleet"] });
   };
@@ -68,7 +68,7 @@ export function LevelControl({ space, snap, size }: { space: Space; snap: FleetS
         <ShieldCheck className="size-3.5" /> Mirrored
       </span>
     );
-  return <Segmented label={`Parity Level of ${space.name}`} size={size} value={space.parityLevel} onChange={(v) => put(create(SpaceSchema, { ...space, parityLevel: v })).catch((e) => toast.error(String((e as Error).message ?? e)))} options={[{ v: 0, text: "Off" }, { v: 1, text: "1" }, { v: 2, text: "2" }]} />;
+  return <Segmented label={`Parity Level of ${space.name}`} size={size} value={space.parityLevel} onChange={(v) => put(create(SpaceSchema, { ...space, parityLevel: v })).catch((e) => toast.error(String((e as Error).message ?? e)))} options={[{ v: 0, text: "Off" }, { v: 1, text: "1", off: scratchKeepsOff(space) }, { v: 2, text: "2", off: scratchKeepsOff(space) }]} />;
 }
 
 /** A Space's Copies (decision 253), no higher than its Drives on separate disks (259). */
@@ -76,8 +76,13 @@ export function CopiesControl({ space, snap, size }: { space: Space; snap: Fleet
   const put = useSpacePut(snap);
   const max = snap ? maxCopies(space, snap.spaces, snap.drives, snap.status) : 3;
   const current = Math.max(1, space.copies);
-  const off = (n: number) => (n > max && n !== current ? `${space.name} has ${max} Drive${max === 1 ? "" : "s"}${space.spanNodes ? "" : " on any one Node"}. Add Drives to it for more copies.` : undefined);
+  const off = (n: number) => (n > 1 && scratchKeepsOff(space)) || (n > max && n !== current ? `${space.name} has ${max} Drive${max === 1 ? "" : "s"}${space.spanNodes ? "" : " on any one Node"}. Add Drives to it for more copies.` : undefined);
   return <Segmented label={`Copies of ${space.name}`} size={size} value={current} onChange={(v) => put(create(SpaceSchema, { ...space, copies: v })).catch((e) => toast.error(String((e as Error).message ?? e)))} options={[1, 2, 3].map((v) => ({ v, text: String(v), off: off(v) }))} />;
+}
+
+/** Why the Scratch Space takes no protection (decision 335), or nothing for any other Space. */
+export function scratchKeepsOff(space: Space): string | undefined {
+  return space.scratchForNew ? `${space.name} is the Scratch Space: it holds files Services can make again, which change too often to protect. Turn Scratch off for it on the Storage tab first.` : undefined;
 }
 
 const WORD_STYLE: Record<Word, string> = {
@@ -188,11 +193,13 @@ export function SyncLine({ snap, nodeId, status }: { snap: FleetSnapshot | undef
   if (p.job === "sync") return <span>Updating parity, {Math.round(p.progress * 100)}%</span>;
   if (p.job === "scrub") return <span>Checking files for damage, {Math.round(p.progress * 100)}%</span>;
   if (p.job === "fix") return <span>Rebuilding {snap?.drives.find((d) => d.driveId === p.jobDriveId)?.name ?? "a Drive"}, {Math.round(p.progress * 100)}%</span>;
-  if (!p.lastSyncUnixMs) return <span className="text-muted-foreground">Waiting for the first parity update</span>;
+  const failed = parityFailure(p);
+  if (!p.lastSyncUnixMs) return failed ? <span className="text-status-attention">The first parity update failed; nothing is protected yet</span> : <span className="text-muted-foreground">Waiting for the first parity update</span>;
   const next = p.nextSyncUnixMs ? new Date(Number(p.nextSyncUnixMs)) : nextSync(scheduleFor(snap, nodeId).schedule, new Date());
   return (
     <span>
       Protected as of {ago(Number(p.lastSyncUnixMs))}
+      {failed && <span className="text-status-attention"> · the last {failed.title}</span>}
       {p.unprotectedFiles > 0 && <span className="text-muted-foreground"> · {p.unprotectedFiles} newer files wait for {next.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>}
     </span>
   );

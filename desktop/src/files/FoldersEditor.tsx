@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { Space } from "@/gen/maitre/v1/storage_pb";
 import { FolderBrowser, type FolderSource } from "./FolderBrowser";
 import { volumeDir } from "./layout";
+import { isScratch, protectionOf, scratchKind, scratchWarning, SCRATCH_TEMPORARY } from "@/scratch";
 
 export interface MountChoice {
   spaceId: string;
@@ -33,19 +34,22 @@ export interface VolumeInfo {
   path: string;
   size?: string;
   shared?: boolean;
+  /** "cache" or "temporary": data the Service can make again (decision 335). */
+  scratch?: string;
 }
 
 /** Install defaults: own folders in the default Space, except volumes the
  * Catalog marks shared, which point at the top of a Space named like them
- * (Jellyfin's media at Media) or the default Space (175). */
-export function defaultFolders(volumes: VolumeInfo[], spaces: Space[], fallback: string): Folders {
+ * (Jellyfin's media at Media) or the default Space (175), and scratch
+ * volumes, which go to the Scratch Space when the Node has one (335). */
+export function defaultFolders(volumes: VolumeInfo[], spaces: Space[], fallback: string, scratch = ""): Folders {
   const f: Folders = { volumeSpaces: {}, volumeFolders: {}, mounts: [] };
   for (const v of volumes) {
     if (v.shared) {
       const like = spaces.find((s) => s.name.toLowerCase() === v.name.toLowerCase());
       f.volumeSpaces[v.name] = like?.spaceId ?? fallback;
       f.volumeFolders[v.name] = "";
-    } else f.volumeSpaces[v.name] = fallback;
+    } else f.volumeSpaces[v.name] = (isScratch(v) && scratch) || fallback;
   }
   return f;
 }
@@ -54,7 +58,12 @@ export function folderLabel(spaces: Space[], spaceId: string, folder: string) {
   return [spaces.find((s) => s.spaceId === spaceId)?.name ?? spaceId, ...folder.split("/").filter(Boolean)].join(" / ");
 }
 
-export function FoldersEditor({ volumes, spaces, value, onChange, source, serviceName, lockOwnSpace, ownExtra, onOpen, ownSpaces }: { ownSpaces?: Space[]; volumes: VolumeInfo[]; spaces: Space[]; value: Folders; onChange: (f: Folders) => void; source: (spaceId: string) => FolderSource; serviceName: string; lockOwnSpace?: boolean; ownExtra?: (volume: string) => React.ReactNode; onOpen?: (at: { volume: string } | { mount: string }) => void }) {
+export function FoldersEditor({ volumes, spaces, value, onChange, source, serviceName, lockOwnSpace, ownExtra, onOpen, ownSpaces, scratch, onMoveToScratch }: {
+  /** The Scratch Space this Service's Node can use, if any (decision 335). */
+  scratch?: Space;
+  /** Moves a scratch volume's own folder to the Scratch Space; offered beside the warning about the Space it is in. */
+  onMoveToScratch?: (volume: string) => void;
+  ownSpaces?: Space[]; volumes: VolumeInfo[]; spaces: Space[]; value: Folders; onChange: (f: Folders) => void; source: (spaceId: string) => FolderSource; serviceName: string; lockOwnSpace?: boolean; ownExtra?: (volume: string) => React.ReactNode; onOpen?: (at: { volume: string } | { mount: string }) => void }) {
   const [picking, setPicking] = useState<{ volume?: string; mount?: number; add?: boolean } | null>(null);
   const set = (patch: Partial<Folders>) => onChange({ ...value, ...patch });
   // Opens that folder on the Files tab, under the Service (195).
@@ -72,12 +81,21 @@ export function FoldersEditor({ volumes, spaces, value, onChange, source, servic
           {volumes.map((v) => {
             const picked = v.name in value.volumeFolders;
             const space = value.volumeSpaces[v.name] ?? "";
+            // Decision 335: a scratch volume's files change all the time,
+            // which is what parity and copies handle worst, and only the
+            // Scratch Space is sure never to gain them.
+            const warning = scratchWarning(v, spaces.find((s) => s.spaceId === space), scratch);
             return (
               <li key={v.name} className="space-y-2 px-3 py-2 text-sm">
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <span className="font-medium">{v.name}</span>
                     <span className="ml-2 font-mono text-[11px] text-muted-foreground">{v.path}</span>
+                    {isScratch(v) && (
+                      <span className="ml-2 rounded border px-1 py-px text-[11px] text-muted-foreground" title="Files the Service can make again, so they need no protection. A move to another Node leaves them behind.">
+                        scratch, {scratchKind(v)}
+                      </span>
+                    )}
                   </div>
                   <div className="flex rounded-md border p-0.5 text-xs" role="radiogroup" aria-label={`Where ${v.name} lives`}>
                     <button type="button" role="radio" aria-checked={!picked} className={cn("rounded px-2 py-0.5", !picked && "bg-accent font-medium")} onClick={() => picked && set({ volumeFolders: Object.fromEntries(Object.entries(value.volumeFolders).filter(([k]) => k !== v.name)) })}>
@@ -119,12 +137,24 @@ export function FoldersEditor({ volumes, spaces, value, onChange, source, servic
                       {(ownSpaces ?? spaces).map((s) => (
                         <SelectItem key={s.spaceId} value={s.spaceId}>
                           {s.name}
-                          {s.defaultForNew ? " (default)" : ""} / .Services / {serviceName || "service"} / {v.name}
+                          {s.defaultForNew ? " (default)" : ""}
+                          {scratch?.spaceId === s.spaceId ? " (scratch)" : ""} / .Services / {serviceName || "service"} / {v.name} · {protectionOf(s)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 )}
+                {warning && (
+                  <div role="alert" className="space-y-1.5 rounded-md border border-status-attention/60 bg-status-attention/10 px-2 py-1.5 text-xs">
+                    <p>{warning}</p>
+                    {!picked && onMoveToScratch && scratch && scratch.spaceId !== space && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => onMoveToScratch(v.name)}>
+                        Move {v.name} to {scratch.name}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {picked && v.scratch === SCRATCH_TEMPORARY && <p className="text-xs text-muted-foreground">Maître never empties a folder you picked, so {v.name}'s temporary files stay there until something deletes them.</p>}
               </li>
             );
           })}

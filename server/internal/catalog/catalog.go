@@ -176,7 +176,19 @@ type Volume struct {
 	// Shared suggests a folder the user picks, used by other Services too
 	// (decision 175).
 	Shared bool `yaml:"shared,omitempty" json:"shared,omitempty"`
+	// Scratch marks data the Service can make again (decision 335):
+	// ScratchCache is kept between starts, ScratchTemporary is emptied by
+	// the Node every time the Service starts. Such a volume needs no
+	// protection, so it goes to the Fleet's Scratch Space when there is
+	// one, and the Service must start correctly when it is empty.
+	Scratch string `yaml:"scratch,omitempty" json:"scratch,omitempty"`
 }
+
+// The kinds of scratch volume (Volume.Scratch, ServiceVolume.scratch).
+const (
+	ScratchCache     = "cache"
+	ScratchTemporary = "temporary"
+)
 
 // Setting is asked at install time.
 type Setting struct {
@@ -384,6 +396,17 @@ func (m *Manifest) Validate() error {
 			return fmt.Errorf("bad volume %+v: a name of lowercase letters, digits and underscores, and an absolute path", v)
 		}
 		seen[v.Name] = true
+		switch v.Scratch {
+		case "":
+		case ScratchCache, ScratchTemporary:
+			if v.Shared {
+				// A shared volume is a folder the person picks, holding
+				// their own files, which nothing may leave behind or empty.
+				return fmt.Errorf("volume %q: scratch is for a volume with a folder of its own, not a shared one", v.Name)
+			}
+		default:
+			return fmt.Errorf("volume %q: scratch is %s or %s, not %q", v.Name, ScratchCache, ScratchTemporary, v.Scratch)
+		}
 		used := false
 		for _, q := range m.templates() {
 			used = used || strings.Contains(q, "{{ .Volumes."+v.Name+" }}")
@@ -803,7 +826,7 @@ func SpecWithout(e *Manifest, name string, settings map[string]string, exposure 
 		spec.LanAddress = strings.TrimSpace(merged[LANAddressSetting])
 	}
 	for _, v := range e.Volumes {
-		spec.Volumes = append(spec.Volumes, &maitrev1.ServiceVolume{Name: v.Name, Path: v.Path, Size: v.Size, Shared: v.Shared})
+		spec.Volumes = append(spec.Volumes, &maitrev1.ServiceVolume{Name: v.Name, Path: v.Path, Size: v.Size, Shared: v.Shared, Scratch: v.Scratch})
 	}
 	return spec
 }

@@ -20,7 +20,7 @@ import { nodeDown, nodeWord } from "@/fleet/useFleet";
 import { targetFor } from "@/fleet/actions";
 import type { ConsoleState } from "@/state";
 import { spacesOf } from "@/spaces";
-import { coverage, heldParity, parityDrivesOf, roleOf } from "@/protection";
+import { coverage, heldParity, parityDrivesOf, parityFailure, roleOf } from "@/protection";
 import { colorOf } from "./StorageTab";
 import { COPIES_HELP, CopiesControl, DrainRow, LevelControl, MakeParityDialog, MirroredDialog, PARITY_HELP, ParityOffDialog, ParitySwitch, ReplaceDialog, ScheduleEditor, SpaceEdge, SyncLine, WordPill, needsUpdate, useSpacePut } from "./ProtectionControls";
 
@@ -277,6 +277,17 @@ function Banners({ snap, onReplace, onProtectNow }: { snap: FleetSnapshot | unde
           <Button size="sm" onClick={() => onProtectNow(n.nodeId)}>
             It was me, update now
           </Button>
+        </div>,
+      );
+    const failed = parityFailure(p);
+    if (failed && !p?.held && !(p && p.missingDriveIds.length > 0))
+      out.push(
+        <div key={`failed-${n.nodeId}`} className="rounded-xl border border-status-attention/60 bg-status-attention/10 p-4 text-sm">
+          <div className="font-medium">
+            {n.name}'s {failed.title}
+          </div>
+          <div className="text-muted-foreground">{p?.lastSyncUnixMs ? "Files changed since the last update that worked are not protected." : "No parity update has finished on this Node, so its Drives are not protected yet."} It is tried again at the next scheduled update. What the Node reported:</div>
+          <div className="mt-1 max-h-32 overflow-y-auto break-words font-mono text-xs text-muted-foreground">{failed.detail}</div>
         </div>,
       );
     for (const m of st?.mirrors ?? []) {
