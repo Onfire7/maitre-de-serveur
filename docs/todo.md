@@ -6,14 +6,6 @@ Work that is agreed but not yet done, grouped by the part of the system it touch
 
 The agent on every Node (`server/`).
 
-- **Relay through the anchor.** Planned in the design session of 2026-11-17; the decisions are ADR 0012 and the term is in `GLOSSARY.md`. Today the Console reads the Fleet through the anchor, but every action, Page and file transfer goes straight to the Node concerned, so a Node the Desktop cannot reach itself can be seen but not used (decision 285). Ships before Terminals. Ready to break down into tickets:
-  - **Node: the anchor's side.** An HTTP/1.1 `Upgrade` on the mTLS listener that relays to a Node named by node id, for Trusted Devices only (the Recovery Phrase's key included, Node keys refused), dialling only the target's recorded addresses. One hop. At most 256 relayed connections per Device, no bandwidth cap, TCP keepalives instead of idle timeouts. Each relayed connection is logged to the journal (Device, target, start, end, bytes each way).
-  - **Node: anchor to target.** A full-duplex HTTP/2 stream over the Nodes' own mTLS link, sharing `fleetnet`'s carry code. The target hands it to its own mTLS listener in-process, authorizes the Device as usual, and checks the relaying peer holds a Node key.
-  - **Desktop: one way to dial a Node.** A Rust function that returns a verified mTLS stream to a Node, direct or through the anchor's Relay (outer session to the anchor, inner handshake pinned to the target's node id). RPCs, file transfers and the loopback proxy all use it; reqwest gets a custom connector, or the RPC client moves to hyper with tokio-rustls.
-  - **Desktop: direct first, Relay after a second.** Start direct; if TLS has not finished in about a second, start the Relay beside it; keep the first to finish for that Node until it fails or the Connection changes. On anchor failover relayed connections drop and reconnect through the new anchor; an idempotent RPC in flight is retried once.
-  - **Console: showing it.** A Node reached through the Relay is Healthy; Unreachable means neither the Console nor the anchor reaches it. The Connection chooser and a Node's details say how each Node is reached ("at home", "over Tailscale", "through Boulder").
-  - **Out of scope.** Dialling peers over Tailscale from inside the agent, needed only for a Fleet spread across homes.
-
 ## Image
 
 The bootc image, its units and updates (`image/`).
@@ -25,15 +17,6 @@ The Protobuf schema between the Console and Nodes (`api/`).
 ## Maître Desktop
 
 The Tauri shell and the Console (`desktop/`).
-
-- **Say how long this Node takes to update.** Planned 2026-11-17. The Update confirmation says "A Node normally takes under a minute", and the Restart and Roll back dialogs say "stop for a minute or two"; both are guesses, and a real update stages and reboots for several minutes. Each Node already keeps its last 20 `UpdateRun`s, but a run's start and end span two different things: staging (downloading and preparing the image, Services still running, as long as the download takes) and the restart (Services down, as long as the machine takes). Ready to break down:
-  - **Record the restart.** The Node records when it begins restarting, in `NodeUpdate` and carried into `UpdateRun`, so each run has a total and a downtime. Runs from before this have no restart time and count toward the total only.
-  - **The figures.** The median of the Node's last 5 runs that ended `OUTCOME_UPDATED` (rolled-back runs restart twice and staged ones never, so neither counts), for the total and for the downtime, rounded to whole minutes, "under a minute" below one. Fewer than 3 such runs (with a restart time, for the downtime): no number, and the wording falls back to "a few minutes". Never borrowed from another Node; machines differ. The Node computes them, one implementation in Go, and reports them in its `GetUpdateStatus`; the rollout line uses the same function on the first Node's record; the Console only shows them.
-  - **Where they appear.** The Update confirmation: "Updates usually take about 6 minutes; its Services are down for about 2", or "its Services keep running until it next restarts" when restarting is unticked. Each Node's card, on its details and on the Updates page: the same line. The Restart (Nodes list) and Roll back dialogs: "Its Services stop for about 2 minutes", the restart being the same boot. The rollout line that names the first Node: "waiting for Avalon to take it first (usually about 6 minutes)", the first Node's figure only, never a sum for the Fleet. The Terminal warnings before an Update or a Restart (Terminals, ticket #9) say how long the Services will be down.
-  - **The progress bar for an update.** One bar in three sections: *Downloading*, *Restarting*, *Overtime*. Staging and restarting take widths from the Node's medians (staging = total minus downtime), scaled so the typical end sits at 75%, marked with a line labelled "usually about 6 min"; the last 25% is overtime. Downloading fills by the real staging percentage, never spilling over; Restarting fills by the time since the restart began. Once the restart passes its median plus 10%, the bar turns red and fills Overtime, with "Taking longer than usual. Its monitor shows the Maître banner when it is back, or an error if it is not." Past the end it stays full and red. The bar is labelled with the total elapsed time. An update staged without a restart shows Downloading only.
-  - **The progress bar for a Restart or Roll back.** One timed section, the downtime median at 75% with its marker, red past the median plus 10%, the same hint.
-  - **Without enough history.** The staging percentage, then today's pulsing bar labelled with the elapsed time, no marker.
-  - **Out of scope.** An estimate for a rollout across the Fleet.
 
 ## Catalog
 
@@ -73,7 +56,7 @@ To work out before this is broken down:
 
 ### Terminals
 
-Planned in the design session of 2026-11-17; the decisions are ADR 0011 and the term is in `GLOSSARY.md`. A Terminal is a shell or command inside one of a Service's containers, opened from the Console by a Trusted Device, held by the Service's Node. **Relay through the anchor** (under Maître Server) ships first. It gives Service commands their transport and their view. Ready to break down into tickets:
+Planned in the design session of 2026-11-17; the decisions are ADR 0011 and the term is in `GLOSSARY.md`. A Terminal is a shell or command inside one of a Service's containers, opened from the Console by a Trusted Device, held by the Service's Node. The Relay through the anchor, which carries it, has shipped (ADR 0012). It gives Service commands their transport and their view. The tracer bullet and the tickets below it that are done are closed issues; what is left is tickets #3, #10 and #23. Ready to break down into tickets:
 
 - **API.** Protobuf messages for the stream's frames (start: Service, component, argv or the shell, or a Service command's name, user, size; input; resize; output; exit with its code), a way to list a Service's Terminals with their state for the Console, and `terminal` in `NodeInfo.features`.
 - **Node: the session.** Each Terminal runs `podman exec` with a TTY in a transient systemd unit of its own that holds the PTY, so the agent can restart without ending it. About 1 MiB of recent output in memory for replay on attach; any number of Devices attached at once, the last to type or resize setting the size; at most 10 per container. It ends when its process exits, on End (SIGHUP, then SIGKILL after 5 s), or when its container stops; no idle timeout. A finished Terminal keeps its exit code until a Device has seen it, or 24 hours.
