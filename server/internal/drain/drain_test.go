@@ -303,7 +303,10 @@ func TestSweepAfterRuleChange(t *testing.T) {
 func TestCancel(t *testing.T) {
 	ctx := context.Background()
 	m, _, _, _ := setup(t)
-	started := make(chan struct{})
+	// Room for one: the copy may start before this test waits for it, and a
+	// send with nobody listening would be dropped, leaving the test waiting
+	// for good.
+	started := make(chan struct{}, 1)
 	m.Copy = func(ctx context.Context, src, dst string, dir bool, p func(uint64, string)) error {
 		select {
 		case started <- struct{}{}:
