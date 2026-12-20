@@ -75,6 +75,13 @@ describe("a Terminal in the Service's area (ADR 0011)", () => {
     expect(screen.queryByText(/exited with code/)).toBeNull();
   });
 
+  it("says the container stopped, rather than an exit code, when that ended it (#70)", async () => {
+    await opened();
+    act(() => sockets[0].node({ case: "exit", value: { $typeName: "maitre.v1.TerminalExit", reason: TerminalExit_Reason.EXITED, code: 137, message: "The container stopped, which ended this Terminal. If the Service is restarting, open a new Terminal once it runs again." } }));
+    expect(screen.getByText(/The container stopped, which ended this Terminal/)).toBeTruthy();
+    expect(screen.queryByText(/exited with code/)).toBeNull();
+  });
+
   it("says so when the container has no shell", async () => {
     await opened();
     act(() => sockets[0].node({ case: "exit", value: { $typeName: "maitre.v1.TerminalExit", reason: TerminalExit_Reason.NO_SHELL, code: 0, message: "This container has no shell" } }));
@@ -264,6 +271,7 @@ describe("the Service's Terminals (#5)", () => {
       held({ id: "aaaaaaaaaaaaaaaa", running: true, startedUnixMs: at(14, 2), opened: by("laptop", "Laptop") }),
       held({ id: "bbbbbbbbbbbbbbbb", code: 0, startedUnixMs: at(9, 30), endedUnixMs: at(9, 41), opened: by("phone", "Phone") }),
       held({ id: "cccccccccccccccc", running: true, startedUnixMs: at(10, 5), opened: by("SHA256:abc") }),
+      held({ id: "dddddddddddddddd", code: 137, containerStopped: true, startedUnixMs: at(11, 0), endedUnixMs: at(11, 20), opened: by("laptop", "Laptop") }),
     ];
     render(<TerminalList service="kuma" target={target} deps={{ list: async () => list, end: async () => {} }} onOpen={() => {}} />);
     await flush();
@@ -273,6 +281,8 @@ describe("the Service's Terminals (#5)", () => {
     expect(rows[1].textContent).toMatch(/Opened by Phone, 09:30( AM)?, exit 0 at 09:41/);
     // A Device the Node has no name for, by its key's fingerprint.
     expect(rows[2].textContent).toMatch(/Opened by SHA256:abc, 10:05( AM)?, running/);
+    // Ended by its container stopping (#70), not by the shell.
+    expect(rows[3].textContent).toMatch(/Opened by Laptop, 11:00( AM)?, container stopped at 11:20/);
   });
 
   it("reopens a Terminal started with Run as root as root, and one whose image runs as root as the image's user (#8)", async () => {

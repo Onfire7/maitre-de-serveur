@@ -312,7 +312,7 @@ func (h *Handler) start(ctx context.Context, spec *maitrev1.ServiceSpec, st *mai
 	if err := os.MkdirAll(h.cfg.Dir, 0o700); err != nil {
 		return nil, nil, fmt.Errorf("the Terminal could not start: %w", err)
 	}
-	hold := HoldSpec{Argv: argv, Size: st.GetSize(), Info: &maitrev1.Terminal{Id: id, Service: spec.GetName(), Container: label, User: user, Argv: shell,
+	hold := HoldSpec{Argv: argv, Size: st.GetSize(), Container: ctr, Info: &maitrev1.Terminal{Id: id, Service: spec.GetName(), Container: label, User: user, Argv: shell,
 		Root: st.GetRoot(), Opened: h.visit(ctx, device)}}
 	if err := h.cfg.Launcher.Launch(ctx, h.socket(id), hold); err != nil {
 		return nil, nil, fmt.Errorf("the Terminal could not start: %w", err)
@@ -510,9 +510,29 @@ func (h *Handler) container(ctx context.Context, spec *maitrev1.ServiceSpec, com
 	}
 	name = strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
 	if name == "" {
-		return "", "", "", fmt.Errorf("%s is not running", spec.GetName())
+		return "", "", "", failure{maitrev1.TerminalExit_REASON_FAILED, h.notUp(ctx, unit, label)}
 	}
 	return name, comp, label, nil
+}
+
+// notUp says, in the Console's words, why label's unit has no running
+// container: still starting or restarting, as systemd says (#70), or not
+// running at all.
+func (h *Handler) notUp(ctx context.Context, unit, label string) string {
+	out, _ := h.cfg.Run(ctx, "systemctl", "show", unit, "-p", "ActiveState", "-p", "SubState")
+	props := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+			props[k] = v
+		}
+	}
+	switch {
+	case props["SubState"] == "auto-restart":
+		return fmt.Sprintf("%s is restarting, and its container is not up. Open a Terminal once it runs again.", label)
+	case props["ActiveState"] == "activating" || props["ActiveState"] == "reloading":
+		return fmt.Sprintf("%s is still starting, and its container is not up yet: it may be downloading its image or waiting for another container. Open a Terminal once it runs.", label)
+	}
+	return fmt.Sprintf("%s is not running, so there is no container to open a Terminal in.", label)
 }
 
 // user is the image's default user, as the image names it; "root" when it

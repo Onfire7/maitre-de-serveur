@@ -92,6 +92,15 @@ describe("a Terminal's session (ADR 0011)", () => {
     sockets[0].node({ case: "exit", value: { $typeName: "maitre.v1.TerminalExit", reason: TerminalExit_Reason.EXITED, code: 130, message: "" } });
     sockets[0].onclose?.({ code: 1000, reason: "" });
     expect(s.info).toMatchObject({ phase: "exited", code: 130 });
+    expect(s.info.message).toBeUndefined();
+  });
+
+  it("says when its container stopping ended it (#70)", async () => {
+    const { s, sockets } = session();
+    await flush();
+    sockets[0].onopen?.();
+    sockets[0].node({ case: "exit", value: { $typeName: "maitre.v1.TerminalExit", reason: TerminalExit_Reason.EXITED, code: 137, message: "The container stopped, which ended this Terminal. If the Service is restarting, open a new Terminal once it runs again." } });
+    expect(s.info).toMatchObject({ phase: "exited", code: 137, message: "The container stopped, which ended this Terminal. If the Service is restarting, open a new Terminal once it runs again." });
   });
 
   it("says when the container has no shell", async () => {
