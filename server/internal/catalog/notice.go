@@ -7,14 +7,18 @@ import (
 )
 
 // sources are the projects whose material the Catalog may carry, with the
-// notice each licence asks for (plan C11, C12).
-var sources = map[string]struct{ name, url, licence string }{
-	"dashboard-icons": {"dashboard-icons by Homarr Labs", "https://github.com/homarr-labs/dashboard-icons", "Apache License 2.0"},
-	"selfh.st/icons":  {"selfh.st/icons by selfh.st", "https://github.com/selfhst/icons", "Creative Commons Attribution 4.0 International (CC BY 4.0)"},
-	"casaos":          {"CasaOS AppStore by IceWhale Technology", "https://github.com/IceWhaleTech/CasaOS-AppStore", "Apache License 2.0"},
-	"bigbear":         {"Big Bear CasaOS, Copyright (c) 2023 Big Bear Enterprises, LLC", "https://github.com/bigbeartechworld/big-bear-casaos", "MIT License"},
+// notice each licence asks for (plan C11, C12). url is where the cited files
+// can be read now; note, when set, says why that is not the project's own.
+var sources = map[string]struct{ name, url, licence, note string }{
+	"dashboard-icons": {"dashboard-icons by Homarr Labs", "https://github.com/homarr-labs/dashboard-icons", "Apache License 2.0", ""},
+	"selfh.st/icons":  {"selfh.st/icons by selfh.st", "https://github.com/selfhst/icons", "Creative Commons Attribution 4.0 International (CC BY 4.0)", ""},
+	"casaos":          {"CasaOS AppStore by IceWhale Technology", "https://github.com/IceWhaleTech/CasaOS-AppStore", "Apache License 2.0", ""},
+	// Its owner made github.com/bigbeartechworld/big-bear-casaos private on
+	// 4 November 2026 (issue #53); a fork keeps the commits cited.
+	"bigbear": {"Big Bear CasaOS, Copyright (c) 2023 Big Bear Enterprises, LLC", "https://github.com/ReCasaOS/big-bear-casaos", "MIT License",
+		"The original repository, https://github.com/bigbeartechworld/big-bear-casaos,\n  is private since November 2026. The commits cited are kept in the fork named."},
 	// An app's own logo, when no pack has one small enough.
-	"lychee": {"Lychee by LycheeOrg", "https://github.com/LycheeOrg/Lychee", "MIT License"},
+	"lychee": {"Lychee by LycheeOrg", "https://github.com/LycheeOrg/Lychee", "MIT License", ""},
 }
 
 // store is the app store an entry was converted from, by its source URL;
@@ -74,6 +78,9 @@ func Notice(idx *Index) string {
 	}
 	describe := func(k string) string {
 		if s, ok := sources[k]; ok {
+			if s.note != "" {
+				return fmt.Sprintf("%s (%s), %s.\n  %s\n", s.name, s.url, s.licence, s.note)
+			}
 			return fmt.Sprintf("%s (%s), %s:", s.name, s.url, s.licence)
 		}
 		return k + ":"

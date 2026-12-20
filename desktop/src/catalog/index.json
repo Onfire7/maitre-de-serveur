@@ -279,7 +279,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/bookstack/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/bookstack/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -404,7 +404,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=BASE_URL=\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=PLAYWRIGHT_DRIVER_URL=\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/changedetection-io/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/changedetection-io/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -468,7 +468,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=DEFAULT_WORKSPACE=/config/workspace\nEnvironment=\"PASSWORD={{ .Settings.PASSWORD }}\"\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"SUDO_PASSWORD={{ .Settings.SUDO_PASSWORD }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.projects }}:/projects:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/code-server/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/code-server/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -556,7 +556,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nHealthInterval=1m30s\nHealthTimeout=10s\nHealthRetries=3\nHealthStartPeriod=40s\nEnvironment=NODE_ENV=production\nVolume={{ .Volumes.user_data }}:/app/user-data:Z,U\nHealthCmd=[\"node\",\"/app/services/healthcheck.js\"]\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/dashy-v4/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/dashy-v4/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -711,7 +711,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/docmost/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/docmost/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -771,7 +771,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/dokuwiki/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/dokuwiki/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -806,7 +806,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\n\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/drawio/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/drawio/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -1144,7 +1144,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PGID=0\nEnvironment=PUID=0\nVolume={{ .Volumes.appdata }}:/srv/app-data:z\nVolume={{ .Volumes.documents }}:/srv/documents:z\nVolume={{ .Volumes.downloads }}:/srv/downloads:z\nVolume={{ .Volumes.gallery }}:/srv/gallery:z\nVolume={{ .Volumes.media }}:/srv/media:z\nVolume={{ .Volumes.db }}:/database:Z\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/filebrowser/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/filebrowser/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -1227,7 +1227,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.data }}:/opt/focalboard/data:Z,U\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/focalboard/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/focalboard/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -1400,7 +1400,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/ghost/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/ghost/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -1587,7 +1587,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=GOTIFY_DEFAULTUSER_NAME=admin\nEnvironment=\"GOTIFY_DEFAULTUSER_PASS={{ .Settings.ADMIN_PASSWORD }}\"\nVolume={{ .Volumes.data }}:/app/data:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/gotify/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/gotify/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -1687,7 +1687,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nEnvironment=\"GROCY_BASE_URL=//\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/grocy/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/grocy/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -1755,7 +1755,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=APPRISE_ENABLED=False\nEnvironment=DEBUG=False\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"SECRET_KEY={{ .Settings.SECRET_KEY }}\"\nEnvironment=SITE_NAME=Healthchecks\nEnvironment=\"SITE_ROOT=http://{{ .Name }}.local\"\nEnvironment=\"SUPERUSER_EMAIL={{ .Settings.SUPERUSER_EMAIL }}\"\nEnvironment=\"SUPERUSER_PASSWORD={{ .Settings.SUPERUSER_PASSWORD }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nEnvironment=INTEGRATIONS_ALLOW_PRIVATE_IPS=True\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/healthchecks/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/healthchecks/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -1815,7 +1815,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"CMD_ALLOW_ORIGIN={{ .Name }}.local\"\nEnvironment=\"CMD_DOMAIN={{ .Name }}.local\"\nEnvironment=CMD_PROTOCOL_USESSL=false\nEnvironment=CMD_URL_ADDPORT=false\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/hedgedoc/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/hedgedoc/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -1875,7 +1875,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/heimdall/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/heimdall/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -1925,7 +1925,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=DB_DIALECT=sqlite\nEnvironment=DB_URL=/appdata/db/db.sqlite\nEnvironment=\"SECRET_ENCRYPTION_KEY={{ .Settings.SECRET_ENCRYPTION_KEY }}\"\nVolume={{ .Volumes.appdata }}:/appdata:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/homarr-v2/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/homarr-v2/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -2018,7 +2018,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=HOMEPAGE_ALLOWED_HOSTS=*\nVolume={{ .Volumes.config }}:/app/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/homepage/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/homepage/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -2147,7 +2147,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\n\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/it-tools/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/it-tools/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -2325,7 +2325,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/jellystat/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/jellystat/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -2390,7 +2390,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/joplin/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/joplin/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -2578,7 +2578,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"JWT_SECRET_KEY={{ .Settings.JWT_SECRET_KEY }}\"\nEnvironment=\"FRONT_URL=http://{{ .Name }}.local\"\nVolume={{ .Volumes.data }}:/data:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/kitchenowl/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/kitchenowl/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -2691,7 +2691,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/librespeed/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/librespeed/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -2957,7 +2957,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=APP_NAME=Lychee\nEnvironment=\"APP_URL=http://{{ .Name }}.local\"\nEnvironment=DB_CONNECTION=sqlite\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=TRUSTED_PROXIES=*\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.pictures }}:/pictures:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/lychee/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/lychee/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -2997,7 +2997,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.data }}:/app/data:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/mealie/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/mealie/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -3231,7 +3231,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nExec=mosquitto -c /mosquitto-no-auth.conf\nVolume={{ .Volumes.config }}:/mosquitto/config:Z\nVolume={{ .Volumes.data }}:/mosquitto/data:Z\nVolume={{ .Volumes.log }}:/mosquitto/log:Z\nPublishPort=1883:1883/tcp\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/mosquitto/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/mosquitto/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -3458,7 +3458,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/nocodb/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/nocodb/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -3550,7 +3550,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nExec='serve'\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.cache }}:/var/cache/ntfy:Z\nVolume={{ .Volumes.config }}:/etc/ntfy:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/ntfysh/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/ntfysh/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -3590,7 +3590,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PORT=11434\nVolume={{ .Volumes.ollama }}:/root/.ollama:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/ollama-cpu/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/ollama-cpu/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -3638,7 +3638,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"OLLAMA_BASE_URL={{ .Settings.OLLAMA_BASE_URL }}\"\nVolume={{ .Volumes.data }}:/app/backend/data:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/open-webui/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/open-webui/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -3758,7 +3758,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/pairdrop/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/pairdrop/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -3881,7 +3881,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/38d1be50898ddb9f609c6bfcc26347dd41310378/Apps/paperless-ngx/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/38d1be50898ddb9f609c6bfcc26347dd41310378/Apps/paperless-ngx/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -4186,7 +4186,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/planka-v2/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/planka-v2/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -4318,7 +4318,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.data }}:/srv/data:Z,U\nVolume={{ .Volumes.config }}:/srv/cfg:Z,U\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/privatebin/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/privatebin/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -4541,7 +4541,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nHealthInterval=30s\nHealthTimeout=2s\nHealthRetries=3\nEnvironment=READECK_LOG_FORMAT=text\nEnvironment=READECK_LOG_LEVEL=info\nEnvironment=READECK_SERVER_HOST=0.0.0.0\nEnvironment=READECK_SERVER_PORT=8000\nVolume={{ .Volumes.data }}:/readeck:Z\nHealthCmd=[\"/bin/readeck\",\"healthcheck\",\"-config\",\"config.toml\"]\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/readeck/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/readeck/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -4734,7 +4734,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"APP_KEY={{ .Settings.APP_KEY }}\"\nEnvironment=DB_CONNECTION=sqlite\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/speedtest-tracker/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/speedtest-tracker/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -4858,7 +4858,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=CSRF_DISABLED=false\nEnvironment=DEFAULT_LOCALE=en-US\nEnvironment=INSTALL_BOOK_AND_ADVANCED_HTML_OPS=false\nEnvironment=LANGS=en_US\nEnvironment=SECURITY_ENABLELOGIN=true\nEnvironment=\"SECURITY_INITIALLOGIN_PASSWORD={{ .Settings.ADMIN_PASSWORD }}\"\nEnvironment=SECURITY_INITIALLOGIN_USERNAME=admin\nVolume={{ .Volumes.tessdata }}:/usr/share/tessdata:Z\nVolume={{ .Volumes.configs }}:/configs:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/stirling-pdf/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/stirling-pdf/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -5102,7 +5102,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/tandoor/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/tandoor/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -5329,7 +5329,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/umami/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/umami/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -5478,7 +5478,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/vikunja-v2/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/vikunja-v2/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -5574,7 +5574,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.db }}:/var/www/html/db:Z\nVolume={{ .Volumes.logos }}:/var/www/html/images/uploads/logos:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/wallos/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/wallos/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
@@ -5638,7 +5638,7 @@
       "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=DB_TYPE=sqlite\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.data }}:/data:Z\n",
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/wikijs/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/wikijs/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-10-29",
         "icon": {
@@ -5713,7 +5713,7 @@
       ],
       "source": {
         "from": "casaos",
-        "url": "https://github.com/bigbeartechworld/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/wordpress-v7/docker-compose.yml",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/9196c7c34f9cb6ce801aa0fd8747c5356dd138fa/Apps/wordpress-v7/docker-compose.yml",
         "licence": "MIT",
         "converted": "2026-11-02",
         "icon": {
