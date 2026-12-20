@@ -4942,11 +4942,11 @@
       "id": "t3-code",
       "name": "T3 Code",
       "summary": "A headless T3 Code server where coding agents work in a sandbox on your Node.",
-      "description": "Runs T3 Code as a Remote Environment: pair the desktop app, app.t3.codes or\na browser with it, and Claude Code and Codex work inside this Service with\nRust, Go, Node, Python and a headless browser, never touching the Node.\n\nFirst start installs T3 Code, which then keeps itself updated on the chosen\nchannel. To reach it with your T3 account, open a Terminal on this Service,\nrun `t3 connect link --headless`, accept the relay client download, approve\nthe code it shows, then restart the Service: it appears in T3 Code wherever\nyou are signed in. To pair a device without an account instead, run\n`t3 pair` there and open its link with this Service's address in place of\nits 10.90.x.x one, keeping everything from /pair on. Then log in to the\nagents in a Terminal or T3 Code's own: `claude` (then /login) and\n`codex login --device-auth`.\n\nProjects live in the Workspace folder you pick, so you can copy files in and\nout from Files.\n",
+      "description": "Runs T3 Code as a Remote Environment: pair the desktop app, app.t3.codes or\na browser with it, and Claude Code and Codex work inside this Service with\nRust, Go, Node, Python and a headless browser, never touching the Node.\nTheir temporary files are held in memory, up to a quarter of the Node's RAM.\n\nEach project brings the rest of its toolchain with Nix: `nix develop` in a\nrepository with a flake.nix, kept in the Nix volume between restarts and\nupdates. With Containers on, the agents run their own containers with\nrootless Podman, which cannot reach the Node's containers. With Virtual\nmachines on, they boot test VMs with QEMU from Nix at full speed. Temporary\nfiles, caches and those containers' images live in the scratch volume.\n\nFirst start installs T3 Code, which then keeps itself updated on the chosen\nchannel. To reach it with your T3 account, open a Terminal on this Service,\nrun `t3 connect link --headless`, accept the relay client download, approve\nthe code it shows, then restart the Service: it appears in T3 Code wherever\nyou are signed in. To pair a device without an account instead, run\n`t3 pair` there and open its link with this Service's address in place of\nits 10.90.x.x one, keeping everything from /pair on. Then log in to the\nagents in a Terminal or T3 Code's own: `claude` (then /login) and\n`codex login --device-auth`.\n\nProjects live in the Workspace folder you pick, so you can copy files in and\nout from Files.\n",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNMCA0MEMwIDE3LjkgMTcuOSAwIDQwIDBoNDMyYzIyLjEgMCA0MCAxNy45IDQwIDQwdjQzMmMwIDIyLjEtMTcuOSA0MC00MCA0MEg0MGMtMjIuMSAwLTQwLTE3LjktNDAtNDB6Ii8+PHBhdGggZD0iTTYyLjEgMTQ4aDE5NS4ydjQyLjJoLTcxLjdWMzcyaC01MS44VjE5MC4ySDYyLjF6bTM1Ni41IDEwNy44Yy05LjktOC43LTIzLTE0LjMtMzkuNS0xNi45bDUwLjQtNTcuNFYxNDhIMjcyLjd2NDEuNkgzNjhsLTQ2IDUyLjJWMjc2aDIzLjdjMTQuNyAwIDI1LjQgMi41IDMyIDcuNHM5LjkgMTEuNiA5LjkgMjAuMmMwIDktMy43IDE2LTExLjIgMjEuMXMtMTcuNyA3LjctMzAuNyA3LjdxLTE3LjI1IDAtMzQuMi01LjRjLTExLjMtMy42LTIxLjItOC41LTI5LjgtMTQuN0wyNjEuNSAzNTJjMTAuNyA3LjcgMjMuNyAxMy43IDM5IDE3LjkgMTUuNCA0LjEgMzAuOCA2LjEgNDYuNCA2LjFxMzEuOTUgMCA1Mi41LTEwLjJjMTMuNy02LjggMjMuOC0xNS43IDMwLjQtMjYuNiA2LjYtMTEuMSA5LjktMjIuOSA5LjktMzUuNSAwLTE5LjYtNy0zNS41LTIxLjEtNDcuOSIgc3R5bGU9ImZpbGw6I2ZmZiIvPjwvc3ZnPg==",
       "category": "tools",
-      "image": "ghcr.io/onfire7/t3-code-os:1.0.1@sha256:501d619f64fe0fa2e337de7ce8c162e12c13c4adcfa2cc7e6403e27764db2f0c",
-      "version": "1.0.1",
+      "image": "ghcr.io/onfire7/t3-code-os:1.1.1@sha256:0ecf97e3858bd05ef9f7db94f1da688d94d73303ea44179a306d31f7279bf319",
+      "version": "1.1.1",
       "exposure": "remote",
       "own_login": true,
       "infrastructure": false,
@@ -4964,6 +4964,18 @@
           "path": "/workspace",
           "size": "large",
           "shared": true
+        },
+        {
+          "name": "nix",
+          "path": "/nix",
+          "size": "large",
+          "scratch": "cache"
+        },
+        {
+          "name": "scratch",
+          "path": "/scratch",
+          "size": "large",
+          "scratch": "cache"
         }
       ],
       "settings": [
@@ -4977,7 +4989,7 @@
       "health": {
         "http": "/.well-known/t3/environment"
       },
-      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"T3CODE_CHANNEL={{ .Settings.T3CODE_CHANNEL }}\"\nVolume={{ .Volumes.home }}:/home/dev:Z,U\nVolume={{ .Volumes.workspace }}:/workspace:z\nShmSize=1g\n",
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"T3CODE_CHANNEL={{ .Settings.T3CODE_CHANNEL }}\"\nVolume={{ .Volumes.home }}:/home/dev:Z,U\nVolume={{ .Volumes.workspace }}:/workspace:z\n# No U: t3-os-setup hands dev these at start (docs/adr/0003).\nVolume={{ .Volumes.nix }}:/nix:Z\nVolume={{ .Volumes.scratch }}:/scratch:Z\n# /tmp in memory, not in the container's layer on the Node's system drive\n# (docs/adr/0002): at most a quarter of the Node's RAM, the % doubled for\n# systemd. exec, since agents build and run binaries there.\nTmpfs=/tmp:rw,exec,nosuid,nodev,mode=1777,size=25%%\nShmSize=1g\nNoNewPrivileges=false\n{{ if .Grants.containers }}AddDevice=/dev/net/tun\nAddDevice=/dev/fuse\nUnmask=/sys/fs/cgroup\n{{ end }}{{ if .Grants.vms }}AddDevice=/dev/kvm\n{{ end }}\n",
       "shell": [
         "/bin/bash",
         "-l"
@@ -4990,6 +5002,36 @@
           "url": "https://raw.githubusercontent.com/selfhst/icons/87a5dfd901a341e271eb453ffebce6c5a88c308e/svg/t3-code.svg"
         }
       },
+      "grants": [
+        {
+          "option": "NoNewPrivileges=false",
+          "why": "One step at start runs as root through sudo, which may run only that step: it gives the agents' user the Nix and scratch volumes. Rootless Podman's newuidmap also needs it."
+        },
+        {
+          "option": "AddDevice=/dev/net/tun",
+          "why": "Gives the agents' own containers a network, through Podman's pasta.",
+          "optional": "containers",
+          "without": "The agents cannot run containers of their own."
+        },
+        {
+          "option": "AddDevice=/dev/fuse",
+          "why": "Lets Podman store containers with fuse-overlayfs where the kernel's overlay cannot be used.",
+          "optional": "containers",
+          "without": "The agents cannot run containers of their own."
+        },
+        {
+          "option": "Unmask=/sys/fs/cgroup",
+          "why": "Lets this Service hand its agents a cgroup of their own, so their containers get resource limits and can run systemd. Limits still stop at this Service's own.",
+          "optional": "containers",
+          "without": "The agents cannot run containers of their own."
+        },
+        {
+          "option": "AddDevice=/dev/kvm",
+          "why": "Runs the agents' test virtual machines with the CPU's virtualization, not emulated.",
+          "optional": "vms",
+          "without": "The agents cannot boot virtual machines at a usable speed."
+        }
+      ],
       "project": "https://github.com/pingdotgg/t3code",
       "stars": 49229
     },
