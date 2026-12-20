@@ -4,6 +4,7 @@
 # offline owner is queued and delivered when it returns.
 set -euo pipefail
 MAITRE=${1:?path to maitre binary}
+source "$(dirname "$0")/lib.sh"
 STATE=$(mktemp -d)
 trap 'kill ${INST_PID:-} ${A_PID:-} ${B_PID:-} 2>/dev/null || true; rm -rf "$STATE"' EXIT
 PA=$(( 20000 + RANDOM % 20000 )); PB=$(( PA + 1 ))
@@ -13,7 +14,7 @@ install_node() { # name port joinflags...
   local name=$1 port=$2; shift 2
   "$MAITRE" installer --no-mdns --no-screen --no-reboot --image example.invalid/maitre:test \
     --state "$STATE/inst-$name" --fake-install "$STATE/$name" --listen "127.0.0.1:$port" 2>"$STATE/inst-$name.log" & INST_PID=$!
-  for _ in $(seq 1 50); do grep -q listening "$STATE/inst-$name.log" 2>/dev/null && break; sleep 0.1; done
+  wait_listening "$STATE/inst-$name.log" $INST_PID
   "$MAITRE" provision --identity "$STATE/device" --trust "$STATE/device/trusted" --addr "127.0.0.1:$port" --name "$name" --disk /dev/fake-ssd --yes "$@" > "$STATE/prov-$name.log"
   kill $INST_PID; wait $INST_PID 2>/dev/null || true
   mkdir -p "$STATE/device/trusted" && cp "$STATE/$name/node/identity.pub" "$STATE/device/trusted/$name.pub"
