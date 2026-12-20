@@ -465,6 +465,19 @@ mod tests {
         (node, anchor, next, fake::dead_addr().await)
     }
 
+    /// Until the Node has the call: it is then in flight through the
+    /// anchor. Not a fixed wait: on Windows a refused direct connection
+    /// takes about 2 s to fail, so the Relay connects later than on Linux (#64).
+    async fn in_flight(asked: &Mutex<Vec<String>>) {
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            while asked.lock().unwrap().is_empty() {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the call reached the Node");
+    }
+
     fn anchor(n: &fake::FakeNode) -> Option<crate::dial::Anchor> {
         Some(crate::dial::Anchor { addr: n.addr.clone(), fingerprint: n.fingerprint.clone() })
     }
@@ -478,7 +491,7 @@ mod tests {
         let client = NodeClient::new(dialer.clone());
         let call = client.call(&dead, &node.fingerprint, "/maitre.v1.NodeService/GetNodeInfo", vec![]);
         let fail_over = async {
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            in_flight(&asked).await;
             dialer.relay_through(anchor(&new));
         };
         let (res, _) = tokio::join!(call, fail_over);
@@ -496,7 +509,7 @@ mod tests {
         let client = NodeClient::new(dialer.clone());
         let call = client.call(&dead, &node.fingerprint, "/maitre.v1.NodeService/Reboot", vec![]);
         let fail_over = async {
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            in_flight(&asked).await;
             dialer.relay_through(anchor(&new));
         };
         let (res, _) = tokio::join!(call, fail_over);
