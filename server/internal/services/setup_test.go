@@ -298,6 +298,25 @@ func TestPages(t *testing.T) {
 	if _, err := m.SetPageExposure(ctx, "immich", "nope", "remote", ""); err == nil {
 		t.Fatal("unknown page")
 	}
+	// A Page at an address of its own, then back to following the Service:
+	// it keeps neither the level nor the address.
+	st, err = m.SetPageExposure(ctx, "immich", "admin", "direct", "admin.example.com", "www.admin.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pg := st.GetSpec().GetPages()[1]; pg.GetExposure() != "direct" || pg.GetPublicHost() != "admin.example.com" || st.GetSpec().GetExposure() != "private" {
+		t.Errorf("a Page's own address: %v", st.GetSpec())
+	}
+	st, err = m.SetPageExposure(ctx, "immich", "admin", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pg := st.GetSpec().GetPages()[1]; pg.GetExposure() != "" || pg.GetPublicHost() != "" || len(pg.GetMorePublicHosts()) != 0 {
+		t.Errorf("a Page following the Service again: %v", pg)
+	}
+	if exposure, hosts := services.PageExposure(st.GetSpec(), st.GetSpec().GetPages()[1]); exposure != "private" || len(hosts) != 0 {
+		t.Errorf("it follows %q %v", exposure, hosts)
+	}
 	// Setup keeps the loopback ports of Pages that stay.
 	st2, err := m.SetSetup(ctx, "immich", &maitrev1.Setup{Pages: []*maitrev1.ServicePage{proto.Clone(p[1]).(*maitrev1.ServicePage), {Name: "other", Port: 9000}}, Address: st.GetSpec().GetAddress()})
 	if err != nil {

@@ -275,11 +275,17 @@ func (m *Manager) SetPageExposure(ctx context.Context, name, page, exposure, pub
 	if p == nil {
 		return nil, fmt.Errorf("%s has no Page %q", name, page)
 	}
-	host, more, err := m.checkExposure(ctx, p.GetName(), &spec, exposure, publicHost, more)
-	if err != nil {
-		return nil, err
+	if exposure == "" {
+		// Back to following the Service: the Page keeps no level or
+		// address of its own.
+		p.Exposure, p.PublicHost, p.MorePublicHosts = "", "", nil
+	} else {
+		host, more, err := m.checkExposure(ctx, p.GetName(), &spec, exposure, publicHost, more)
+		if err != nil {
+			return nil, err
+		}
+		p.Exposure, p.PublicHost, p.MorePublicHosts = exposure, host, more
 	}
-	p.Exposure, p.PublicHost, p.MorePublicHosts = exposure, host, more
 	if _, err := m.store.Put(ctx, KindService, name, &spec, false); err != nil {
 		return nil, err
 	}

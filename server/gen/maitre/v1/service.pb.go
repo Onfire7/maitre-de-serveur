@@ -3767,7 +3767,8 @@ type SetExposureRequest struct {
 	// Required when exposure is "direct".
 	PublicHost string `protobuf:"bytes,3,opt,name=public_host,json=publicHost,proto3" json:"public_host,omitempty"`
 	// The Page to change (ADR 0010); empty changes the Service's own level,
-	// which every Page without a level of its own follows.
+	// which every Page without a level of its own follows. With a Page, an
+	// empty exposure puts it back to following the Service (decision 336).
 	Page string `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	// Further host names for "direct" (decision 332). A Console from before
 	// this sends none, which leaves the Service with public_host alone.

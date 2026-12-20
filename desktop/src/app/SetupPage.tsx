@@ -378,7 +378,7 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
     <Card>
       <CardHeader>
         <CardTitle>Pages</CardTitle>
-        <CardDescription>The web pages this Service offers. The first is its own, at {subject.name}.local; the others at {subject.name}-&lt;page&gt;.local. A Service with no page works in the background and is not in the sidebar.</CardDescription>
+        <CardDescription>The web pages this Service offers. The first is its own, at {subject.name}.local; the others at {subject.name}-&lt;page&gt;.local. A Service with no page works in the background and is not in the sidebar. A page gets an address you own under Access in the Service's details, which needs no restart.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {setup.pages.length === 0 && <p className="text-sm text-muted-foreground">No pages.</p>}
@@ -409,7 +409,16 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
                   </SelectContent>
                 </Select>
               )}
-              <Select value={p.exposure || "follow"} onValueChange={(v) => edit((s) => (s.pages[i].exposure = v === "follow" ? "" : v))}>
+              <Select
+                value={p.exposure || "follow"}
+                onValueChange={(v) =>
+                  edit((s) => {
+                    s.pages[i].exposure = v === "follow" ? "" : v;
+                    // An address of its own goes with that level only.
+                    if (v !== "direct") Object.assign(s.pages[i], { publicHost: "", morePublicHosts: [] });
+                  })
+                }
+              >
                 <SelectTrigger aria-label={`Page ${i + 1} access`} className="w-40">
                   <SelectValue />
                 </SelectTrigger>
@@ -418,6 +427,7 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
                   <SelectItem value="private">At home only</SelectItem>
                   <SelectItem value="remote">At home and away</SelectItem>
                   <SelectItem value="public">On the internet</SelectItem>
+                  {p.exposure === "direct" && <SelectItem value="direct">At your own address</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
