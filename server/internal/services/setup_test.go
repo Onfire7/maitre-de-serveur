@@ -415,3 +415,132 @@ func TestSetupSetsATerminalsShell(t *testing.T) {
 		t.Fatalf("shells %v", got.GetShells())
 	}
 }
+
+// setupNow is a Service's Setup as it stands, to change one thing of.
+func setupNow(sp *maitrev1.ServiceSpec) *maitrev1.Setup {
+	out := &maitrev1.Setup{NetworkKind: sp.GetNetworkKind(), NetworkTarget: sp.GetNetworkTarget(), FleetReach: sp.GetFleetReach(), Ports: sp.GetPorts(), Address: sp.GetAddress(), NetworkInternal: sp.GetNetworkInternal()}
+	for _, p := range sp.GetPages() {
+		out.Pages = append(out.Pages, proto.Clone(p).(*maitrev1.ServicePage))
+	}
+	for _, o := range sp.GetOverrides() {
+		out.Overrides = append(out.Overrides, proto.Clone(o).(*maitrev1.UnitOverride))
+	}
+	for _, sh := range sp.GetShells() {
+		out.Shells = append(out.Shells, proto.Clone(sh).(*maitrev1.ContainerShell))
+	}
+	return out
+}
+
+// Decision 337: a Setup restarts a container only when the unit it was
+// started from changes. A Page added to one container of a Service leaves
+// the others running, so the agents in one are not stopped by a Page for
+// an app in the other.
+func TestSetupRestartsOnlyTheContainersItChanges(t *testing.T) {
+	ctx := context.Background()
+	run := &fakeRunner{state: "active"}
+	m, _, _ := newMultiManager(t, run)
+	st, err := m.Install(ctx, multiSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the last Setup restarted, and what a preview of it said it would.
+	apply := func(change func(*maitrev1.Setup)) (said services.RestartPlan, did []string) {
+		t.Helper()
+		setup := setupNow(st.GetSpec())
+		change(setup)
+		pv, err := m.PreviewSetup(ctx, "notes", setup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run.cmds = nil
+		if st, err = m.SetSetup(ctx, "notes", setup); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range run.cmds {
+			if rest, ok := strings.CutPrefix(c, "systemctl try-restart --no-block "); ok {
+				did = append(did, rest)
+			}
+		}
+		return pv.Plan, did
+	}
+	same := func(what string, said services.RestartPlan, did []string, whole bool, comps string, units ...string) {
+		t.Helper()
+		if said.Whole != whole || strings.Join(said.Components, " ") != comps {
+			t.Errorf("%s: the preview said %+v", what, said)
+		}
+		if strings.Join(did, "|") != strings.Join(units, "|") {
+			t.Errorf("%s: restarted %q, want %q", what, did, units)
+		}
+	}
+
+	// What a Page is called is in no unit: nothing restarts.
+	said, did := apply(func(s *maitrev1.Setup) { s.Pages[0].Label = "Notes" })
+	same("a label", said, did, false, "")
+	if st.GetSpec().GetPages()[0].GetLabel() != "Notes" {
+		t.Errorf("the label was not kept: %v", st.GetSpec().GetPages())
+	}
+
+	// A Page on app publishes a port of app alone; db keeps running.
+	said, did = apply(func(s *maitrev1.Setup) {
+		s.Pages = append(s.Pages, &maitrev1.ServicePage{Name: "admin", Component: "app", Port: 3001})
+	})
+	same("a Page on app", said, did, false, "app", "notes-app.service")
+
+	// app requires db (after:), so systemd restarts it with db; the plan says so.
+	said, did = apply(func(s *maitrev1.Setup) {
+		s.Pages = append(s.Pages, &maitrev1.ServicePage{Name: "console", Component: "db", Port: 8081})
+	})
+	same("a Page on db", said, did, false, "app db", "notes-app.service notes-db.service")
+
+	// The network is every container's: the whole Service restarts.
+	said, did = apply(func(s *maitrev1.Setup) { s.NetworkInternal = true })
+	same("an internal network", said, did, true, "", "notes.target")
+
+	// The same Setup again changes nothing.
+	said, did = apply(func(*maitrev1.Setup) {})
+	same("no change", said, did, false, "")
+}
+
+// A Service of one container restarts when its unit changes, as before,
+// and not for a change that is in no unit (decision 337).
+func TestSetupOfOneContainerRestartsForItsUnitAlone(t *testing.T) {
+	ctx := context.Background()
+	m, _, _, run := newManager(t)
+	st, err := m.Install(ctx, single("jellyfin", 8096))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarts := func() (out []string) {
+		for _, c := range run.cmds {
+			if rest, ok := strings.CutPrefix(c, "systemctl try-restart --no-block "); ok {
+				out = append(out, rest)
+			}
+		}
+		return out
+	}
+	setup := setupNow(st.GetSpec())
+	setup.Pages[0].Label = "Films"
+	pv, err := m.PreviewSetup(ctx, "jellyfin", setup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.cmds = nil
+	if st, err = m.SetSetup(ctx, "jellyfin", setup); err != nil {
+		t.Fatal(err)
+	}
+	if pv.Plan.Whole || len(pv.Plan.Components) != 0 || len(restarts()) != 0 {
+		t.Errorf("a label: said %+v, restarted %q", pv.Plan, restarts())
+	}
+	setup = setupNow(st.GetSpec())
+	setup.Pages = append(setup.Pages, &maitrev1.ServicePage{Name: "admin", Port: 8097})
+	if pv, err = m.PreviewSetup(ctx, "jellyfin", setup); err != nil {
+		t.Fatal(err)
+	}
+	run.cmds = nil
+	if _, err = m.SetSetup(ctx, "jellyfin", setup); err != nil {
+		t.Fatal(err)
+	}
+	if !pv.Plan.Whole || strings.Join(restarts(), "|") != "jellyfin.service" {
+		t.Errorf("a Page: said %+v, restarted %q", pv.Plan, restarts())
+	}
+}

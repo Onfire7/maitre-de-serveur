@@ -149,6 +149,14 @@ message PreviewSetupResponse {
   repeated ProtectedOption protected = 2;
   // Services that restart when this Setup is applied, this one first.
   repeated string restarts = 3;
+  // Decision 337: true when this Service does not restart whole. Then only
+  // the containers named in restart_components restart, and none when that
+  // is empty, because no unit a container was started from changes. False
+  // when the whole Service restarts, and from a Node before this, which
+  // always restarted it.
+  bool restart_partial = 4;
+  // Component names, as a Terminal names its container.
+  repeated string restart_components = 5;
 }
 
 // RenderedUnit is one unit file as the Node would write it, with where

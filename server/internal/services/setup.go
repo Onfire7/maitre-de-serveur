@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -22,6 +23,68 @@ type Preview struct {
 	Units     map[string]unit
 	Protected []ProtectedOption
 	Restarts  []string
+	// Plan narrows Restarts for this Service (decision 337).
+	Plan RestartPlan
+}
+
+// RestartPlan is what applying a Setup restarts of the Service itself
+// (decision 337): a container restarts only when the unit it was started
+// from changes.
+type RestartPlan struct {
+	// The whole Service, as before this: its one container's unit changed,
+	// or something its containers share did.
+	Whole bool
+	// Otherwise these components alone, in the Service's order; none when
+	// no unit changes.
+	Components []string
+}
+
+// restartPlan compares the units spec renders to, set, with the ones on
+// this Node. Those are what its containers were started from: every path
+// that writes units restarts what runs from them. A Service of several
+// containers restarts only those whose own unit differs, and the ones that
+// require them (a component's after:), which systemd restarts with them.
+// Anything else that differs is shared by all of them (the network, the
+// target, the unit that empties temporary volumes) and restarts the whole
+// Service, as does joining or leaving a Tunnel and any change on one,
+// whose restart takes the Service with it.
+func (m *Manager) restartPlan(cur, spec *maitrev1.ServiceSpec, set map[string]string) RestartPlan {
+	if cur.GetNetworkKind() != spec.GetNetworkKind() || cur.GetNetworkTarget() != spec.GetNetworkTarget() || spec.GetNetworkKind() == NetworkTunnel {
+		return RestartPlan{Whole: true}
+	}
+	comps := components(spec)
+	byUnit := map[string]string{}
+	for _, c := range comps {
+		byUnit[unitBase(spec.GetName(), c)+".container"] = c.Name
+	}
+	changed := map[string]bool{}
+	for name, body := range set {
+		if on, err := os.ReadFile(m.unitPath(name)); err == nil && string(on) == body {
+			continue
+		}
+		c, ok := byUnit[name]
+		if !ok || !isMulti(spec) {
+			return RestartPlan{Whole: true}
+		}
+		changed[c] = true
+	}
+	for grew := true; grew; {
+		grew = false
+		for _, c := range comps {
+			for _, dep := range c.After {
+				if changed[dep] && !changed[c.Name] {
+					changed[c.Name], grew = true, true
+				}
+			}
+		}
+	}
+	var out RestartPlan
+	for _, c := range comps {
+		if changed[c.Name] {
+			out.Components = append(out.Components, c.Name)
+		}
+	}
+	return out
 }
 
 // Names are the preview's unit names, containers first, then the rest
@@ -194,12 +257,17 @@ func (m *Manager) PreviewSetup(ctx context.Context, name string, setup *maitrev1
 	}
 	if setup != nil {
 		out.Restarts = m.restartsFor(ctx, &cur, spec)
+		set := make(map[string]string, len(out.Units))
+		for name, u := range out.Units {
+			set[name] = u.String()
+		}
+		out.Plan = m.restartPlan(&cur, spec, set)
 	}
 	return out, nil
 }
 
-// SetSetup replaces a Service's Setup: saved, applied, and the Service
-// restarted with the Tunnel it joins or leaves.
+// SetSetup replaces a Service's Setup: saved, applied, and what the change
+// touches restarted (restartPlan), with the Tunnel it joins or leaves.
 func (m *Manager) SetSetup(ctx context.Context, name string, setup *maitrev1.Setup) (*maitrev1.ServiceStatus, error) {
 	if setup == nil {
 		return nil, errors.New("no setup")
@@ -218,6 +286,13 @@ func (m *Manager) SetSetup(ctx context.Context, name string, setup *maitrev1.Set
 	if err := m.checkSetup(ctx, spec); err != nil {
 		return nil, err
 	}
+	// Before the units are written: what differs from the ones there now.
+	plan := RestartPlan{Whole: true}
+	if vols, extra, err := m.layout(ctx, spec); err == nil {
+		if set, err := m.renderUnits(ctx, spec, vols, extra); err == nil {
+			plan = m.restartPlan(&cur, spec, set)
+		}
+	}
 	if err := m.apply(ctx, spec); err != nil {
 		return nil, err
 	}
@@ -234,13 +309,32 @@ func (m *Manager) SetSetup(ctx context.Context, name string, setup *maitrev1.Set
 			return nil, err
 		}
 	}
-	if _, err := m.run.Run(ctx, "systemctl", "try-restart", "--no-block", lifecycleUnit(spec)); err != nil {
-		return nil, err
+	if units := restartUnits(spec, plan); len(units) > 0 {
+		if _, err := m.run.Run(ctx, "systemctl", append([]string{"try-restart", "--no-block"}, units...)...); err != nil {
+			return nil, err
+		}
 	}
 	if m.OnExposure != nil {
 		m.OnExposure()
 	}
 	return m.Status(ctx, spec)
+}
+
+// restartUnits are the systemd units a plan restarts: the Service's
+// lifecycle unit, or the units of the components it names.
+func restartUnits(spec *maitrev1.ServiceSpec, plan RestartPlan) []string {
+	if plan.Whole {
+		return []string{lifecycleUnit(spec)}
+	}
+	var out []string
+	for _, c := range components(spec) {
+		for _, name := range plan.Components {
+			if c.Name == name {
+				out = append(out, unitBase(spec.GetName(), c)+".service")
+			}
+		}
+	}
+	return out
 }
 
 // reapplyTunnel writes a Tunnel's unit again, with the Services now on it,

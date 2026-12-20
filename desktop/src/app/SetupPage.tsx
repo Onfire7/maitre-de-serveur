@@ -91,6 +91,12 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
   const units = proposed.data?.units ?? current.data?.units ?? [];
   const problem = proposed.error ? String((proposed.error as Error).message ?? proposed.error) : undefined;
   const restarts = proposed.data?.restarts ?? [];
+  // Decision 337: a container restarts only when its unit changes. Believed
+  // only of a preview of exactly this Setup; else the whole Service, as a
+  // Node from before this restarts it.
+  const narrowed = !!proposed.data?.restartPartial && asked === setup && !proposed.isFetching;
+  const only = narrowed ? (proposed.data?.restartComponents ?? []) : undefined;
+  const nothing = only?.length === 0;
   const changed = JSON.stringify(setupOf(service.spec)) !== JSON.stringify(setup);
   const target_ = choices.find((c) => c.name === setup.networkTarget);
   const movesTo = setup.networkKind !== NETWORK_OWN && setup.networkKind !== NETWORK_HOST ? target_?.otherNode : undefined;
@@ -98,11 +104,11 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
   const apply = async () => {
     if (!target) return toast.error(`No address for ${service.node?.name ?? "its Node"}`);
     // ADR 0011: applying restarts these Services and ends their running Terminals.
-    if (!(await confirmEnding({ title: `Apply ${name}'s Service Configuration?`, action: "Apply and restart", groups: [{ target, services: restarts.length ? restarts : [name] }] }))) return;
+    if (!nothing && !(await confirmEnding({ title: `Apply ${name}'s Service Configuration?`, action: "Apply and restart", groups: [only ? { target, services: [name], containers: only } : { target, services: restarts.length ? restarts : [name] }] }))) return;
     setApplying(true);
     try {
       await applySetup(target, name, setup);
-      toast.success(`${name}: applied${restarts.length > 1 ? `, restarting ${restarts.join(", ")}` : ", restarting"}`);
+      toast.success(`${name}: applied${nothing ? "" : only ? `, restarting ${only.join(", ")}` : restarts.length > 1 ? `, restarting ${restarts.join(", ")}` : ", restarting"}`);
       onDone();
       go({ name: "page", service: name, page: "" });
     } catch (e) {
@@ -135,7 +141,7 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
             </Button>
           )}
           <Button size="sm" disabled={!changed || applying || !!problem} onClick={apply}>
-            {applying ? <RotateCw className="animate-spin" /> : <Check />} Apply and restart
+            {applying ? <RotateCw className="animate-spin" /> : <Check />} {nothing ? "Apply" : "Apply and restart"}
           </Button>
         </div>
       </header>
@@ -152,7 +158,12 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
         </div>
         <div className="min-w-0 space-y-3">
           <UnitsPanel units={units} before={current.data?.units ?? []} loading={proposed.isFetching || current.isLoading} />
-          {restarts.length > 0 && changed && (
+          {changed && only && (
+            <p className="text-xs text-muted-foreground">
+              {nothing ? "Applying restarts nothing: this changes no container." : `Applying restarts only ${only.length === 1 ? only[0] : `${only.slice(0, -1).join(", ")} and ${only[only.length - 1]}`}; ${name}'s other containers keep running.`}
+            </p>
+          )}
+          {restarts.length > 0 && changed && !only && (
             <p className="text-xs text-muted-foreground">
               Applying restarts {restarts.length === 1 ? restarts[0] : <>{restarts.slice(0, -1).join(", ")} and {restarts[restarts.length - 1]}</>}.
             </p>

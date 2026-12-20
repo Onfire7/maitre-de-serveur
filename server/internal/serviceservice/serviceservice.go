@@ -211,6 +211,10 @@ func (s *Service) PreviewSetup(ctx context.Context, req *maitrev1.PreviewSetupRe
 		return nil, mapErr(err)
 	}
 	out := &maitrev1.PreviewSetupResponse{Restarts: pv.Restarts}
+	// Nothing to narrow when no Setup was sent: the preview is of what is there.
+	if req.GetSetup() != nil {
+		out.RestartPartial, out.RestartComponents = !pv.Plan.Whole, pv.Plan.Components
+	}
 	for _, name := range pv.Names() {
 		u := pv.Units[name]
 		out.Units = append(out.Units, &maitrev1.RenderedUnit{Name: name, Body: u.String(), Sources: u.Sources()})

@@ -105,8 +105,9 @@ export interface EndingAsk {
   title: string;
   /** The button that goes ahead: "Stop", "Restart", "Update". */
   action: string;
-  /** Where the action lands: each Node, with the Services it touches. */
-  groups: { target: Target | undefined; services: readonly string[] }[];
+  /** Where the action lands: each Node, with the Services it touches, and
+   * of those only these containers when it restarts some (decision 337). */
+  groups: { target: Target | undefined; services: readonly string[]; containers?: readonly string[] }[];
 }
 
 /**
@@ -123,7 +124,9 @@ export function useEndingConfirm(list?: (t: Target, service: string) => Promise<
     setShown(null);
   };
   async function confirm(ask: EndingAsk): Promise<boolean> {
-    const running = (await Promise.all(ask.groups.map((g) => (g.target ? runningTerminals(g.target, g.services, list) : [])))).flat();
+    const running = (
+      await Promise.all(ask.groups.map(async (g) => (g.target ? (await runningTerminals(g.target, g.services, list)).filter((t) => !g.containers || g.containers.includes(t.container)) : [])))
+    ).flat();
     if (!running.length) return true;
     const services = new Set(ask.groups.flatMap((g) => g.services));
     return new Promise((resolve) => {
