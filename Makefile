@@ -98,9 +98,11 @@ image-debug: build ## Build the image with the debug console's remote surface (d
 publish: build ## Publish the local image build into the Depot as maitre-server:$(TAG) (TAG=dev; DEBUG=1 publishes the image-debug build; NETBOOT=1 also builds netboot files; they are rebuilt anyway when the Depot already has some)
 	./server/bin/maitre depot publish localhost/maitre-server:$(IMAGE_TAG) --tag $(TAG) $(if $(NETBOOT),--netboot)
 	@./scripts/image-prune.sh --keep localhost/maitre-server:$(IMAGE_TAG) || echo 'warning: image-prune failed; the publish itself succeeded'
+	@./server/bin/maitre depot prune || echo 'warning: depot prune failed; the publish itself succeeded'
 
-image-prune: ## Remove old localhost/maitre-server builds and their build layers, this project's only; keeps the IMAGE_KEEP (3) newest, anything under IMAGE_MIN_AGE_HOURS (24) old, and KEEP=<ref> (DRY=1 lists without removing; publish runs it)
+image-prune: build ## Remove old localhost/maitre-server builds and their build layers, this project's only; keeps the IMAGE_KEEP (3) newest, anything under IMAGE_MIN_AGE_HOURS (24) old, and KEEP=<ref>. Then drop Depot images no tag has pointed at for a day (DRY=1 lists without removing; publish runs both)
 	@./scripts/image-prune.sh $(if $(DRY),-n) $(if $(KEEP),--keep $(KEEP))
+	@./server/bin/maitre depot prune $(if $(DRY),-n)
 
 depot: build ## Build the image, publish it, and serve the Depot to Nodes on the LAN; Enter rebuilds and republishes. With a Depot already serving, only builds and publishes (DEBUG=1 for the debug image, as depot-debug; NETBOOT=1 answers PXE, asks for sudo; SERIAL=1 gives netbooted VMs a serial console)
 	$(MAKE) image$(if $(DEBUG),-debug) publish VERSION=$(VERSION) DEBUG=$(DEBUG) TAG=$(TAG) NETBOOT=$(NETBOOT)
