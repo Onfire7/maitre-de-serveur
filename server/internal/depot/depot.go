@@ -52,6 +52,11 @@ func Publish(ctx context.Context, l Layout, image, name, tag string, stdout, std
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return err
 	}
+	unlock, err := lockLayout(dest)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	cmd := exec.CommandContext(ctx, "podman", "push", image, "oci:"+dest+":"+tag)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	if err := cmd.Run(); err != nil {

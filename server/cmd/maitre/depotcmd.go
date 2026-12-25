@@ -30,9 +30,10 @@ import (
 //	maitre depot publish <local image> [--name maitre-server] [--tag dev]
 //	maitre depot ls
 //	maitre depot serve [--listen :8080]
+//	maitre depot prune [--min-age 24h] [-n]
 func runDepot(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: maitre depot <publish|ls|serve> [flags]")
+		return errors.New("usage: maitre depot <publish|ls|serve|prune> [flags]")
 	}
 	switch args[0] {
 	case "publish":
@@ -41,6 +42,8 @@ func runDepot(args []string) error {
 		return runDepotLs(args[1:])
 	case "serve":
 		return runDepotServe(args[1:])
+	case "prune":
+		return runDepotPrune(args[1:])
 	}
 	return fmt.Errorf("maitre depot: unknown command %q", args[0])
 }
@@ -96,6 +99,32 @@ func runDepotPublish(args []string) error {
 		}
 		fmt.Printf("netboot files in %s (%s)\n", l.Boot(), time.Since(started).Round(time.Second))
 	}
+	return nil
+}
+
+// runDepotPrune drops manifests no tag points at any more, once they have
+// been untagged for --min-age, and the blobs nothing else uses (issue 93).
+func runDepotPrune(args []string) error {
+	fs := flag.NewFlagSet("depot prune", flag.ContinueOnError)
+	dir := depotFlags(fs)
+	minAge := fs.Duration("min-age", 24*time.Hour, "keep a manifest until it has been untagged this long, and a blob until it is this old, so a pull already started can finish")
+	dry := fs.Bool("n", false, "dry run: say what would be removed, change nothing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("usage: maitre depot prune [--dir D] [--min-age 24h] [-n]")
+	}
+	r, err := depot.Prune(depot.Layout{Dir: *dir}, depot.PruneOptions{MinAge: *minAge, DryRun: *dry})
+	if err != nil {
+		return err
+	}
+	verb := "removed"
+	if *dry {
+		verb = "would remove"
+	}
+	fmt.Printf("depot prune: %s %d untagged manifests and %d blobs (%s); %d untagged manifests wait until they are %s untagged\n",
+		verb, r.Manifests, r.Blobs, depot.FormatBytes(r.Bytes), r.Waiting, *minAge)
 	return nil
 }
 

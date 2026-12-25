@@ -73,7 +73,7 @@ make depot-debug         # the same with the debug image (`maitre debug read` an
 
 With a Depot already serving, `make depot` and `make depot-debug` only build and publish, and the running Depot serves the new image. The steps are still there on their own: `make image` or `make image-debug` builds, `make publish` (`DEBUG=1` for the debug build) copies it into the Depot, and `make depot-serve` serves without building.
 
-Each publish then prunes this project's older builds from the local podman store (`scripts/image-prune.sh`; the Depot keeps its own copy of what it publishes). It keeps the newest three, anything under a day old, and the image just built, and touches only `localhost/maitre-server` tags and the build layers `make image` labels `dev.maitre.build=maitre-server`. `make image-prune DRY=1` lists what it would remove.
+Each publish then prunes this project's older builds from the local podman store (`scripts/image-prune.sh`; the Depot keeps its own copy of what it publishes). It keeps the newest three, anything under a day old, and the image just built, and touches only `localhost/maitre-server` tags and the build layers `make image` labels `dev.maitre.build=maitre-server`. It then runs `maitre depot prune`, which drops Depot images no tag has pointed at for a day, and the blobs only they used. `make image-prune DRY=1` lists what both would remove.
 
 To install new machines over the network instead of from media, build the netboot files once per image and let the Depot answer PXE (decisions 79 to 91; Secure Boot may stay on, shim and GRUB come from the image):
 
