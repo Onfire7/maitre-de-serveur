@@ -5,8 +5,11 @@
 #
 # It removes only:
 #   - localhost/maitre-server tags, and
-#   - untagged intermediate images that `make image` labelled
-#     dev.maitre.build=maitre-server (podman build --layer-label), and
+#   - untagged images nothing builds on any more: the intermediate images
+#     `make image` labelled dev.maitre.build=maitre-server (podman build
+#     --layer-label), and a build whose tag a later build took (a rebuild
+#     of the same dirty tree), which carries the Containerfile's
+#     org.opencontainers.image.source label instead, and
 #   - buildah working containers left by an interrupted build of ours.
 # The store is shared with other projects, so it never runs a store-wide
 # prune. Everything younger than IMAGE_MIN_AGE_HOURS is kept: several
@@ -24,6 +27,8 @@ set -u
 
 REPO=localhost/maitre-server
 LABEL=dev.maitre.build=maitre-server
+# The final image is not layer-labelled; image/Containerfile gives it this.
+SOURCE=org.opencontainers.image.source=https://github.com/Onfire7/maitre-de-serveur
 KEEP_N=${IMAGE_KEEP:-3}
 MIN_AGE_H=${IMAGE_MIN_AGE_HOURS:-24}
 DRY=
@@ -34,6 +39,7 @@ while [ $# -gt 0 ]; do
 	-n) DRY=1 ;;
 	--keep)
 		shift
+		[ $# -gt 0 ] || { echo "image-prune: --keep needs an image" >&2; exit 2; }
 		id=$(podman image inspect --format '{{.Id}}' "$1" 2>/dev/null) && KEEP_ID[$id]=1
 		;;
 	*) echo "image-prune: unknown argument $1" >&2; exit 2 ;;
@@ -83,11 +89,18 @@ podman ps -a --external --format '{{.ID}} {{.ImageID}} {{.Names}} {{.Created.Uni
 		if [ -n "$DRY" ]; then say "would remove working container $name"; else podman rm -f "$cid" >/dev/null 2>&1; fi
 	done
 
-# 3. Untagged intermediates we labelled, older than the cutoff. One that
-# a kept image still builds on is refused by podman, and stays; repeat
-# until a pass removes nothing, since removing a child frees its parent.
+# 3. Untagged images of ours that nothing builds on, older than the
+# cutoff. Only those: podman does remove an image that a kept one builds
+# on, which frees nothing (the kept image still holds the layers) and
+# costs the next build its cache. Removing one leaves its parent with
+# nothing built on it, so repeat until a pass removes nothing. A stage the
+# final image only copies from (agent, selinux) ends in an image nothing
+# builds on, so a day after it was built it goes, and the next build runs
+# that stage again.
 untagged() {
-	podman images -a --filter "label=$LABEL" --format '{{.ID}}' 2>/dev/null | sort -u |
+	for filter in "label=$LABEL" "label=$SOURCE"; do
+		podman images --filter dangling=true --filter "$filter" --format '{{.ID}}' 2>/dev/null
+	done | sort -u |
 		while read -r id; do
 			podman image inspect --format '{{.Created.Unix}} {{.Id}} {{len .RepoTags}}' "$id" 2>/dev/null
 		done | awk -v c="$cutoff" '$1 < c && $3 == 0 { print $2 }'
@@ -95,7 +108,7 @@ untagged() {
 layers=0
 if [ -n "$DRY" ]; then
 	layers=$(untagged | wc -l)
-	say "would remove up to $layers untagged build layers older than ${MIN_AGE_H}h (those a kept image builds on stay)"
+	say "would remove $layers untagged images older than ${MIN_AGE_H}h that nothing builds on, and the build layers only they use"
 else
 	for _ in 1 2 3 4 5 6 7 8; do
 		gone=0
@@ -111,7 +124,7 @@ fi
 if [ -n "$DRY" ]; then
 	say "dry run: would remove $removed of ${#kept[@]}+$removed $REPO tags"
 else
-	say "removed $removed $REPO tags and $layers untagged build layers"
+	say "removed $removed $REPO tags and $layers untagged images nothing builds on"
 fi
 say "kept: ${kept[*]:-(none)}"
 exit 0
