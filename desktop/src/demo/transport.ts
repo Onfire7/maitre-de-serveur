@@ -89,6 +89,13 @@ function withSetup(f: DemoFleet, cur: ServiceSpec, setup: DemoSetup): ServiceSpe
   } as never);
 }
 
+/** Whether a Setup leaves every unit of a Service as it is (decision 337).
+ * Never on a Tunnel, which is written again and restarts what is on it. */
+function sameUnits(f: DemoFleet, cur: ServiceSpec, next: ServiceSpec): boolean {
+  if (cur.networkKind === "tunnel" || next.networkKind === "tunnel") return false;
+  return JSON.stringify(f.unitsOf(cur).map((u) => [u.name, u.body])) === JSON.stringify(f.unitsOf(next).map((u) => [u.name, u.body]));
+}
+
 /** The Services a Setup restarts: this one, the Tunnel it joins or
  * leaves, and that Tunnel's other Services. */
 function restartsFor(f: DemoFleet, cur: ServiceSpec, next: ServiceSpec): string[] {
@@ -349,7 +356,9 @@ const handlers: Record<string, Handler> = {
     if (!s) throw fail(Code.NotFound, `no Service ${i.name}`);
     const setup = i.setup as DemoSetup | undefined;
     const spec = setup ? withSetup(f, s.spec, setup) : s.spec;
-    return { units: f.unitsOf(spec), protected: protectedFor(f, spec), restarts: setup ? restartsFor(f, s.spec, spec) : [] };
+    // Decision 337: nothing restarts when no unit changes; the demo does
+    // not tell one container's restart from the whole Service's.
+    return { units: f.unitsOf(spec), protected: protectedFor(f, spec), restarts: setup ? restartsFor(f, s.spec, spec) : [], restartPartial: !!setup && sameUnits(f, s.spec, spec), restartComponents: [] };
   },
   "ServiceService/SetSetup": (f, n, i, addr) => {
     needNode(n, addr);
@@ -359,8 +368,8 @@ const handlers: Record<string, Handler> = {
     if (!setup) throw fail(Code.InvalidArgument, "no setup");
     const next = withSetup(f, s.spec, setup);
     needGrants(f, next, s.spec.nodeId);
+    const running = (s.state === ServiceStatus_State.RUNNING || s.state === ServiceStatus_State.STARTING) && !sameUnits(f, s.spec, next);
     s.spec = next;
-    const running = s.state === ServiceStatus_State.RUNNING || s.state === ServiceStatus_State.STARTING;
     f.rebuildRecords();
     return { service: running ? f.control(s.spec.name, "restart") : f.status(s) };
   },

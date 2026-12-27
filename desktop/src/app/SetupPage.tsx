@@ -91,6 +91,12 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
   const units = proposed.data?.units ?? current.data?.units ?? [];
   const problem = proposed.error ? String((proposed.error as Error).message ?? proposed.error) : undefined;
   const restarts = proposed.data?.restarts ?? [];
+  // Decision 337: a container restarts only when its unit changes. Believed
+  // only of a preview of exactly this Setup; else the whole Service, as a
+  // Node from before this restarts it.
+  const narrowed = !!proposed.data?.restartPartial && asked === setup && !proposed.isFetching;
+  const only = narrowed ? (proposed.data?.restartComponents ?? []) : undefined;
+  const nothing = only?.length === 0;
   const changed = JSON.stringify(setupOf(service.spec)) !== JSON.stringify(setup);
   const target_ = choices.find((c) => c.name === setup.networkTarget);
   const movesTo = setup.networkKind !== NETWORK_OWN && setup.networkKind !== NETWORK_HOST ? target_?.otherNode : undefined;
@@ -98,11 +104,11 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
   const apply = async () => {
     if (!target) return toast.error(`No address for ${service.node?.name ?? "its Node"}`);
     // ADR 0011: applying restarts these Services and ends their running Terminals.
-    if (!(await confirmEnding({ title: `Apply ${name}'s Service Configuration?`, action: "Apply and restart", groups: [{ target, services: restarts.length ? restarts : [name] }] }))) return;
+    if (!nothing && !(await confirmEnding({ title: `Apply ${name}'s Service Configuration?`, action: "Apply and restart", groups: [only ? { target, services: [name], containers: only } : { target, services: restarts.length ? restarts : [name] }] }))) return;
     setApplying(true);
     try {
       await applySetup(target, name, setup);
-      toast.success(`${name}: applied${restarts.length > 1 ? `, restarting ${restarts.join(", ")}` : ", restarting"}`);
+      toast.success(`${name}: applied${nothing ? "" : only ? `, restarting ${only.join(", ")}` : restarts.length > 1 ? `, restarting ${restarts.join(", ")}` : ", restarting"}`);
       onDone();
       go({ name: "page", service: name, page: "" });
     } catch (e) {
@@ -135,7 +141,7 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
             </Button>
           )}
           <Button size="sm" disabled={!changed || applying || !!problem} onClick={apply}>
-            {applying ? <RotateCw className="animate-spin" /> : <Check />} Apply and restart
+            {applying ? <RotateCw className="animate-spin" /> : <Check />} {nothing ? "Apply" : "Apply and restart"}
           </Button>
         </div>
       </header>
@@ -152,7 +158,12 @@ export function SetupPage({ service, services, target, onDone }: { service: Flee
         </div>
         <div className="min-w-0 space-y-3">
           <UnitsPanel units={units} before={current.data?.units ?? []} loading={proposed.isFetching || current.isLoading} />
-          {restarts.length > 0 && changed && (
+          {changed && only && (
+            <p className="text-xs text-muted-foreground">
+              {nothing ? "Applying restarts nothing: this changes no container." : `Applying restarts only ${only.length === 1 ? only[0] : `${only.slice(0, -1).join(", ")} and ${only[only.length - 1]}`}; ${name}'s other containers keep running.`}
+            </p>
+          )}
+          {restarts.length > 0 && changed && !only && (
             <p className="text-xs text-muted-foreground">
               Applying restarts {restarts.length === 1 ? restarts[0] : <>{restarts.slice(0, -1).join(", ")} and {restarts[restarts.length - 1]}</>}.
             </p>
@@ -378,7 +389,7 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
     <Card>
       <CardHeader>
         <CardTitle>Pages</CardTitle>
-        <CardDescription>The web pages this Service offers. The first is its own, at {subject.name}.local; the others at {subject.name}-&lt;page&gt;.local. A Service with no page works in the background and is not in the sidebar.</CardDescription>
+        <CardDescription>The web pages this Service offers. The first is its own, at {subject.name}.local; the others at {subject.name}-&lt;page&gt;.local. A Service with no page works in the background and is not in the sidebar. A page gets an address you own under Access in the Service's details, which needs no restart.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {setup.pages.length === 0 && <p className="text-sm text-muted-foreground">No pages.</p>}
@@ -409,7 +420,16 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
                   </SelectContent>
                 </Select>
               )}
-              <Select value={p.exposure || "follow"} onValueChange={(v) => edit((s) => (s.pages[i].exposure = v === "follow" ? "" : v))}>
+              <Select
+                value={p.exposure || "follow"}
+                onValueChange={(v) =>
+                  edit((s) => {
+                    s.pages[i].exposure = v === "follow" ? "" : v;
+                    // An address of its own goes with that level only.
+                    if (v !== "direct") Object.assign(s.pages[i], { publicHost: "", morePublicHosts: [] });
+                  })
+                }
+              >
                 <SelectTrigger aria-label={`Page ${i + 1} access`} className="w-40">
                   <SelectValue />
                 </SelectTrigger>
@@ -418,6 +438,7 @@ function PagesCard({ setup, edit, subject }: { setup: Setup; edit: (f: (s: Setup
                   <SelectItem value="private">At home only</SelectItem>
                   <SelectItem value="remote">At home and away</SelectItem>
                   <SelectItem value="public">On the internet</SelectItem>
+                  {p.exposure === "direct" && <SelectItem value="direct">At your own address</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
