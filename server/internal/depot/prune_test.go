@@ -192,6 +192,31 @@ func TestPruneKeepsAFreshBlobNothingListsYet(t *testing.T) {
 	}
 }
 
+// A tagged manifest that cannot be parsed must stop the prune: treating it
+// as using nothing would delete the tagged image's config and layers.
+func TestPruneRefusesWhenAKeptManifestCannotBeRead(t *testing.T) {
+	f := newFakeLayout(t)
+	f.age(t, 30*24*time.Hour)
+	p := filepath.Join(f.dir, "blobs", "sha256", f.newManifest[len("sha256:"):])
+	if err := os.WriteFile(p, []byte("not a manifest"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(f.dir, "index.json"))
+
+	r, err := Prune(f.l, PruneOptions{MinAge: 0})
+	if err == nil {
+		t.Fatalf("pruned around a tagged manifest it could not read: %+v", r)
+	}
+	for _, d := range []string{f.shared, f.newOnly, f.oldManifest, f.oldOnly} {
+		if !f.has(d) {
+			t.Errorf("%s was deleted by a prune that failed", d)
+		}
+	}
+	if after, _ := os.ReadFile(filepath.Join(f.dir, "index.json")); string(after) != string(before) {
+		t.Error("index.json changed in a prune that failed")
+	}
+}
+
 func TestPruneWaitsForAPublish(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no flock")

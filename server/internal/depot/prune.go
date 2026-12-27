@@ -193,8 +193,9 @@ func pruneLayout(dir string, o PruneOptions) (PruneResult, error) {
 
 // reachable returns every blob digest the given manifests use: each
 // manifest itself, its config and layers, and for an image index the
-// manifests it lists, recursively. A blob that is missing or unreadable
-// stops nothing; it simply has no children.
+// manifests it lists, recursively. A manifest that is not there has no
+// children. One that is there but cannot be read or parsed is an error:
+// carrying on would count its config and layers as unused and delete them.
 func reachable(dir string, roots []string) (map[string]bool, error) {
 	used := map[string]bool{}
 	queue := append([]string(nil), roots...)
@@ -206,16 +207,19 @@ func reachable(dir string, roots []string) (map[string]bool, error) {
 		}
 		used[d] = true
 		b, err := os.ReadFile(filepath.Join(dir, "blobs", "sha256", strings.TrimPrefix(d, "sha256:")))
-		if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
 			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("manifest %s: %w", d, err)
 		}
 		var m struct {
 			Config    *ociDescriptor  `json:"config"`
 			Layers    []ociDescriptor `json:"layers"`
 			Manifests []ociDescriptor `json:"manifests"`
 		}
-		if json.Unmarshal(b, &m) != nil {
-			continue
+		if err := json.Unmarshal(b, &m); err != nil {
+			return nil, fmt.Errorf("manifest %s: %w", d, err)
 		}
 		if m.Config != nil {
 			used[m.Config.Digest] = true
