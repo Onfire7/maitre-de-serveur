@@ -20,6 +20,8 @@ import { NodeService, type NodeInfo } from "@/gen/maitre/v1/node_pb";
 import { FilesService } from "@/gen/maitre/v1/files_pb";
 import { transportFor, type Target } from "@/transport";
 import type { FleetService, FleetSnapshot } from "@/fleet/useFleet";
+import type { ServicePage } from "@/gen/maitre/v1/service_pb";
+import { pageHost, pageLabel, pageStatusOf, pagesOf } from "@/fleet/pages";
 import { services as serviceClient } from "@/fleet/actions";
 import { declined, grantsOf, optionNote, revokeGrant } from "@/fleet/grants";
 import { ServiceIcon } from "./status";
@@ -74,6 +76,7 @@ function useDomains(snap: FleetSnapshot | undefined): string[] {
 }
 
 export const ACCESS_TITLES: Record<string, string> = {
+  follow: "As the Service",
   private: "At home only",
   remote: "From anywhere, for you",
   public: "Public, at a Tailscale address",
@@ -102,6 +105,7 @@ export function AccessChoice({
   infrastructure,
   forwardState,
   compact,
+  follow,
 }: {
   name: string;
   choice: string;
@@ -121,6 +125,9 @@ export function AccessChoice({
   forwardState?: string;
   /** One column, for a sheet. */
   compact?: boolean;
+  /** For a Page (decision 336): what following its Service gives it now.
+   * Adds that as the first choice. */
+  follow?: string;
 }) {
   const { go } = useRoute();
   // Decision 220: under the Fleet's domain by default, so there is nothing to type.
@@ -154,6 +161,7 @@ export function AccessChoice({
     ));
   const portMapping = info?.portMapping ?? "";
   const options: { id: string; title: string; detail: string; disabled?: boolean; why?: string }[] = [
+    ...(follow ? [{ id: "follow", title: ACCESS_TITLES.follow, detail: follow }] : []),
     { id: "private", title: ACCESS_TITLES.private, detail: "Devices on your network, and this app." },
     { id: "remote", title: ACCESS_TITLES.remote, detail: "Your devices on Tailscale, wherever they are. Nobody else.", disabled: !remoteReady, why: "connect the Fleet to Tailscale first" },
     { id: "public", title: ACCESS_TITLES.public, detail: "Anyone on the internet with the link; nothing to set up.", disabled: !remoteReady || !canPublic, why: !canPublic ? "network infrastructure stays at home" : "connect the Fleet to Tailscale first" },
@@ -290,56 +298,128 @@ export function accessReady(choice: string, host: string, ack: boolean, more: st
 
 const sameHosts = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** Who can reach a Service: the choice as it is, changed in place (194, 195). */
+/**
+ * Who can reach a Service: the choice as it is, changed in place (194, 195).
+ * A Service of several Pages has a choice for each as well (decision 336):
+ * one Page can be at an address the person owns while the rest stay at home.
+ */
 export function AccessEditor({ service, target, snap }: { service: FleetService; target: Target | undefined; snap: FleetSnapshot | undefined }) {
+  const pages = pagesOf(service.spec);
+  const [picked, setPicked] = useState("");
+  const several = pages.length > 1;
+  const page = several ? pages.find((p) => p.name === picked) : undefined;
+  const now = (exposure: string, host: string, more: string[] | undefined) =>
+    exposure === "direct" && host ? `${host}${more?.length ? ` and ${more.length} more` : ""}` : ACCESS_TITLES[exposure || "private"];
+  const rows: { id: string; title: string; now: string }[] = [
+    { id: "", title: service.spec.name, now: now(service.spec.exposure, service.spec.publicHost, service.spec.morePublicHosts) },
+    ...pages.map((p) => ({ id: p.name, title: `Page ${pageLabel(p)}`, now: p.exposure ? now(p.exposure, p.publicHost, p.morePublicHosts) : ACCESS_TITLES.follow })),
+  ];
+  return (
+    <div className="max-w-2xl space-y-4">
+      {several && (
+        <div className="space-y-1.5">
+          <div role="group" aria-label="Access for" className="divide-y rounded-lg border text-sm">
+            {rows.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={(page?.name ?? "") === r.id}
+                className={cn("flex w-full items-baseline gap-3 px-3 py-1.5 text-left hover:bg-muted/50", (page?.name ?? "") === r.id && "bg-muted font-medium")}
+                onClick={() => setPicked(r.id)}
+              >
+                <span className="min-w-0 flex-1 truncate">{r.title}</span>
+                <span className="truncate text-xs font-normal text-muted-foreground">{r.now}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Each page follows {service.spec.name} unless it has a choice of its own, such as one page at an address you own while the rest stay at home.</p>
+        </div>
+      )}
+      <AccessFor key={page?.name ?? ""} service={service} target={target} snap={snap} page={page} />
+    </div>
+  );
+}
+
+/** The choice for a Service, or for one Page of it. */
+function AccessFor({ service, target, snap, page }: { service: FleetService; target: Target | undefined; snap: FleetSnapshot | undefined; page: ServicePage | undefined }) {
   const qc = useQueryClient();
   const info = useNodeInfo(target, true);
+  const spec = service.spec;
+  // A Page is named as it is at home, <service>-<page>, so its address
+  // defaults under the Fleet's domain the same way.
+  const name = page ? pageHost(spec, page) : spec.name;
   const domain = useDomains(snap)[0] ?? "";
-  const defaultHost = domain ? `${service.spec.name}.${domain}` : "";
-  const storedMore = service.spec.morePublicHosts ?? [];
-  const [choice, setChoice] = useState(service.spec.exposure || "private");
-  const [host, setHost] = useState(service.spec.publicHost || defaultHost);
+  const defaultHost = domain ? `${name}.${domain}` : "";
+  const stored = page ? page.exposure || "follow" : spec.exposure || "private";
+  const storedHost = (page ?? spec).publicHost;
+  const storedMore = (page ?? spec).morePublicHosts ?? [];
+  const [choice, setChoice] = useState(stored);
+  const [host, setHost] = useState(storedHost || defaultHost);
   const [more, setMore] = useState<string[]>(storedMore);
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const reset = () => {
-    setChoice(service.spec.exposure || "private");
-    setHost(service.spec.publicHost || defaultHost);
+    setChoice(stored);
+    setHost(storedHost || defaultHost);
     setMore(storedMore);
     setAck(false);
   };
   // Changed elsewhere (or applied here): show what it is now.
-  useEffect(reset, [service.spec.name, service.spec.exposure, service.spec.publicHost, storedMore.join(" "), defaultHost]);
-  const name = service.spec.name;
+  useEffect(reset, [spec.name, page?.name, stored, storedHost, storedMore.join(" "), defaultHost]);
   const h = host.trim().toLowerCase();
-  const changed = choice !== (service.spec.exposure || "private") || (choice === "direct" && (h !== service.spec.publicHost || !sameHosts(moreHosts(more), storedMore)));
-  // Where each address stands, as the Node last checked it (decision 332).
-  const hosts = service.spec.exposure === "direct" ? (service.status?.pages[0]?.hosts ?? []) : [];
+  const changed = choice !== stored || (choice === "direct" && (h !== storedHost || !sameHosts(moreHosts(more), storedMore)));
+  // Where each address stands, as the Node last checked it (decision 332):
+  // the Page's own, or for the Service those of the first Page following it.
+  const pages = pagesOf(spec);
+  const shown = page ?? pages.find((p) => !p.exposure);
+  const hosts = stored === "direct" && shown ? (pageStatusOf(service.status, shown, pages[0]?.name === shown.name)?.hosts ?? []) : [];
   return (
-        <div className="max-w-2xl space-y-4">
-          <AccessChoice name={name} choice={choice} host={host} more={more} ack={ack} onChoice={setChoice} onHost={setHost} onMore={setMore} onAck={setAck} info={info.data} nodeAddr={target?.addr} snap={snap} infrastructure={!!service.spec.infrastructure} forwardState={service.status?.forwardState} />
-          {hosts.length > 0 && (
-            <ul className="divide-y rounded-lg border text-xs" aria-label={`${name}'s addresses now`}>
-              {hosts.map((x) => {
-                const away = x.state === "up" && !!x.homeState && x.homeState !== "up";
-                return (
-                  <li key={x.host} className="flex items-baseline gap-3 px-3 py-1.5">
-                    <span className="min-w-0 flex-1 truncate font-mono">{x.host}</span>
-                    <span className={cn("text-right", x.state === "up" && !away ? "text-muted-foreground" : "text-status-attention-foreground")}>{away ? `up, but ${x.homeState}` : x.state}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {changed && (
-          <div className="flex items-center gap-2">
+    <>
+      <AccessChoice
+        name={name}
+        choice={choice}
+        host={host}
+        more={more}
+        ack={ack}
+        onChoice={setChoice}
+        onHost={setHost}
+        onMore={setMore}
+        onAck={setAck}
+        info={info.data}
+        nodeAddr={target?.addr}
+        snap={snap}
+        infrastructure={!!spec.infrastructure}
+        forwardState={service.status?.forwardState}
+        follow={page ? `Whatever ${spec.name} has. Now: ${ACCESS_TITLES[spec.exposure || "private"].toLowerCase()}.` : undefined}
+      />
+      {hosts.length > 0 && (
+        <ul className="divide-y rounded-lg border text-xs" aria-label={`${name}'s addresses now`}>
+          {hosts.map((x) => {
+            const away = x.state === "up" && !!x.homeState && x.homeState !== "up";
+            return (
+              <li key={x.host} className="flex items-baseline gap-3 px-3 py-1.5">
+                <span className="min-w-0 flex-1 truncate font-mono">{x.host}</span>
+                <span className={cn("text-right", x.state === "up" && !away ? "text-muted-foreground" : "text-status-attention-foreground")}>{away ? `up, but ${x.homeState}` : x.state}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {changed && (
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
             disabled={busy || !target || service.nodeUnreachable || !changed || !accessReady(choice, host, ack, more)}
             onClick={async () => {
               setBusy(true);
               try {
-                await serviceClient(target!).setExposure({ name, exposure: choice, publicHost: choice === "direct" ? h : "", morePublicHosts: choice === "direct" ? moreHosts(more) : [] });
+                await serviceClient(target!).setExposure({
+                  name: spec.name,
+                  page: page?.name ?? "",
+                  exposure: choice === "follow" ? "" : choice,
+                  publicHost: choice === "direct" ? h : "",
+                  morePublicHosts: choice === "direct" ? moreHosts(more) : [],
+                });
                 toast.success(`${name}: ${ACCESS_TITLES[choice].toLowerCase()}`);
                 qc.invalidateQueries({ queryKey: ["fleet"] });
               } catch (e) {
@@ -354,9 +434,9 @@ export function AccessEditor({ service, target, snap }: { service: FleetService;
           <Button size="sm" variant="ghost" onClick={reset}>
             Cancel
           </Button>
-          </div>
-          )}
         </div>
+      )}
+    </>
   );
 }
 
