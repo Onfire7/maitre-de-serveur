@@ -14,8 +14,11 @@ endif
 TAG     ?= dev
 # DEBUG=1: publish and depot use the image-debug build (localhost/maitre-server:$(VERSION)-debug).
 IMAGE_TAG = $(VERSION)$(if $(DEBUG),-debug)
+# Every intermediate image of a build carries this label, so image-prune can
+# tell this project's build layers from other projects' in a shared store.
+LAYER_LABEL = --layer-label dev.maitre.build=maitre-server
 
-.PHONY: help gen gen-check build sidecar test lint dev dev-trust vm desktop info m0-check m1-check m3-check tunnel-check relay-check image image-debug image-boot publish depot depot-debug depot-serve clean
+.PHONY: help gen gen-check build sidecar test lint dev dev-trust vm desktop info m0-check m1-check m3-check tunnel-check relay-check image image-debug image-boot image-prune publish depot depot-debug depot-serve clean
 
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -83,10 +86,10 @@ m1-check: build ## End-to-end: pair and provision a (fake-install) Installer, th
 	./scripts/m1-check.sh ./server/bin/maitre
 
 image: build ## Build the Maître Server bootc image (needs podman)
-	podman build --retry 6 --retry-delay 30s --build-arg VERSION=$(VERSION) -t localhost/maitre-server:$(VERSION) -f image/Containerfile .
+	podman build --retry 6 --retry-delay 30s $(LAYER_LABEL) --build-arg VERSION=$(VERSION) -t localhost/maitre-server:$(VERSION) -f image/Containerfile .
 
 image-debug: build ## Build the image with the debug console's remote surface (decision 323); the Console and the Desktop both say so loudly
-	podman build --retry 6 --retry-delay 30s --build-arg VERSION=$(VERSION)-debug --build-arg GOTAGS=maitredebug -t localhost/maitre-server:$(VERSION)-debug -f image/Containerfile .
+	podman build --retry 6 --retry-delay 30s $(LAYER_LABEL) --build-arg VERSION=$(VERSION)-debug --build-arg GOTAGS=maitredebug -t localhost/maitre-server:$(VERSION)-debug -f image/Containerfile .
 	@echo
 	@echo 'Built localhost/maitre-server:$(VERSION)-debug. This image answers "maitre debug read"'
 	@echo 'and "maitre debug run" over the network, and the Console and the Desktop both say so in'
@@ -94,6 +97,10 @@ image-debug: build ## Build the image with the debug console's remote surface (d
 
 publish: build ## Publish the local image build into the Depot as maitre-server:$(TAG) (TAG=dev; DEBUG=1 publishes the image-debug build; NETBOOT=1 also builds netboot files; they are rebuilt anyway when the Depot already has some)
 	./server/bin/maitre depot publish localhost/maitre-server:$(IMAGE_TAG) --tag $(TAG) $(if $(NETBOOT),--netboot)
+	@./scripts/image-prune.sh --keep localhost/maitre-server:$(IMAGE_TAG) || echo 'warning: image-prune failed; the publish itself succeeded'
+
+image-prune: ## Remove old localhost/maitre-server builds and their build layers, this project's only; keeps the IMAGE_KEEP (3) newest, anything under IMAGE_MIN_AGE_HOURS (24) old, and KEEP=<ref> (DRY=1 lists without removing; publish runs it)
+	@./scripts/image-prune.sh $(if $(DRY),-n) $(if $(KEEP),--keep $(KEEP))
 
 depot: build ## Build the image, publish it, and serve the Depot to Nodes on the LAN; Enter rebuilds and republishes. With a Depot already serving, only builds and publishes (DEBUG=1 for the debug image, as depot-debug; NETBOOT=1 answers PXE, asks for sudo; SERIAL=1 gives netbooted VMs a serial console)
 	$(MAKE) image$(if $(DEBUG),-debug) publish VERSION=$(VERSION) DEBUG=$(DEBUG) TAG=$(TAG) NETBOOT=$(NETBOOT)
