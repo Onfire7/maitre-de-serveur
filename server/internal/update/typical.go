@@ -7,8 +7,7 @@ import (
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 )
 
-// How long a Node takes to update (docs/todo.md, "Say how long this Node
-// takes to update"), from its own runs only: machines differ, so a figure
+// How long a Node takes to update (issue #17), from its own runs only: machines differ, so a figure
 // is never borrowed from another Node. This is the one implementation; the
 // Console only shows what GetUpdateStatus reports, and the rollout line
 // uses it on the first Node's record.

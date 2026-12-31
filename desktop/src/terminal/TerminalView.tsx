@@ -1,7 +1,6 @@
 // Draws a Terminal's output and takes its keys (ADR 0011). This is the one
 // place that knows the terminal library: xterm.js with its fit addon for
-// now, until the prototype of #10 chooses (docs/todo.md, "which terminal
-// library"). What is around it sees only the props below, so swapping the
+// now, until the prototype of #3 chooses one and #10 switches to it. What is around it sees only the props below, so swapping the
 // library changes this file and nothing else.
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
