@@ -261,3 +261,14 @@ message FleetSettings {
   // "auto" is that Node's zone.
   string time_zone = 1;
 }
+
+// CatalogSource is the Fleet-wide kind "catalog_source" Record, id "fleet"
+// (issue #87), signed by a Trusted Device: which branch of the Maître
+// Catalog (github.com/Onfire7/maitre-catalog) the Fleet follows. Each
+// Console fetches that branch for itself; Nodes read the same record when
+// they keep a clone of their own (#115).
+message CatalogSource {
+  // "stable" (moved only by a fast-forward from main) or "main". Empty
+  // means stable.
+  string branch = 1;
+}

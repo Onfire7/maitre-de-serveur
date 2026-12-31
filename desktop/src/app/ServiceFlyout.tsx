@@ -15,7 +15,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { FleetService } from "@/fleet/useFleet";
 import { nodeWord } from "@/fleet/useFleet";
 import { canRollBack } from "@/fleet/components";
-import { catalogById, StatusWord } from "./status";
+import { StatusWord } from "./status";
+import { useCatalogEntry } from "./catalogContext";
+import type { CatalogEntry } from "@/services";
 import { mainPage, pageViewOf, pageViews, type PageView } from "@/fleet/pages";
 import { canGo, frameCommand, idleRemaining, useFrame, type FrameCommand } from "./frames";
 import { closePanel, openPanel } from "./layout";
@@ -47,7 +49,7 @@ export function ServiceFlyout({
 }) {
   const s = service.status;
   const nw = nodeWord(service.nodeStatus, Date.now());
-  const items = flyoutItems(service, features);
+  const items = flyoutItems(service, features, useCatalogEntry(service.spec.catalogId));
   useEffect(() => {
     openPanel(FLYOUT_WIDTH);
     return closePanel;
@@ -226,10 +228,9 @@ function terminalItem(service: FleetService, features: readonly string[]): Flyou
 }
 
 /** A Service's actions, shared by the flyout and the Services tab's menu. */
-export function flyoutItems(service: FleetService, features: readonly string[] = []): FlyoutEntry[] {
+export function flyoutItems(service: FleetService, features: readonly string[] = [], entry?: Pick<CatalogEntry, "port_forward">): FlyoutEntry[] {
   const s = service.status;
   const running = s?.state === 3 || s?.state === 2;
-  const entry = catalogById.get(service.spec.catalogId);
   const pages = pageViews(service);
   return [
     { id: "open", label: pages.length > 1 ? "Open this page in your browser" : "Open in your browser", icon: <ExternalLink />, disabled: pages.length === 0 || service.word !== "Online" },

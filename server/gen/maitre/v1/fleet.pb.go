@@ -1309,6 +1309,57 @@ func (x *FleetSettings) GetTimeZone() string {
 	return ""
 }
 
+// CatalogSource is the Fleet-wide kind "catalog_source" Record, id "fleet"
+// (issue #87), signed by a Trusted Device: which branch of the Maître
+// Catalog (github.com/Onfire7/maitre-catalog) the Fleet follows. Each
+// Console fetches that branch for itself; Nodes read the same record when
+// they keep a clone of their own (#115).
+type CatalogSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "stable" (moved only by a fast-forward from main) or "main". Empty
+	// means stable.
+	Branch        string `protobuf:"bytes,1,opt,name=branch,proto3" json:"branch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogSource) Reset() {
+	*x = CatalogSource{}
+	mi := &file_maitre_v1_fleet_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogSource) ProtoMessage() {}
+
+func (x *CatalogSource) ProtoReflect() protoreflect.Message {
+	mi := &file_maitre_v1_fleet_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogSource.ProtoReflect.Descriptor instead.
+func (*CatalogSource) Descriptor() ([]byte, []int) {
+	return file_maitre_v1_fleet_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CatalogSource) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
 var File_maitre_v1_fleet_proto protoreflect.FileDescriptor
 
 const file_maitre_v1_fleet_proto_rawDesc = "" +
@@ -1423,7 +1474,9 @@ const file_maitre_v1_fleet_proto_rawDesc = "" +
 	"components\x12-\n" +
 	"\x12image_repositories\x18\a \x03(\tR\x11imageRepositories\",\n" +
 	"\rFleetSettings\x12\x1b\n" +
-	"\ttime_zone\x18\x01 \x01(\tR\btimeZoneBDZBgithub.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1;maitrev1b\x06proto3"
+	"\ttime_zone\x18\x01 \x01(\tR\btimeZone\"'\n" +
+	"\rCatalogSource\x12\x16\n" +
+	"\x06branch\x18\x01 \x01(\tR\x06branchBDZBgithub.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1;maitrev1b\x06proto3"
 
 var (
 	file_maitre_v1_fleet_proto_rawDescOnce sync.Once
@@ -1438,7 +1491,7 @@ func file_maitre_v1_fleet_proto_rawDescGZIP() []byte {
 }
 
 var file_maitre_v1_fleet_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_maitre_v1_fleet_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_maitre_v1_fleet_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_maitre_v1_fleet_proto_goTypes = []any{
 	(UpdateRun_Outcome)(0),  // 0: maitre.v1.UpdateRun.Outcome
 	(*Record)(nil),          // 1: maitre.v1.Record
@@ -1454,6 +1507,7 @@ var file_maitre_v1_fleet_proto_goTypes = []any{
 	(*Grant)(nil),           // 11: maitre.v1.Grant
 	(*GrantsNeeded)(nil),    // 12: maitre.v1.GrantsNeeded
 	(*FleetSettings)(nil),   // 13: maitre.v1.FleetSettings
+	(*CatalogSource)(nil),   // 14: maitre.v1.CatalogSource
 }
 var file_maitre_v1_fleet_proto_depIdxs = []int32{
 	4,  // 0: maitre.v1.Node.updating:type_name -> maitre.v1.NodeUpdate
@@ -1480,7 +1534,7 @@ func file_maitre_v1_fleet_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maitre_v1_fleet_proto_rawDesc), len(file_maitre_v1_fleet_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

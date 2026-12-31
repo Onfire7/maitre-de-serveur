@@ -1,8 +1,9 @@
 // The Catalog as a card grid (decision 139) or a list (217) with the
 // install sheet (151). Step 3 fills the sheet's Options disclosure; here it
-// asks name and Node.
+// asks name and Node. The Maître Catalog is fetched from git when the page
+// opens (issue #87), beside the Fleet's User Catalogs (plan C9).
 import { useEffect, useMemo, useState } from "react";
-import { Search, ChevronRight, Copy, Library, LayoutGrid, List, Star } from "lucide-react";
+import { Search, ChevronRight, Copy, Library, LayoutGrid, List, RefreshCw, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +19,10 @@ import { FoldersEditor, defaultFolders, type Folders } from "@/files/FoldersEdit
 import { scratchSpaceOn } from "@/scratch";
 import { folderSource, ownSpacesOn, spacesOn } from "@/files/sources";
 import { cn } from "@/lib/utils";
-import bundledCatalog from "@/catalog/index.json";
-import { GENERATE, catalogKey, formatStars, generatedSettings, sortEntries, specFor, type CatalogEntry, type CatalogIndex, type CatalogSort } from "@/services";
+import { ago } from "@/lib/format";
+import { GENERATE, catalogKey, formatStars, generatedSettings, sortEntries, specFor, type CatalogEntry, type CatalogSort } from "@/services";
 import { changeCount, changesSince, lastSeen, markSeen, useCatalogs, type LoadedCatalog } from "@/fleet/catalogs";
+import { useMaitreCatalog } from "@/fleet/maitreCatalog";
 import { CatalogsSheet, ChangesDialog } from "./UserCatalogs";
 import { SetupFields } from "./SetupPage";
 import { networkChoices, setupOf } from "@/fleet/setup";
@@ -28,9 +30,8 @@ import type { FleetSnapshot } from "@/fleet/useFleet";
 import type { Target } from "@/transport";
 import { AccessChoice, accessReady, moreHosts, useNodeInfo } from "./ServiceSheets";
 import { declined } from "@/fleet/grants";
-import { registerEntries, ServiceIcon } from "./status";
+import { ServiceIcon } from "./status";
 
-const catalog = bundledCatalog as CatalogIndex;
 const VIEW_KEY = "maitre.catalog.view";
 const SORT_KEY = "maitre.catalog.sort";
 type View = "grid" | "list";
@@ -59,23 +60,31 @@ export function CatalogPage({ snap, deviceId, onInstall, devices, target }: { sn
   const [review, setReview] = useState<LoadedCatalog | null>(null);
   const user = useCatalogs(snap?.records, deviceId);
   const loaded = user.data ?? [];
+  // Fetched again as the page opens, at most every five minutes, and on Refresh.
+  const maitre = useMaitreCatalog(snap?.records);
+  const project = maitre.data;
+  const read = useMemo(() => [...(project ? [project] : []), ...loaded], [project, user.data]);
   useEffect(() => {
-    for (const l of loaded) {
-      registerEntries(l.entries);
-      // A Catalog seen for the first time is simply there; changes count from now.
-      if (!l.error && !l.elsewhere && !lastSeen(l.catalog.id)) markSeen(l);
-    }
-  }, [user.data]);
-  const all = useMemo(() => [...catalog.entries, ...loaded.flatMap((l) => l.entries)], [user.data]);
-  // `?install=<catalog id>` opens the sheet on load (screenshot fixture).
-  const [picked, setPicked] = useState<CatalogEntry | null>(() => catalog.entries.find((e) => e.id === new URLSearchParams(window.location.search).get("install")) ?? null);
+    // A Catalog seen for the first time is simply there; changes count from now.
+    for (const l of read) if (!l.error && !l.elsewhere && !lastSeen(l.catalog.id)) markSeen(l);
+  }, [read]);
+  const all = useMemo(() => read.flatMap((l) => l.entries), [read]);
+  // `?install=<catalog id>` opens the sheet once the Catalog is read (screenshot fixture).
+  const [picked, setPicked] = useState<CatalogEntry | null>(null);
+  const [wanted, setWanted] = useState(() => new URLSearchParams(window.location.search).get("install"));
+  useEffect(() => {
+    const e = wanted && project?.entries.find((x) => x.id === wanted);
+    if (e) (setPicked(e), setWanted(null));
+  }, [wanted, project]);
   const categories = useMemo(() => ["all", ...Array.from(new Set(all.map((e) => e.category)))], [all]);
   const entries = sortEntries(
     all.filter((e) => (from === "all" || (e.catalog?.id ?? "maitre") === from) && (cat === "all" || e.category === cat) && (!q || `${e.name} ${e.summary} ${e.category}`.toLowerCase().includes(q.toLowerCase()))),
     sort,
   );
   const installed = new Set(snap?.specs.map((s) => s.catalogId));
-  const changed = loaded.map((l) => ({ l, ch: changesSince(l) })).filter((x) => changeCount(x.ch) > 0);
+  const changed = read.map((l) => ({ l, ch: changesSince(l) })).filter((x) => changeCount(x.ch) > 0);
+  // Each card's own marker, until its Catalog's changes are marked as seen.
+  const marks = new Map<string, "new" | "changed">(changed.flatMap(({ ch }) => [...ch.added.map((e) => [catalogKey(e), "new"] as const), ...ch.changed.map((c) => [catalogKey(c.entry), "changed"] as const)]));
   return (
     <div className="h-full overflow-y-auto">
     <div className="p-6">
@@ -116,6 +125,22 @@ export function CatalogPage({ snap, deviceId, onInstall, devices, target }: { sn
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the Catalog" className="pl-8" />
         </div>
       </div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        {project ? (
+          <span>
+            Maître Catalog, {project.catalog.gitBranch} branch{project.commit && <>, at <code title={project.commit}>{project.commit.slice(0, 8)}</code></>}
+            {project.fetchedUnixMs ? `, fetched ${ago(project.fetchedUnixMs)}` : ""}
+            {project.problems.length > 0 && `; ${project.problems.length} ${project.problems.length === 1 ? "entry" : "entries"} left out: ${project.problems.map((p) => `${p.entry} (${p.error})`).join("; ")}`}
+          </span>
+        ) : (
+          <span>Fetching the Catalog…</span>
+        )}
+        {project?.fetchError && <span className="text-status-attention">Could not fetch it now: {project.fetchError}</span>}
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={maitre.fetching} onClick={() => maitre.refresh()}>
+          <RefreshCw className={cn("size-3", maitre.fetching && "animate-spin")} /> {maitre.fetching ? "Fetching…" : project ? "Refresh" : "Try again"}
+        </Button>
+      </div>
+      {!project && maitre.error && <p className="mb-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{maitre.error}</p>}
       {changed.map(({ l, ch }) => (
         <div key={l.catalog.id} className="mb-3 flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
           <span className="min-w-0 flex-1">
@@ -142,7 +167,7 @@ export function CatalogPage({ snap, deviceId, onInstall, devices, target }: { sn
           </button>
         ))}
       </div>
-      {entries.length === 0 && <p className="text-sm text-muted-foreground">Nothing in the Catalog matches.</p>}
+      {entries.length === 0 && project && <p className="text-sm text-muted-foreground">Nothing in the Catalog matches.</p>}
       {view === "grid" ? (
       <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
         {entries.map((e) => (
@@ -167,15 +192,16 @@ export function CatalogPage({ snap, deviceId, onInstall, devices, target }: { sn
               {e.infrastructure && <Badge variant="outline">infrastructure</Badge>}
               {!e.web && <Badge variant="outline">headless</Badge>}
               {e.catalog && <Badge variant="outline">{e.catalog.name}</Badge>}
+              {marks.has(catalogKey(e)) && <Badge className="bg-primary/15 text-primary">{marks.get(catalogKey(e))}</Badge>}
             </div>
           </button>
         ))}
       </div>
       ) : (
-        <CatalogList entries={entries} installed={installed} onPick={setPicked} />
+        <CatalogList entries={entries} installed={installed} marks={marks} onPick={setPicked} />
       )}
       <InstallSheet entry={picked} snap={snap} onClose={() => setPicked(null)} onInstall={onInstall} devices={devices} target={target} />
-      <CatalogsSheet open={manage} onClose={() => setManage(false)} snap={snap} deviceId={deviceId} loaded={user.data} />
+      <CatalogsSheet open={manage} onClose={() => setManage(false)} snap={snap} deviceId={deviceId} loaded={user.data} maitre={project} />
       <ChangesDialog loaded={review} changes={review ? changesSince(review) : null} onClose={() => setReview(null)} />
     </div>
     </div>
@@ -241,7 +267,7 @@ function Stars({ n, bare }: { n: number; bare?: boolean }) {
 }
 
 /** The Catalog as rows (217): one line each, for scanning hundreds. */
-function CatalogList({ entries, installed, onPick }: { entries: CatalogEntry[]; installed: Set<string | undefined>; onPick: (e: CatalogEntry) => void }) {
+function CatalogList({ entries, installed, marks, onPick }: { entries: CatalogEntry[]; installed: Set<string | undefined>; marks: Map<string, "new" | "changed">; onPick: (e: CatalogEntry) => void }) {
   if (entries.length === 0) return null;
   return (
     <div className="@container overflow-hidden rounded-xl border bg-card">
@@ -266,6 +292,7 @@ function CatalogList({ entries, installed, onPick }: { entries: CatalogEntry[]; 
                     installed
                   </Badge>
                 )}
+                {marks.has(catalogKey(e)) && <Badge className="shrink-0 bg-primary/15 px-1.5 text-[10px] text-primary">{marks.get(catalogKey(e))}</Badge>}
               </span>
               <span className="hidden text-right text-xs tabular-nums text-muted-foreground @xl:block">{e.stars ? <Stars n={e.stars} bare /> : "–"}</span>
               <span className="hidden truncate text-muted-foreground @xl:block" title={e.summary}>

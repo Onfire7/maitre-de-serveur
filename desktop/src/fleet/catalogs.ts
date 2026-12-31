@@ -58,6 +58,10 @@ export interface LoadedCatalog {
   error?: string;
   /** A folder on another computer: listed, not read. */
   elsewhere?: boolean;
+  /** When a git Catalog's clone was last fetched (ms); 0 for a folder. */
+  fetchedUnixMs?: number;
+  /** Why the latest fetch failed, when the clone as it was is shown instead. */
+  fetchError?: string;
 }
 
 /** Whether this computer holds a folder Catalog (and so can add to it). */
@@ -70,11 +74,11 @@ export async function loadCatalog(c: UserCatalog, deviceId: string): Promise<Loa
   const base = { catalog: c, entries: [], problems: [], commit: "", dir: "" };
   if (c.folder && !onThisComputer(c, deviceId)) return { ...base, elsewhere: true };
   try {
-    const res = await invoke<{ index: CatalogIndex & { problems?: Problem[] }; commit: string; dir: string }>("catalog_load", {
+    const res = await invoke<{ index: CatalogIndex & { problems?: Problem[] }; commit: string; dir: string; fetched_unix_ms?: number }>("catalog_load", {
       source: { id: c.id, folder: c.folder, git_url: c.gitUrl, git_branch: c.gitBranch },
     });
     const entries = res.index.entries.map((e) => ({ ...e, catalog: { id: c.id, name: c.name } }));
-    return { ...base, entries, problems: res.index.problems ?? [], commit: res.commit, dir: res.dir };
+    return { ...base, entries, problems: res.index.problems ?? [], commit: res.commit, dir: res.dir, fetchedUnixMs: res.fetched_unix_ms ?? 0 };
   } catch (e) {
     return { ...base, error: String((e as Error)?.message ?? e) };
   }

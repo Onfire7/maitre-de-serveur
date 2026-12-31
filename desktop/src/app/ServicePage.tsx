@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import type { FleetService } from "@/fleet/useFleet";
 import { isDemo } from "@/demo/flag";
 import { ServiceIcon, StatusWord } from "./status";
-import { catalogById } from "./status";
+import { useCatalogEntry } from "./catalogContext";
 import type { PageView } from "@/fleet/pages";
 import { dropFrame, frameCommand, hideFrame, showFrame, useFrame } from "./frames";
 import { PageSurface } from "./PageSurface";
@@ -23,6 +23,7 @@ import { sampleElement, setSampler } from "./layout";
 
 export function ServicePage({ service, page, target, onAction }: { service: FleetService; page: PageView | undefined; target: Target | undefined; onAction: (a: "start" | "restart" | "logs" | "open") => void }) {
   const s = service.status;
+  const entry = useCatalogEntry(service.spec.catalogId);
   const web = !!page?.url;
   const online = service.word === "Online" && web;
   // The Page's host name keys its proxy, its view and its frame (ADR 0010).
@@ -83,7 +84,6 @@ export function ServicePage({ service, page, target, onAction }: { service: Flee
       );
     return null;
   }
-  const entry = catalogById.get(service.spec.catalogId);
   return (
     <PageCard service={service} actions={<>
             {service.word === "Stopped" && !service.nodeUnreachable && (
@@ -151,7 +151,7 @@ function PageCard({ service, children, actions }: { service: FleetService; child
 
 /** Stands in for the Service's web page in the demo Fleet, which has no network. */
 function DemoFrame({ service, page }: { service: FleetService; page: PageView | undefined }) {
-  const entry = catalogById.get(service.spec.catalogId);
+  const entry = useCatalogEntry(service.spec.catalogId);
   // The stand-in is in the Console's own document, so a modal's backdrop
   // can read its colours straight off the DOM (decision 293).
   const ref = useRef<HTMLDivElement>(null);

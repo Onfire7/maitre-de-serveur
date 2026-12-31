@@ -9,7 +9,7 @@
 //     device; or a Node, for a device scoped to that Node, or promoted to
 //     the whole Fleet with a second Node's voucher (decision 120).
 //   - space, update_policy, tailscale, public_settings, fleet_domain,
-//     fleet_settings, grant, catalogs: a Trusted Device.
+//     fleet_settings, grant, catalogs, catalog_source: a Trusted Device.
 //   - node: a Trusted Device, or the Node itself once it has been
 //     introduced and while it has not been removed.
 //   - service: the Node that runs it, which may not take over another
@@ -53,6 +53,7 @@ const (
 	kindFleetDomain    = "fleet_domain"
 	kindFleetSettings  = "fleet_settings"
 	kindCatalogs       = "catalogs"
+	kindCatalogSource  = "catalog_source"
 	kindService        = "service"
 	kindDrive          = "drive"
 )
@@ -64,7 +65,7 @@ const PromoteWithin = 24 * time.Hour
 // DeviceOnly reports whether only a Trusted Device may sign kind.
 func DeviceOnly(kind string) bool {
 	switch kind {
-	case store.KindTrustedDevice, kindSpace, kindPolicy, kindTailscale, kindPublicSettings, kindFleetDomain, kindFleetSettings, KindGrant, kindCatalogs:
+	case store.KindTrustedDevice, kindSpace, kindPolicy, kindTailscale, kindPublicSettings, kindFleetDomain, kindFleetSettings, KindGrant, kindCatalogs, kindCatalogSource:
 		return true
 	}
 	return false

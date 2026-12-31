@@ -19,8 +19,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// ManifestFormat is the manifest format this code reads (issue #87). The
+// parser ignores fields it does not know, so an entry that uses a field
+// older code would misread (such as pages: in place of web:) says so with
+// requires:, raised to the format that field came with, and code older
+// than that leaves the entry out instead of misreading it.
+const ManifestFormat = 1
+
 // Manifest is one entry's manifest.yaml.
 type Manifest struct {
+	// Requires is the manifest format the entry needs; 0 or 1 for any.
+	Requires       int      `yaml:"requires,omitempty" json:"requires,omitempty"`
 	ID             string   `yaml:"id" json:"id"`
 	Name           string   `yaml:"name" json:"name"`
 	Summary        string   `yaml:"summary" json:"summary"`
@@ -250,6 +259,17 @@ func LoadEntry(dir string) (*Manifest, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "manifest.yaml"))
 	if err != nil {
 		return nil, err
+	}
+	// requires: alone first: in a newer format, a field this code knows may
+	// hold something it cannot read.
+	var need struct {
+		Requires int `yaml:"requires"`
+	}
+	if err := yaml.Unmarshal(raw, &need); err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	if need.Requires > ManifestFormat {
+		return nil, fmt.Errorf("%s: needs a newer Maître Desktop (it requires Catalog format %d; this one reads format %d)", dir, need.Requires, ManifestFormat)
 	}
 	var m Manifest
 	if err := yaml.Unmarshal(raw, &m); err != nil {

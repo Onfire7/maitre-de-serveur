@@ -23,15 +23,14 @@ LAYER_LABEL = --layer-label dev.maitre.build=maitre-server
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-gen: ## Regenerate Go and TypeScript from api/, and the Catalog index the Desktop bundles (decision 78)
+gen: ## Regenerate Go and TypeScript from api/, the Catalog's NOTICE and the names index (the Console fetches the Catalog itself, issue #87)
 	cd api && $(BUF) lint && $(BUF) generate
 	$(MAKE) build
-	./server/bin/maitre catalog-index --out desktop/src/catalog/index.json catalog/entries
 	./server/bin/maitre catalog-notice --out catalog/NOTICE catalog/entries
 	./server/bin/maitre names-index --out desktop/src/names.json
 
 gen-check: gen ## Fail if generated code is stale
-	git diff --exit-code -- server/gen desktop/src/gen desktop/src/catalog desktop/src/names.json
+	git diff --exit-code -- server/gen desktop/src/gen desktop/src/names.json
 	git -C catalog diff --exit-code -- NOTICE
 
 build: server/bin/maitre ## Build the agent binary

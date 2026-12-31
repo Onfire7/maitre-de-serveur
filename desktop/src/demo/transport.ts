@@ -10,7 +10,7 @@ import { ControlServiceRequest_Action, ServiceSpecSchema, ServiceStatus_State, t
 import { FleetDomainSchema, FleetSettingsSchema, GrantsNeededSchema, type EntryNode } from "@/gen/maitre/v1/fleet_pb";
 import { Provisioning_Phase } from "@/gen/maitre/v1/installer_pb";
 import { UpdateStatus_State } from "@/gen/maitre/v1/node_pb";
-import bundledCatalog from "@/catalog/index.json";
+import { demoMaitreCatalog } from "./catalogs";
 import { type DemoFleet, type DemoNode, demoFleet, NODE_A, protectedOptions, renderDemo } from "./fleet";
 import { demoHistory } from "./metrics";
 import { cancelDrain, checkParity, copiesStatuses, drainsOf, makeMirrored, mirrorStatuses, parityStatus, planDrain, protectNow, replaceDrive, setParity, startDrain } from "./protection";
@@ -299,7 +299,7 @@ const handlers: Record<string, Handler> = {
   // ServiceService
   "ServiceService/GetCatalog": (f, n, _i, addr) => {
     needNode(n, addr);
-    return { indexJson: new TextEncoder().encode(JSON.stringify(bundledCatalog)), source: "https://catalog.maitre.dev/index.json", fetchedUnixMs: BigInt(f.now - 3600_000) };
+    return { indexJson: new TextEncoder().encode(JSON.stringify(demoMaitreCatalog)), source: "https://catalog.maitre.dev/index.json", fetchedUnixMs: BigInt(f.now - 3600_000) };
   },
   "ServiceService/ListServices": (f, n, _i, addr) => ({ services: f.servicesOn(needNode(n, addr).nodeId) }),
   "ServiceService/InstallService": (f, n, i, addr) => {

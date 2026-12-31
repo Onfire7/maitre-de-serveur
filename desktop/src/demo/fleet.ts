@@ -20,7 +20,7 @@ import {
   UpdateRunSchema,
 } from "@/gen/maitre/v1/fleet_pb";
 import { ServiceSpecSchema, ServiceStatus_State, type ServiceSpec, type ServiceStatus, PublicSettingsSchema, UserCatalogsSchema } from "@/gen/maitre/v1/service_pb";
-import { MY_FOLDER } from "./catalogs";
+import { MY_FOLDER, demoMaitreCatalog } from "./catalogs";
 import { DOMAIN_KIND, domainsOf } from "@/fleet/domain";
 import { scenario, tickProtection, type DemoDrain, type NodeParity } from "./protection";
 import { DriveRecordSchema, SpaceSchema, type Drive, type Space, type DriveRecord } from "@/gen/maitre/v1/storage_pb";
@@ -28,7 +28,6 @@ import type { NodeMetrics } from "@/gen/maitre/v1/node_pb";
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
 import { JobPhaseSchema, type Entry, type Job, type MoveRequest } from "@/gen/maitre/v1/files_pb";
 import { TailscaleConfigSchema } from "@/gen/maitre/v1/tailscale_pb";
-import bundledCatalog from "@/catalog/index.json";
 import { isScratch, scratchSpace, unprotected } from "@/scratch";
 
 export const NODE_A = "a1".repeat(32);
@@ -381,7 +380,7 @@ function idle(image: string, digest: string): UpdateStatus {
   } as UpdateStatus;
 }
 
-const catalogEntries = (bundledCatalog as { entries: { id: string; name: string; image: string; quadlet: string; exposure?: string; infrastructure?: boolean; host_ports?: string[]; web?: { port: number; path?: string }; health?: { http?: string }; volumes?: { name: string; path: string; size?: string; shared?: boolean; scratch?: string }[] }[] }).entries;
+const catalogEntries = (demoMaitreCatalog as unknown as { entries: { id: string; name: string; image: string; quadlet: string; exposure?: string; infrastructure?: boolean; host_ports?: string[]; web?: { port: number; path?: string }; health?: { http?: string }; volumes?: { name: string; path: string; size?: string; shared?: boolean; scratch?: string }[] }[] }).entries;
 
 type SpecInit = Exclude<MessageInitShape<typeof ServiceSpecSchema>, ServiceSpec>;
 
@@ -669,7 +668,7 @@ export class DemoFleet {
     // Decision 282: the Fleet's time zone, set once; a cleared one stays cleared.
     if (!this.records.some((r) => r.kind === "fleet_settings")) out.push(this.rec("fleet_settings", "fleet", NODE_A, toBinary(FleetSettingsSchema, create(FleetSettingsSchema, { timeZone: "America/New_York" }))));
     // Keep tombstones, and the kinds the model does not hold (grants, Catalogs, the domain, the certificate email).
-    for (const r of this.records) if ((r.deleted || ["grant", "catalogs", "fleet_domain", "public_settings", "fleet_settings"].includes(r.kind)) && !out.some((o) => o.kind === r.kind && o.id === r.id)) out.push(r);
+    for (const r of this.records) if ((r.deleted || ["grant", "catalogs", "catalog_source", "fleet_domain", "public_settings", "fleet_settings"].includes(r.kind)) && !out.some((o) => o.kind === r.kind && o.id === r.id)) out.push(r);
     this.records = out;
     this.changed();
   }

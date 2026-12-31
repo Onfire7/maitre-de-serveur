@@ -2,6 +2,7 @@ package catalog_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -340,5 +341,32 @@ func TestScratchVolumesAreDeclaredAndCarriedToTheService(t *testing.T) {
 		if bad := entry(v); bad.Validate() == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+}
+
+// Issue #87: an entry that uses a field older code would misread says so
+// with requires:, and code that does not know that format leaves it out.
+func TestAnEntryRequiringANewerFormatIsAProblem(t *testing.T) {
+	dir := t.TempDir()
+	pin := "@sha256:" + repeat("a", 64)
+	write := func(id, extra string) {
+		os.MkdirAll(filepath.Join(dir, id), 0o755)
+		os.WriteFile(filepath.Join(dir, id, "manifest.yaml"), []byte("id: "+id+"\nname: N\nsummary: s\nexposure: private\nimage: docker.io/x/x:1"+pin+"\n"+extra), 0o644)
+		os.WriteFile(filepath.Join(dir, id, id+".container"), []byte("[Container]\n"), 0o644)
+	}
+	write("known", fmt.Sprintf("requires: %d\n", catalog.ManifestFormat))
+	write("future", fmt.Sprintf("requires: %d\nsomething_new: [a]\nvolumes: {now: a map}\n", catalog.ManifestFormat+1))
+	idx, problems, err := catalog.LoadDirLenient(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Entries) != 1 || idx.Entries[0].ID != "known" || idx.Entries[0].Requires != catalog.ManifestFormat {
+		t.Fatalf("entries %v", idx.Entries)
+	}
+	if len(problems) != 1 || problems[0].Entry != "future" || !strings.Contains(problems[0].Error, "needs a newer Maître Desktop") {
+		t.Fatalf("problems %v", problems)
+	}
+	if _, err := catalog.LoadDir(dir); err == nil || !strings.Contains(err.Error(), "needs a newer Maître Desktop") {
+		t.Fatalf("LoadDir: %v", err)
 	}
 }

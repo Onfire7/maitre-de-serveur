@@ -20,7 +20,7 @@ import { declined, grantsOf, optionNote } from "@/fleet/grants";
 import { setImage, setSettings, targetFor } from "@/fleet/actions";
 import { canRollBack, componentsOf, componentStatus, isMulti, logSource } from "@/fleet/components";
 import { useNodeLogs } from "./LogsTab";
-import { catalogById } from "./status";
+import { useCatalogEntry } from "./catalogContext";
 import type { FlyoutItem } from "./ServiceFlyout";
 import { AccessEditor, StorageEditor } from "./ServiceSheets";
 import { ServiceUsage } from "./Usage";
@@ -35,7 +35,7 @@ export function ServiceDetails({ service: s, snap, onAct, now, edit }: { service
   const spec = s.spec;
   const st = s.status;
   const link = mainPage(s)?.link || st?.url || "";
-  const entry = catalogById.get(spec.catalogId);
+  const entry = useCatalogEntry(spec.catalogId);
   const grants = grantsOf(snap?.records, spec.name).filter((g) => !g.grant.nodeId || g.grant.nodeId === spec.nodeId);
   const running = st?.state === 3 || st?.state === 2;
   const settingLabel = (k: string) => entry?.settings?.find((x) => x.key === k)?.label;

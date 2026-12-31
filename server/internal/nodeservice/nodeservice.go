@@ -15,6 +15,7 @@ import (
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 	"github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1/maitrev1connect"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/authz"
+	"github.com/Onfire7/maitre-de-serveur/server/internal/catalogsync"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/debugsurface"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/depots"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/history"
@@ -183,7 +184,7 @@ func (s *Service) ListRecords(ctx context.Context, req *maitrev1.ListRecordsRequ
 // FleetWide reports whether a kind is owned by whichever Node last wrote it.
 func FleetWide(kind string) bool {
 	switch kind {
-	case store.KindFleet, store.KindTrustedDevice, "space", "tailscale", "update_policy", "public_settings", "fleet_domain", timezone.Kind, authz.KindGrant, "catalogs":
+	case store.KindFleet, store.KindTrustedDevice, "space", "tailscale", "update_policy", "public_settings", "fleet_domain", timezone.Kind, authz.KindGrant, "catalogs", catalogsync.SourceKind:
 		return true
 	}
 	return false
@@ -228,6 +229,15 @@ func (s *Service) PutRecord(ctx context.Context, req *maitrev1.PutRecordRequest)
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the Space's id must match the record id")
 		}
 		if err := storage.ValidateSpace(&b); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+	}
+	if in.GetKind() == catalogsync.SourceKind && !in.GetDeleted() {
+		var cs maitrev1.CatalogSource
+		if err := proto.Unmarshal(in.GetBody(), &cs); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "bad Catalog source")
+		}
+		if err := catalogsync.ValidateSource(&cs); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 		}
 	}
