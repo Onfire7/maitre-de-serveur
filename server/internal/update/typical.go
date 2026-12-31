@@ -49,6 +49,33 @@ func Typical(runs []*maitrev1.UpdateRun) (total, downtime, services time.Duratio
 	return median(totals), median(downs), median(ups)
 }
 
+// TypicalEach is how long each of n's Services usually takes to run once
+// it is back up, by name: the median, per Service, of its last TypicalOf
+// updated runs that recorded that Service running; only Services with
+// TypicalAtLeast such runs. The Console sizes each Service's share of
+// Starting services by it.
+func TypicalEach(runs []*maitrev1.UpdateRun) map[string]time.Duration {
+	each := map[string][]time.Duration{}
+	for i := len(runs) - 1; i >= 0; i-- {
+		r := runs[i]
+		if r.GetOutcome() != maitrev1.UpdateRun_OUTCOME_UPDATED {
+			continue
+		}
+		for name, at := range r.GetServiceUpUnixMs() {
+			if len(each[name]) < TypicalOf {
+				each[name] = append(each[name], ms(at-r.GetEndedUnixMs()))
+			}
+		}
+	}
+	out := map[string]time.Duration{}
+	for name, d := range each {
+		if m := median(d); m > 0 {
+			out[name] = m
+		}
+	}
+	return out
+}
+
 func ms(n int64) time.Duration { return time.Duration(n) * time.Millisecond }
 
 // median of d, 0 with fewer than TypicalAtLeast.

@@ -611,8 +611,8 @@ func runAgent(args []string) error {
 	// usually take to start.
 	if backEnded != 0 {
 		go func() {
-			if at, ok := update.WaitServices(ctx, mgr.List, update.ServicesEvery, update.ServicesCap); ok {
-				editSelf(func(n *maitrev1.Node) bool { return update.ServicesUp(n, backEnded, at) })
+			if at, each, ok := update.WaitServices(ctx, mgr.List, update.ServicesEvery, update.ServicesCap); ok {
+				editSelf(func(n *maitrev1.Node) bool { return update.ServicesUp(n, backEnded, at, each) })
 			} else if ctx.Err() == nil {
 				log.Warn("update: Services did not all start", "within", update.ServicesCap)
 			}

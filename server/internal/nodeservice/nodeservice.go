@@ -525,6 +525,12 @@ func (s *Service) decorate(st *maitrev1.UpdateStatus) {
 	// Console only shows it).
 	total, down, up := update.Typical(st.GetRuns())
 	st.TypicalUpdateMs, st.TypicalDowntimeMs, st.TypicalServicesMs = total.Milliseconds(), down.Milliseconds(), up.Milliseconds()
+	for name, d := range update.TypicalEach(st.GetRuns()) {
+		if st.TypicalServiceMs == nil {
+			st.TypicalServiceMs = map[string]int64{}
+		}
+		st.TypicalServiceMs[name] = d.Milliseconds()
+	}
 	if s.Offers != nil {
 		st.DepotImages = s.Offers()
 	}

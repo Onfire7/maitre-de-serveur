@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
 import { ServiceStatus_State } from "@/gen/maitre/v1/service_pb";
 import type { FleetSnapshot } from "./useFleet";
-import { enqueue, pump, queued, remove, resetQueue, timing } from "./updateQueue";
+import { enqueue, servicesFill, pump, queued, remove, resetQueue, timing } from "./updateQueue";
 
 const idle = { state: UpdateStatus_State.IDLE, progress: 0, message: "" } as UpdateStatus;
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -242,5 +242,30 @@ describe("an update back from its restart (issue #86)", () => {
     enqueue("a", "A", { kind: "reboot" }, restarting());
     while (queued()[0]?.phase !== "back") await wait(2);
     expect(queued()[0].back).toBeNull();
+  });
+});
+
+describe("Starting services' fill", () => {
+  const start = (name: string, settled: boolean) => ({ name, settled });
+
+  it("is an equal share per Service without figures", () => {
+    const list = Array.from({ length: 12 }, (_, i) => start(`s${i}`, i < 3));
+    expect(servicesFill(list)).toBeCloseTo(3 / 12);
+    expect(servicesFill([])).toBe(0);
+  });
+
+  it("weighs each Service by its typical time: ten quick ones fill less than two slow ones", () => {
+    const serviceMs: Record<string, number> = { slow0: 60_000, slow1: 60_000 };
+    for (let i = 0; i < 10; i++) serviceMs[`quick${i}`] = 3_000;
+    const quick = Array.from({ length: 10 }, (_, i) => start(`quick${i}`, true));
+    // 30 s of 150 s.
+    expect(servicesFill([...quick, start("slow0", false), start("slow1", false)], serviceMs)).toBeCloseTo(0.2);
+    expect(servicesFill([...quick, start("slow0", true), start("slow1", false)], serviceMs)).toBeCloseTo(0.6);
+  });
+
+  it("gives a Service without a figure the median of those with one", () => {
+    const serviceMs = { a: 10_000, b: 20_000, c: 90_000 };
+    // new weighs 20 s of 140 s.
+    expect(servicesFill([start("a", false), start("b", false), start("c", false), start("new", true)], serviceMs)).toBeCloseTo(20 / 140);
   });
 });

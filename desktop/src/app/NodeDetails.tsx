@@ -205,7 +205,12 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
     if (!client) return;
     const wait = busy(snap);
     // The Node's typical times, kept on the job: it cannot be asked while it is down.
-    const typical = { updateMs: Number(st?.typicalUpdateMs ?? 0n), downtimeMs: Number(st?.typicalDowntimeMs ?? 0n), servicesMs: Number(st?.typicalServicesMs ?? 0n) };
+    const typical = {
+      updateMs: Number(st?.typicalUpdateMs ?? 0n),
+      downtimeMs: Number(st?.typicalDowntimeMs ?? 0n),
+      servicesMs: Number(st?.typicalServicesMs ?? 0n),
+      serviceMs: Object.fromEntries(Object.entries(st?.typicalServiceMs ?? {}).map(([k, v]) => [k, Number(v)])),
+    };
     // Its last run so far, so the queue knows the next one in its record as this one's.
     const after = Number(st?.runs[st.runs.length - 1]?.endedUnixMs ?? 0n);
     enqueue(node.nodeId, node.name, m, { start: fn, status: async () => (await client.getUpdateStatus({})).status }, typical, after);

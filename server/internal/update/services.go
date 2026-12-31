@@ -33,22 +33,31 @@ func Settled(list []*maitrev1.ServiceStatus) bool {
 }
 
 // WaitServices asks list every `every` until its Services have Settled, and
-// says when; false when ctx ends or they have not within limit. A list that
-// errs has not settled.
-func WaitServices(ctx context.Context, list func(context.Context) ([]*maitrev1.ServiceStatus, error), every, limit time.Duration) (time.Time, bool) {
+// says when, and when each was first seen running, by name (unix ms); false
+// when ctx ends or they have not within limit. A list that errs has not
+// settled.
+func WaitServices(ctx context.Context, list func(context.Context) ([]*maitrev1.ServiceStatus, error), every, limit time.Duration) (time.Time, map[string]int64, bool) {
 	deadline := time.Now().Add(limit)
 	t := time.NewTicker(every)
 	defer t.Stop()
+	each := map[string]int64{}
 	for {
-		if l, err := list(ctx); err == nil && Settled(l) {
-			return time.Now(), true
+		l, err := list(ctx)
+		now := time.Now()
+		for _, s := range l {
+			if name := s.GetSpec().GetName(); name != "" && s.GetState() == maitrev1.ServiceStatus_STATE_RUNNING && each[name] == 0 {
+				each[name] = now.UnixMilli()
+			}
+		}
+		if err == nil && Settled(l) {
+			return now, each, true
 		}
 		if !time.Now().Before(deadline) {
-			return time.Time{}, false
+			return time.Time{}, nil, false
 		}
 		select {
 		case <-ctx.Done():
-			return time.Time{}, false
+			return time.Time{}, nil, false
 		case <-t.C:
 		}
 	}

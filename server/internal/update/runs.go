@@ -94,16 +94,19 @@ func RolledBackAt() time.Time {
 }
 
 // ServicesUp records on n's run that ended at endedMs (the one Back closed)
-// that its Services were all running or failed at, for how long they take
-// to start after an update (issue #86); false when n keeps no such run, or
-// it already says.
-func ServicesUp(n *maitrev1.Node, endedMs int64, at time.Time) bool {
+// that its Services were all running or failed at, and when each first ran
+// (by name, unix ms), for how long they take to start after an update
+// (issue #86); false when n keeps no such run, or it already says.
+func ServicesUp(n *maitrev1.Node, endedMs int64, at time.Time, each map[string]int64) bool {
 	for _, r := range slices.Backward(n.GetUpdates()) {
 		if r.GetEndedUnixMs() == endedMs {
 			if r.GetServicesUpUnixMs() != 0 {
 				return false
 			}
 			r.ServicesUpUnixMs = at.UnixMilli()
+			if len(each) > 0 {
+				r.ServiceUpUnixMs = each
+			}
 			return true
 		}
 	}
