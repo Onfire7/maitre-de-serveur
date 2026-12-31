@@ -357,6 +357,10 @@ message UpdateStatus {
   // median of its last 5 updated runs that recorded the restart. 0 when
   // fewer than 3 did.
   int64 typical_downtime_ms = 16;
+  // How long its Services usually take to start once it is back up, back
+  // up to all running or failed: the median of its last 5 updated runs that
+  // recorded it. 0 when fewer than 3 did.
+  int64 typical_services_ms = 17;
 }
 
 // DepotImage is one image a Depot offers, as the Node saw it.

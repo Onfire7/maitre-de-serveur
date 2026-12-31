@@ -19,11 +19,11 @@ func (bootc) Switch(context.Context, string, func(update.Progress)) error { retu
 func (bootc) Upgrade(context.Context, func(update.Progress)) error        { return nil }
 
 // updatedRun took total minutes from start to back up, down of them with
-// its Services down.
-func updatedRun(total, down int64) *maitrev1.UpdateRun {
+// its Services down, and its Services all up services minutes after.
+func updatedRun(total, down, services int64) *maitrev1.UpdateRun {
 	end := int64(1_700_000_000_000)
 	return &maitrev1.UpdateRun{
-		StartedUnixMs: end - total*60_000, RestartedUnixMs: end - down*60_000, EndedUnixMs: end,
+		StartedUnixMs: end - total*60_000, RestartedUnixMs: end - down*60_000, EndedUnixMs: end, ServicesUpUnixMs: end + services*60_000,
 		Outcome: maitrev1.UpdateRun_OUTCOME_UPDATED,
 	}
 }
@@ -33,12 +33,12 @@ func updatedRun(total, down int64) *maitrev1.UpdateRun {
 // history.
 func TestGetUpdateStatusSaysHowLongUpdatesTake(t *testing.T) {
 	for _, c := range []struct {
-		name        string
-		runs        []*maitrev1.UpdateRun
-		total, down time.Duration
+		name                  string
+		runs                  []*maitrev1.UpdateRun
+		total, down, services time.Duration
 	}{
-		{"enough history", []*maitrev1.UpdateRun{updatedRun(6, 2), updatedRun(7, 2), updatedRun(5, 3)}, 6 * time.Minute, 2 * time.Minute},
-		{"too little", []*maitrev1.UpdateRun{updatedRun(6, 2), updatedRun(7, 2)}, 0, 0},
+		{"enough history", []*maitrev1.UpdateRun{updatedRun(6, 2, 1), updatedRun(7, 2, 2), updatedRun(5, 3, 1)}, 6 * time.Minute, 2 * time.Minute, time.Minute},
+		{"too little", []*maitrev1.UpdateRun{updatedRun(6, 2, 1), updatedRun(7, 2, 1)}, 0, 0, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := &Service{Updates: update.New(bootc{}, nil), Runs: func() []*maitrev1.UpdateRun { return c.runs }}
@@ -52,6 +52,9 @@ func TestGetUpdateStatusSaysHowLongUpdatesTake(t *testing.T) {
 			}
 			if got, want := st.GetTypicalDowntimeMs(), c.down.Milliseconds(); got != want {
 				t.Errorf("typical downtime %d ms, want %d", got, want)
+			}
+			if got, want := st.GetTypicalServicesMs(), c.services.Milliseconds(); got != want {
+				t.Errorf("typical services started %d ms, want %d", got, want)
 			}
 		})
 	}

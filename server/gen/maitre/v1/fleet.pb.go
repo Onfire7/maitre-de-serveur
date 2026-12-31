@@ -550,8 +550,13 @@ type UpdateRun struct {
 	// a run has a total (started to ended) and a downtime (restarted to
 	// ended). 0 for a run that never restarted, or from before this was kept.
 	RestartedUnixMs int64 `protobuf:"varint,9,opt,name=restarted_unix_ms,json=restartedUnixMs,proto3" json:"restarted_unix_ms,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// When its Services were all running or failed after the agent was back
+	// (issue #86): services up minus ended is how long they took to start.
+	// 0 when they did not settle within update.ServicesCap, for a run that
+	// never restarted, or from before this was kept.
+	ServicesUpUnixMs int64 `protobuf:"varint,10,opt,name=services_up_unix_ms,json=servicesUpUnixMs,proto3" json:"services_up_unix_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateRun) Reset() {
@@ -643,6 +648,13 @@ func (x *UpdateRun) GetRequestedBy() string {
 func (x *UpdateRun) GetRestartedUnixMs() int64 {
 	if x != nil {
 		return x.RestartedUnixMs
+	}
+	return 0
+}
+
+func (x *UpdateRun) GetServicesUpUnixMs() int64 {
+	if x != nil {
+		return x.ServicesUpUnixMs
 	}
 	return 0
 }
@@ -1354,7 +1366,7 @@ const file_maitre_v1_fleet_proto_rawDesc = "" +
 	"fromDigest\x12\x17\n" +
 	"\aboot_id\x18\x04 \x01(\tR\x06bootId\x12!\n" +
 	"\frequested_by\x18\x05 \x01(\tR\vrequestedBy\x12*\n" +
-	"\x11restarted_unix_ms\x18\x06 \x01(\x03R\x0frestartedUnixMs\"\xc8\x03\n" +
+	"\x11restarted_unix_ms\x18\x06 \x01(\x03R\x0frestartedUnixMs\"\xf7\x03\n" +
 	"\tUpdateRun\x12&\n" +
 	"\x0fstarted_unix_ms\x18\x01 \x01(\x03R\rstartedUnixMs\x12\"\n" +
 	"\rended_unix_ms\x18\x02 \x01(\x03R\vendedUnixMs\x12\x16\n" +
@@ -1365,7 +1377,9 @@ const file_maitre_v1_fleet_proto_rawDesc = "" +
 	"\aoutcome\x18\x06 \x01(\x0e2\x1c.maitre.v1.UpdateRun.OutcomeR\aoutcome\x12\x18\n" +
 	"\amessage\x18\a \x01(\tR\amessage\x12!\n" +
 	"\frequested_by\x18\b \x01(\tR\vrequestedBy\x12*\n" +
-	"\x11restarted_unix_ms\x18\t \x01(\x03R\x0frestartedUnixMs\"x\n" +
+	"\x11restarted_unix_ms\x18\t \x01(\x03R\x0frestartedUnixMs\x12-\n" +
+	"\x13services_up_unix_ms\x18\n" +
+	" \x01(\x03R\x10servicesUpUnixMs\"x\n" +
 	"\aOutcome\x12\x17\n" +
 	"\x13OUTCOME_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOUTCOME_UPDATED\x10\x01\x12\x17\n" +
