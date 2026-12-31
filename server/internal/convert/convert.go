@@ -477,6 +477,11 @@ var placeholder = regexp.MustCompile(`(?i)\[your[_ -]?[a-z_ -]*\]|<your[_ -]?[a-
 // a switch with a password-like name, not a password.
 var switchValue = regexp.MustCompile(`(?i)^(true|false|yes|no|on|off|0|1)$`)
 
+// quotedEmpty is an empty value written as two quotes, as CasaOS writes
+// ROMM_AUTH_SECRET_KEY="" in a list: a key left for the user to fill in,
+// not a password shared by every key written the same way.
+var quotedEmpty = regexp.MustCompile(`^(""|'')$`)
+
 // literalSecrets turns passwords written into the file into settings made
 // up at install, when the file itself shows every place that uses one: the
 // same value under password-like keys in two or more places (a database and
@@ -494,7 +499,7 @@ func (c *conv) literalSecrets() {
 		env := c.project.Services[name].Environment
 		for _, k := range sortedKeys(env) {
 			v := env[k]
-			if v == nil || *v == "" || tokenRe.MatchString(*v) || switchValue.MatchString(*v) || !secretName.MatchString(k) || c.settings[k] {
+			if v == nil || *v == "" || quotedEmpty.MatchString(*v) || tokenRe.MatchString(*v) || switchValue.MatchString(*v) || !secretName.MatchString(k) || c.settings[k] {
 				continue
 			}
 			if uses[*v] == nil {
