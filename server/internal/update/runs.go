@@ -2,6 +2,7 @@ package update
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,4 +91,21 @@ func RolledBackAt() time.Time {
 		return time.Time{}
 	}
 	return st.ModTime()
+}
+
+// ServicesUp records on n's run that ended at endedMs (the one Back closed)
+// that its Services were all running or failed at, for how long they take
+// to start after an update (issue #86); false when n keeps no such run, or
+// it already says.
+func ServicesUp(n *maitrev1.Node, endedMs int64, at time.Time) bool {
+	for _, r := range slices.Backward(n.GetUpdates()) {
+		if r.GetEndedUnixMs() == endedMs {
+			if r.GetServicesUpUnixMs() != 0 {
+				return false
+			}
+			r.ServicesUpUnixMs = at.UnixMilli()
+			return true
+		}
+	}
+	return false
 }

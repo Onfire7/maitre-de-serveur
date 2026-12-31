@@ -128,6 +128,11 @@ message UpdateRun {
   // a run has a total (started to ended) and a downtime (restarted to
   // ended). 0 for a run that never restarted, or from before this was kept.
   int64 restarted_unix_ms = 9;
+  // When its Services were all running or failed after the agent was back
+  // (issue #86): services up minus ended is how long they took to start.
+  // 0 when they did not settle within update.ServicesCap, for a run that
+  // never restarted, or from before this was kept.
+  int64 services_up_unix_ms = 10;
 }
 
 // FleetDomain is the Fleet-wide kind "fleet_domain" Record, id "fleet"

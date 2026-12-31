@@ -20,14 +20,16 @@ const (
 )
 
 // Typical is how long n's updates usually take from start to back up
-// (total), and how long its Services are usually down in one, from the
-// restart to back up (downtime): the medians of its last TypicalOf runs
-// that ended updated, runs oldest first. Rolled-back runs restart twice and
-// staged ones never, so neither counts. The downtime takes only runs that
-// recorded the restart; older ones count toward the total only. Either is
-// 0, no figure, with fewer than TypicalAtLeast runs to take it from.
-func Typical(runs []*maitrev1.UpdateRun) (total, downtime time.Duration) {
-	var totals, downs []time.Duration
+// (total), how long its Services are usually down in one, from the restart
+// to back up (downtime), and how long they then take to start, from back up
+// to all running or failed (services, issue #86): the medians of its last
+// TypicalOf runs that ended updated, runs oldest first. Rolled-back runs
+// restart twice and staged ones never, so neither counts. The downtime takes
+// only runs that recorded the restart, and services only runs that recorded
+// their Services up; older ones count toward the total only. Each is 0, no
+// figure, with fewer than TypicalAtLeast runs to take it from.
+func Typical(runs []*maitrev1.UpdateRun) (total, downtime, services time.Duration) {
+	var totals, downs, ups []time.Duration
 	for i := len(runs) - 1; i >= 0; i-- {
 		r := runs[i]
 		if r.GetOutcome() != maitrev1.UpdateRun_OUTCOME_UPDATED {
@@ -40,8 +42,11 @@ func Typical(runs []*maitrev1.UpdateRun) (total, downtime time.Duration) {
 		if len(downs) < TypicalOf && r.GetRestartedUnixMs() != 0 {
 			downs = append(downs, ms(end-r.GetRestartedUnixMs()))
 		}
+		if len(ups) < TypicalOf && r.GetServicesUpUnixMs() != 0 {
+			ups = append(ups, ms(r.GetServicesUpUnixMs()-end))
+		}
 	}
-	return median(totals), median(downs)
+	return median(totals), median(downs), median(ups)
 }
 
 func ms(n int64) time.Duration { return time.Duration(n) * time.Millisecond }

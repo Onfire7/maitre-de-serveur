@@ -533,8 +533,8 @@ func (s *Service) decorate(st *maitrev1.UpdateStatus) {
 	}
 	// How long its updates usually take, worked out here once (the
 	// Console only shows it).
-	total, down := update.Typical(st.GetRuns())
-	st.TypicalUpdateMs, st.TypicalDowntimeMs = total.Milliseconds(), down.Milliseconds()
+	total, down, up := update.Typical(st.GetRuns())
+	st.TypicalUpdateMs, st.TypicalDowntimeMs, st.TypicalServicesMs = total.Milliseconds(), down.Milliseconds(), up.Milliseconds()
 	if s.Offers != nil {
 		st.DepotImages = s.Offers()
 	}

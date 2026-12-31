@@ -36,7 +36,10 @@ function job(p: Partial<Job>): Job {
     message: "downloading",
     started: t0,
     restarted: null,
-    typical: { updateMs: 6 * min, downtimeMs: 2 * min },
+    typical: { updateMs: 6 * min, downtimeMs: 2 * min, servicesMs: 0 },
+    back: null,
+    services: null,
+    after: 0,
     ...p,
   };
 }
@@ -78,7 +81,7 @@ describe("an update's progress", () => {
   });
 
   it("without figures shows the staging percentage, then the pulsing bar with the elapsed time", () => {
-    const none = { updateMs: 0, downtimeMs: 0 };
+    const none = { updateMs: 0, downtimeMs: 0, servicesMs: 0 };
     const { rerender } = render(<UpdateProgress job={job({ typical: none, progress: 0.4 })} />);
     expect(bar().getAttribute("aria-valuenow")).toBe("40");
     expect(screen.queryByText(/usually/)).toBeNull();
@@ -90,8 +93,45 @@ describe("an update's progress", () => {
   });
 
   it("without a downtime figure falls back too, rather than a Restarting section of no width", () => {
-    render(<UpdateProgress job={job({ typical: { updateMs: 6 * min, downtimeMs: 0 }, phase: "down", restarted: t0 })} />);
+    render(<UpdateProgress job={job({ typical: { updateMs: 6 * min, downtimeMs: 0, servicesMs: 0 }, phase: "down", restarted: t0 })} />);
     expect(screen.queryByText(/usually/)).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("adds Starting services after Restarting, sized by the Node's figure", () => {
+    render(<UpdateProgress job={job({ typical: { updateMs: 6 * min, downtimeMs: 2 * min, servicesMs: 2 * min }, progress: 0.25 })} />);
+    expect(sections()).toEqual(["Downloading", "Restarting", "Starting services", "Overtime"]);
+    // The usual time is the whole update and its Services: 8 min, at 75%.
+    expect(screen.getByText("usually about 8 min")).toBeTruthy();
+    expect(width("Downloading")).toBe("37.5%");
+    expect(width("Restarting")).toBe("18.75%");
+    expect(width("Starting services")).toBe("18.75%");
+  });
+
+  it("ends Restarting when the Node is back, then fills Starting services by the Services running, into Overtime by its time", () => {
+    const typical = { updateMs: 6 * min, downtimeMs: 2 * min, servicesMs: 2 * min };
+    pass(4 * min);
+    const restarted = Date.now();
+    pass(min);
+    const back = Date.now();
+    const { rerender } = render(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: { running: 1, total: 4 } })} />);
+    // Back in 1 min of the usual 2: Restarting is over, and full.
+    expect(fill("Restarting")).toBe("100%");
+    expect(fill("Starting services")).toBe("25%");
+    expect(screen.getByText("The Node is back. 1 of 4 Services running.")).toBeTruthy();
+    expect(bar().dataset.state).toBe("running");
+    // Past 2 min plus 10% with Services still starting: red, and into Overtime.
+    pass(133_000);
+    rerender(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: { running: 3, total: 4 } })} />);
+    expect(fill("Starting services")).toBe("75%");
+    expect(bar().dataset.state).toBe("late");
+    expect(fill("Overtime")).not.toBe("0%");
+  });
+
+  it("without a Services figure has no such section, only how many are running", () => {
+    render(<UpdateProgress job={job({ phase: "services", restarted: t0, back: t0 + min, services: { running: 2, total: 3 } })} />);
+    expect(sections()).toEqual(["Downloading", "Restarting", "Overtime"]);
+    expect(screen.getByText("The Node is back. 2 of 3 Services running.")).toBeTruthy();
     expect(screen.queryByText(hint)).toBeNull();
   });
 });

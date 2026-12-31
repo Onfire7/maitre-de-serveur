@@ -3,12 +3,14 @@ import { cn } from "@/lib/utils";
 
 /**
  * A part of a TimedBar, its width the Node's typical time for it. A
- * section fills either by a fraction it is given (Downloading, by the
- * staging percentage, never past its width), or by the time since it began
- * (Restarting): such a timed section runs on into Overtime, and the bar
- * turns red once it passes its typical time plus a tenth.
+ * section fills by a fraction it is given (Downloading, by the staging
+ * percentage, never past its width), by the time since it began
+ * (Restarting), or by a fraction while it is also timed (Starting
+ * services, by the Services running). A timed section runs on into
+ * Overtime, and the bar turns red once it passes its typical time plus a
+ * tenth. One that has ended (`until`) is full, whatever it ran.
  */
-export type TimedSection = { label: string; typicalMs: number } & ({ progress: number } | { since: number | null });
+export type TimedSection = { label: string; typicalMs: number } & ({ progress: number; since?: undefined } | { since: number | null; until?: number | null; progress?: number });
 
 /** The hint the bar shows once it is red. */
 export const LATE_HINT = "Taking longer than usual. Its monitor shows the Maître banner when it is back, or an error if it is not.";
@@ -42,12 +44,13 @@ export function TimedBar({ since, sections, className }: { since: number; sectio
   let overtime = 0;
   let late = false;
   const fills = sections.map((s) => {
-    let done: number;
-    if ("progress" in s) done = Math.min(1, Math.max(0, s.progress)) * s.typicalMs;
-    else {
-      const ran = s.since === null ? 0 : Math.max(0, now - s.since);
-      done = Math.min(ran, s.typicalMs);
-      overtime += ran - done;
+    let done = s.progress === undefined ? 0 : Math.min(1, Math.max(0, s.progress)) * s.typicalMs;
+    if (s.since !== undefined) {
+      const ended = s.until != null;
+      const ran = s.since === null ? 0 : Math.max(0, (ended ? s.until! : now) - s.since);
+      if (ended) done = s.typicalMs;
+      else if (s.progress === undefined) done = Math.min(ran, s.typicalMs);
+      overtime += Math.max(0, ran - s.typicalMs);
       if (ran > s.typicalMs * 1.1) late = true;
     }
     return { label: s.label, width: s.typicalMs / scale, fill: done / scale };
