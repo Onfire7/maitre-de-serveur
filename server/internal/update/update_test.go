@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -60,7 +61,7 @@ type fakeRunner struct {
 
 func (f *fakeRunner) Upgrade(_ context.Context, progress func(Progress)) error {
 	f.upgraded = true
-	progress(Progress{Type: "ProgressBytes", Description: "Pulling", Bytes: 50, BytesTotal: 100})
+	progress(Progress{Type: "ProgressBytes", Task: "pulling", Description: "Pulling", Bytes: 50, BytesTotal: 100})
 	if f.fail {
 		return errors.New("boom")
 	}
@@ -77,7 +78,7 @@ func (f *fakeRunner) Run(_ context.Context, name string, args ...string) (string
 
 func (f *fakeRunner) Switch(_ context.Context, image string, progress func(Progress)) error {
 	f.switched = image
-	progress(Progress{Type: "ProgressBytes", Description: "Pulling", Bytes: 50, BytesTotal: 100})
+	progress(Progress{Type: "ProgressBytes", Task: "pulling", Description: "Pulling", Bytes: 50, BytesTotal: 100})
 	if f.fail {
 		return errors.New("boom")
 	}
@@ -171,12 +172,42 @@ func TestRollback(t *testing.T) {
 
 func TestReadProgress(t *testing.T) {
 	var got []Progress
-	ReadProgress(strings.NewReader(`{"type":"ProgressBytes","task":"pulling","description":"Pulling layers","bytes":10,"bytes_total":40}
+	// Lines as bootc writes them (crates/lib/src/progress_jsonl.rs).
+	ReadProgress(strings.NewReader(`{"type":"Start","version":"0.1.0"}
+{"type":"ProgressBytes","task":"pulling","description":"Pulling Image: sha256:2b0f","id":"sha256:2b0f","bytesCached":512,"bytes":10,"bytesTotal":40,"stepsCached":1,"steps":0,"stepsTotal":4,"subtasks":[{"subtask":"layer","description":"layer","id":"sha256:9a1c","bytesCached":0,"bytes":10,"bytesTotal":20}]}
 not json
-{"type":"ProgressSteps","task":"deploying","steps":1,"steps_total":3}
+{"type":"ProgressSteps","task":"staging","description":"Deploying Image","id":"sha256:2b0f","stepsCached":0,"steps":1,"stepsTotal":3,"subtasks":[{"subtask":"merging","description":"Merging Image","id":"fetching","completed":true}]}
 `), func(p Progress) { got = append(got, p) })
-	if len(got) != 2 || got[0].BytesTotal != 40 || got[1].StepsTotal != 3 {
+	if len(got) != 3 || got[1].Bytes != 10 || got[1].BytesTotal != 40 || got[2].Steps != 1 || got[2].StepsTotal != 3 {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// The staging fraction fills through every bootc task and never drops back.
+func TestStagingProgress(t *testing.T) {
+	var s stagingProgress
+	steps := []struct {
+		p    Progress
+		want float64
+	}{
+		{Progress{Type: "Start"}, 0},
+		{Progress{Type: "ProgressBytes", Task: "pulling", Bytes: 0, BytesTotal: 100}, 0},
+		{Progress{Type: "ProgressBytes", Task: "pulling", Bytes: 50, BytesTotal: 100}, 0.4},
+		// A retry counts attempts: the fraction holds.
+		{Progress{Type: "ProgressSteps", Task: "pulling", Steps: 1, StepsTotal: 3}, 0.4},
+		// The retried pull counts from 0 again: the fraction holds until it passes.
+		{Progress{Type: "ProgressBytes", Task: "pulling", Bytes: 10, BytesTotal: 100}, 0.4},
+		{Progress{Type: "ProgressBytes", Task: "pulling", Bytes: 100, BytesTotal: 100}, 0.8},
+		{Progress{Type: "ProgressSteps", Task: "importing", Steps: 0, StepsTotal: 1}, 0.8},
+		{Progress{Type: "ProgressSteps", Task: "importing", Steps: 1, StepsTotal: 1}, 0.9},
+		{Progress{Type: "ProgressSteps", Task: "staging", Steps: 0, StepsTotal: 3}, 0.9},
+		{Progress{Type: "ProgressSteps", Task: "something-new", Steps: 0, StepsTotal: 5}, 0.9},
+		{Progress{Type: "ProgressSteps", Task: "staging", Steps: 3, StepsTotal: 3}, 1},
+	}
+	for i, c := range steps {
+		if got := s.next(c.p); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("step %d (%+v): %v, want %v", i, c.p, got, c.want)
+		}
 	}
 }
 

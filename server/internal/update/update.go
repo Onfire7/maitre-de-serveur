@@ -37,15 +37,51 @@ type Runner interface {
 }
 
 // Progress is one event from bootc's --progress-fd stream. Only the fields
-// the Console shows are decoded.
+// the Console shows are decoded. bootc writes the field names in camelCase
+// (crates/lib/src/progress_jsonl.rs).
 type Progress struct {
 	Type        string `json:"type"`
 	Task        string `json:"task"`
 	Description string `json:"description"`
 	Bytes       uint64 `json:"bytes"`
-	BytesTotal  uint64 `json:"bytes_total"`
+	BytesTotal  uint64 `json:"bytesTotal"`
 	Steps       uint64 `json:"steps"`
-	StepsTotal  uint64 `json:"steps_total"`
+	StepsTotal  uint64 `json:"stepsTotal"`
+}
+
+// stagingBands are the parts of the staging fraction each bootc task fills,
+// in the order bootc runs them: pulling by bytes (most of the time), then
+// importing and staging by steps.
+var stagingBands = map[string][2]float64{
+	"pulling":   {0, 0.8},
+	"importing": {0.8, 0.9},
+	"staging":   {0.9, 1},
+}
+
+// stagingProgress turns bootc's events into one staging fraction that only
+// goes up. Each bootc task counts from 0, so each fills its own band. A
+// pulling steps event is a retry (id pull-retry): its steps count attempts,
+// not work, so it leaves the fraction where it was, as does any task not
+// listed.
+type stagingProgress struct{ frac float64 }
+
+func (s *stagingProgress) next(p Progress) float64 {
+	band, ok := stagingBands[p.Task]
+	var done, total uint64
+	switch {
+	case !ok:
+	case p.Task == "pulling":
+		if p.Type == "ProgressBytes" {
+			done, total = p.Bytes, p.BytesTotal
+		}
+	default:
+		done, total = p.Steps, p.StepsTotal
+	}
+	if total > 0 {
+		f := min(float64(done)/float64(total), 1)
+		s.frac = max(s.frac, band[0]+f*(band[1]-band[0]))
+	}
+	return s.frac
 }
 
 // Manager serialises update operations on one Node.
@@ -174,14 +210,9 @@ func (m *Manager) stage(image string, reboot, insecure bool) {
 		}
 	}
 	m.log.Info("update: staging", "image", image, "reboot", reboot, "same_reference", same)
+	var staging stagingProgress
 	onProgress := func(p Progress) {
-		var frac float64
-		switch {
-		case p.BytesTotal > 0:
-			frac = float64(p.Bytes) / float64(p.BytesTotal)
-		case p.StepsTotal > 0:
-			frac = float64(p.Steps) / float64(p.StepsTotal)
-		}
+		frac := staging.next(p)
 		msg := p.Description
 		if msg == "" {
 			msg = p.Task
