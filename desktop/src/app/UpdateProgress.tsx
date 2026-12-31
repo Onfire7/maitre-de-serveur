@@ -1,5 +1,5 @@
 import { TimedBar, type TimedSection } from "@/components/timed-bar";
-import type { Job } from "@/fleet/updateQueue";
+import { servicesFill, type Job } from "@/fleet/updateQueue";
 
 /**
  * An update's progress, while it stages ("working"), restarts ("down") and
@@ -8,8 +8,9 @@ import type { Job } from "@/fleet/updateQueue";
  * job (staging is the typical total minus the typical downtime). Downloading
  * fills by the staging percentage the Node reports, Restarting by the time
  * since the restart began, until the Console reaches the Node again, and
- * Starting services by the Services running out of all of them, running
- * into Overtime by its time (issue #86). Staged without a restart:
+ * Starting services as its Services settle, each filling its own share
+ * (servicesFill: equal, or by each Service's typical time), running into
+ * Overtime by its time (issue #86). Staged without a restart:
  * Downloading only. Without figures: the staging percentage, then the
  * pulsing bar labelled with the elapsed time. Without a Services figure,
  * no such section, only "n of m Services running".
@@ -29,7 +30,7 @@ export function UpdateProgress({ job }: { job: Job }) {
     const sections: TimedSection[] = [{ label: "Downloading", typicalMs: stagingMs, progress }];
     if (reboot) sections.push({ label: "Restarting", typicalMs: typical.downtimeMs, since: job.restarted, until: job.back });
     if (reboot && typical.servicesMs > 0)
-      sections.push({ label: "Starting services", typicalMs: typical.servicesMs, since: job.back, progress: services && services.total > 0 ? services.running / services.total : 0 });
+      sections.push({ label: "Starting services", typicalMs: typical.servicesMs, since: job.back, progress: services ? servicesFill(services.list, typical.serviceMs) : 0 });
     bar = <TimedBar since={job.started} sections={sections} />;
   } else if (restarting) bar = <TimedBar since={job.started} sections={[{ label: "Restarting", typicalMs: 0, since: job.restarted }]} />;
   else {

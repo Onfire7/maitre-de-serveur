@@ -113,3 +113,23 @@ func TestTypicalServicesStarted(t *testing.T) {
 		})
 	}
 }
+
+// Each Service's own figure, from the updated runs that recorded it.
+func TestTypicalEach(t *testing.T) {
+	each := func(r *maitrev1.UpdateRun, secs map[string]int64) *maitrev1.UpdateRun {
+		r.ServiceUpUnixMs = map[string]int64{}
+		for name, s := range secs {
+			r.ServiceUpUnixMs[name] = r.GetEndedUnixMs() + s*1000
+		}
+		return r
+	}
+	got := TypicalEach([]*maitrev1.UpdateRun{
+		each(run(updated, 6, 2), map[string]int64{"jellyfin": 4, "immich": 50}),
+		each(run(updated, 6, 2), map[string]int64{"jellyfin": 6, "immich": 70, "new": 9}),
+		each(run(rolledBack, 6, 2), map[string]int64{"jellyfin": 600, "new": 9}),
+		each(run(updated, 6, 2), map[string]int64{"jellyfin": 5, "immich": 60, "new": 9}),
+	})
+	if len(got) != 2 || got["jellyfin"] != 5*time.Second || got["immich"] != time.Minute {
+		t.Errorf("TypicalEach = %v; want jellyfin 5s, immich 1m (new has two updated runs, too few)", got)
+	}
+}

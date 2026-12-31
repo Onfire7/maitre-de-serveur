@@ -133,6 +133,11 @@ message UpdateRun {
   // 0 when they did not settle within update.ServicesCap, for a run that
   // never restarted, or from before this was kept.
   int64 services_up_unix_ms = 10;
+  // When each of its Services was first seen running after the agent was
+  // back, by Service name: so each Service's own time to start, for how
+  // much of the Console's Starting services it fills. Kept with
+  // services_up_unix_ms; only Services that ran.
+  map<string, int64> service_up_unix_ms = 11;
 }
 
 // FleetDomain is the Fleet-wide kind "fleet_domain" Record, id "fleet"

@@ -52,7 +52,7 @@ func TestWaitServicesSettles(t *testing.T) {
 		func() ([]*maitrev1.ServiceStatus, error) { return services(running, sfailed), nil },
 	}
 	before := time.Now()
-	at, ok := WaitServices(context.Background(), func(context.Context) ([]*maitrev1.ServiceStatus, error) {
+	at, _, ok := WaitServices(context.Background(), func(context.Context) ([]*maitrev1.ServiceStatus, error) {
 		a := answers[min(calls, len(answers)-1)]
 		calls++
 		return a()
@@ -64,7 +64,7 @@ func TestWaitServicesSettles(t *testing.T) {
 
 // Services that never settle within the cap record nothing.
 func TestWaitServicesGivesUp(t *testing.T) {
-	_, ok := WaitServices(context.Background(), func(context.Context) ([]*maitrev1.ServiceStatus, error) {
+	_, _, ok := WaitServices(context.Background(), func(context.Context) ([]*maitrev1.ServiceStatus, error) {
 		return services(starting), nil
 	}, time.Millisecond, 20*time.Millisecond)
 	if ok {
@@ -72,7 +72,7 @@ func TestWaitServicesGivesUp(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, ok := WaitServices(ctx, func(context.Context) ([]*maitrev1.ServiceStatus, error) { return services(starting), nil }, time.Hour, time.Hour); ok {
+	if _, _, ok := WaitServices(ctx, func(context.Context) ([]*maitrev1.ServiceStatus, error) { return services(starting), nil }, time.Hour, time.Hour); ok {
 		t.Fatal("settled after the agent stopped")
 	}
 }
@@ -86,16 +86,39 @@ func TestServicesUp(t *testing.T) {
 	Begin(n, "x", "sha256:a", "boot-1", ByRollout, t0.Add(time.Hour))
 	Back(n, "boot-2", "sha256:b", time.Time{}, t0.Add(time.Hour+4*time.Minute))
 	ended := n.GetUpdates()[1].GetEndedUnixMs()
-	if ServicesUp(n, 42, t0) {
+	if ServicesUp(n, 42, t0, nil) {
 		t.Fatal("recorded on a run it does not keep")
 	}
-	if !ServicesUp(n, ended, t0.Add(time.Hour+5*time.Minute)) {
+	each := map[string]int64{"jellyfin": ended + 20_000}
+	if !ServicesUp(n, ended, t0.Add(time.Hour+5*time.Minute), each) || n.GetUpdates()[1].GetServiceUpUnixMs()["jellyfin"] != ended+20_000 {
 		t.Fatal("not recorded")
 	}
 	if got := n.GetUpdates()[1].GetServicesUpUnixMs() - ended; got != 60_000 || n.GetUpdates()[0].GetServicesUpUnixMs() != 0 {
 		t.Fatalf("services up %d ms after; first run %v", got, n.GetUpdates()[0])
 	}
-	if ServicesUp(n, ended, t0.Add(2*time.Hour)) {
+	if ServicesUp(n, ended, t0.Add(2*time.Hour), nil) {
 		t.Fatal("recorded twice")
+	}
+}
+
+// The wait also says when each Service was first seen running, by name: a
+// failed one never was.
+func TestWaitServicesEach(t *testing.T) {
+	st := func(name string, s maitrev1.ServiceStatus_State) *maitrev1.ServiceStatus {
+		return &maitrev1.ServiceStatus{Spec: &maitrev1.ServiceSpec{Name: name}, State: s}
+	}
+	calls := 0
+	var first time.Time
+	at, each, ok := WaitServices(context.Background(), func(context.Context) ([]*maitrev1.ServiceStatus, error) {
+		calls++
+		if calls == 1 {
+			first = time.Now()
+			return []*maitrev1.ServiceStatus{st("quick", running), st("slow", starting), st("broken", starting)}, nil
+		}
+		time.Sleep(5 * time.Millisecond)
+		return []*maitrev1.ServiceStatus{st("quick", running), st("slow", running), st("broken", sfailed)}, nil
+	}, time.Millisecond, time.Minute)
+	if !ok || len(each) != 2 || each["quick"] < first.UnixMilli() || each["quick"] >= each["slow"] || each["slow"] != at.UnixMilli() {
+		t.Fatalf("ok %v, each %v, at %d", ok, each, at.UnixMilli())
 	}
 }

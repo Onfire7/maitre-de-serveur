@@ -9,6 +9,8 @@ import { act, render, screen } from "@testing-library/react";
 import type { Job } from "@/fleet/updateQueue";
 import { UpdateProgress } from "./UpdateProgress";
 
+/** running of total Services running, settled, the rest starting. */
+const svc = (running: number, total: number) => ({ running, total, list: Array.from({ length: total }, (_, i) => ({ name: `s${i}`, settled: i < running })) });
 const t0 = new Date("2026-11-17T10:00:00Z").getTime();
 const min = 60_000;
 const hint = "Taking longer than usual. Its monitor shows the Maître banner when it is back, or an error if it is not.";
@@ -114,7 +116,7 @@ describe("an update's progress", () => {
     const restarted = Date.now();
     pass(min);
     const back = Date.now();
-    const { rerender } = render(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: { running: 1, total: 4 } })} />);
+    const { rerender } = render(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: svc(1, 4) })} />);
     // Back in 1 min of the usual 2: Restarting is over, and full.
     expect(fill("Restarting")).toBe("100%");
     expect(fill("Starting services")).toBe("25%");
@@ -122,14 +124,25 @@ describe("an update's progress", () => {
     expect(bar().dataset.state).toBe("running");
     // Past 2 min plus 10% with Services still starting: red, and into Overtime.
     pass(133_000);
-    rerender(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: { running: 3, total: 4 } })} />);
+    rerender(<UpdateProgress job={job({ typical, phase: "services", restarted, back, services: svc(3, 4) })} />);
     expect(fill("Starting services")).toBe("75%");
     expect(bar().dataset.state).toBe("late");
     expect(fill("Overtime")).not.toBe("0%");
   });
 
+  it("fills a slow Service's share more than a quick one's, by the Node's figure for each", () => {
+    const typical = { updateMs: 6 * min, downtimeMs: 2 * min, servicesMs: min, serviceMs: { quick: 5_000, slow: 45_000 } };
+    const back = Date.now();
+    const list = [
+      { name: "quick", settled: true },
+      { name: "slow", settled: false },
+    ];
+    render(<UpdateProgress job={job({ typical, phase: "services", restarted: back - min, back, services: { running: 1, total: 2, list } })} />);
+    expect(parseFloat(fill("Starting services"))).toBeCloseTo(10);
+  });
+
   it("without a Services figure has no such section, only how many are running", () => {
-    render(<UpdateProgress job={job({ phase: "services", restarted: t0, back: t0 + min, services: { running: 2, total: 3 } })} />);
+    render(<UpdateProgress job={job({ phase: "services", restarted: t0, back: t0 + min, services: svc(2, 3) })} />);
     expect(sections()).toEqual(["Downloading", "Restarting", "Overtime"]);
     expect(screen.getByText("The Node is back. 2 of 3 Services running.")).toBeTruthy();
     expect(screen.queryByText(hint)).toBeNull();

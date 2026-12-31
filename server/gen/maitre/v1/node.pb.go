@@ -1444,8 +1444,12 @@ type UpdateStatus struct {
 	// up to all running or failed: the median of its last 5 updated runs that
 	// recorded it. 0 when fewer than 3 did.
 	TypicalServicesMs int64 `protobuf:"varint,17,opt,name=typical_services_ms,json=typicalServicesMs,proto3" json:"typical_services_ms,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// How long each of its Services usually takes to run once it is back up,
+	// by Service name: the median of its last 5 updated runs that recorded
+	// that Service. Only Services 3 runs recorded.
+	TypicalServiceMs map[string]int64 `protobuf:"bytes,18,rep,name=typical_service_ms,json=typicalServiceMs,proto3" json:"typical_service_ms,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateStatus) Reset() {
@@ -1595,6 +1599,13 @@ func (x *UpdateStatus) GetTypicalServicesMs() int64 {
 		return x.TypicalServicesMs
 	}
 	return 0
+}
+
+func (x *UpdateStatus) GetTypicalServiceMs() map[string]int64 {
+	if x != nil {
+		return x.TypicalServiceMs
+	}
+	return nil
 }
 
 // DepotImage is one image a Depot offers, as the Node saw it.
@@ -3216,7 +3227,7 @@ const file_maitre_v1_node_proto_rawDesc = "" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x16\n" +
 	"\x06digest\x18\x02 \x01(\tR\x06digest\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1c\n" +
-	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\"\xb0\x06\n" +
+	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\"\xd2\a\n" +
 	"\fUpdateStatus\x122\n" +
 	"\x06booted\x18\x01 \x01(\v2\x1a.maitre.v1.ImageDeploymentR\x06booted\x122\n" +
 	"\x06staged\x18\x02 \x01(\v2\x1a.maitre.v1.ImageDeploymentR\x06staged\x126\n" +
@@ -3235,7 +3246,11 @@ const file_maitre_v1_node_proto_rawDesc = "" +
 	"\fdepot_images\x18\r \x03(\v2\x15.maitre.v1.DepotImageR\vdepotImages\x12*\n" +
 	"\x11typical_update_ms\x18\x0f \x01(\x03R\x0ftypicalUpdateMs\x12.\n" +
 	"\x13typical_downtime_ms\x18\x10 \x01(\x03R\x11typicalDowntimeMs\x12.\n" +
-	"\x13typical_services_ms\x18\x11 \x01(\x03R\x11typicalServicesMs\"i\n" +
+	"\x13typical_services_ms\x18\x11 \x01(\x03R\x11typicalServicesMs\x12[\n" +
+	"\x12typical_service_ms\x18\x12 \x03(\v2-.maitre.v1.UpdateStatus.TypicalServiceMsEntryR\x10typicalServiceMs\x1aC\n" +
+	"\x15TypicalServiceMsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"i\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -3374,7 +3389,7 @@ func file_maitre_v1_node_proto_rawDescGZIP() []byte {
 }
 
 var file_maitre_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_maitre_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_maitre_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_maitre_v1_node_proto_goTypes = []any{
 	(UpdateStatus_State)(0),           // 0: maitre.v1.UpdateStatus.State
 	(*GetMetricsHistoryRequest)(nil),  // 1: maitre.v1.GetMetricsHistoryRequest
@@ -3427,16 +3442,17 @@ var file_maitre_v1_node_proto_goTypes = []any{
 	(*DebugExecResponse)(nil),         // 48: maitre.v1.DebugExecResponse
 	nil,                               // 49: maitre.v1.ExportMetricsResponse.FilesEntry
 	nil,                               // 50: maitre.v1.ImportMetricsRequest.FilesEntry
-	(*ServiceStatus)(nil),             // 51: maitre.v1.ServiceStatus
-	(*Provisioning)(nil),              // 52: maitre.v1.Provisioning
-	(*ParityStatus)(nil),              // 53: maitre.v1.ParityStatus
-	(*DrainJob)(nil),                  // 54: maitre.v1.DrainJob
-	(*CopiesStatus)(nil),              // 55: maitre.v1.CopiesStatus
-	(*MirrorStatus)(nil),              // 56: maitre.v1.MirrorStatus
-	(*Record)(nil),                    // 57: maitre.v1.Record
-	(*UpdateRun)(nil),                 // 58: maitre.v1.UpdateRun
-	(*Node)(nil),                      // 59: maitre.v1.Node
-	(*TailscaleStatus)(nil),           // 60: maitre.v1.TailscaleStatus
+	nil,                               // 51: maitre.v1.UpdateStatus.TypicalServiceMsEntry
+	(*ServiceStatus)(nil),             // 52: maitre.v1.ServiceStatus
+	(*Provisioning)(nil),              // 53: maitre.v1.Provisioning
+	(*ParityStatus)(nil),              // 54: maitre.v1.ParityStatus
+	(*DrainJob)(nil),                  // 55: maitre.v1.DrainJob
+	(*CopiesStatus)(nil),              // 56: maitre.v1.CopiesStatus
+	(*MirrorStatus)(nil),              // 57: maitre.v1.MirrorStatus
+	(*Record)(nil),                    // 58: maitre.v1.Record
+	(*UpdateRun)(nil),                 // 59: maitre.v1.UpdateRun
+	(*Node)(nil),                      // 60: maitre.v1.Node
+	(*TailscaleStatus)(nil),           // 61: maitre.v1.TailscaleStatus
 }
 var file_maitre_v1_node_proto_depIdxs = []int32{
 	3,  // 0: maitre.v1.GetMetricsHistoryResponse.series:type_name -> maitre.v1.MetricSeries
@@ -3445,74 +3461,75 @@ var file_maitre_v1_node_proto_depIdxs = []int32{
 	12, // 3: maitre.v1.PushStatusRequest.status:type_name -> maitre.v1.FleetNodeStatus
 	12, // 4: maitre.v1.GetFleetStatusResponse.nodes:type_name -> maitre.v1.FleetNodeStatus
 	33, // 5: maitre.v1.FleetNodeStatus.metrics:type_name -> maitre.v1.NodeMetrics
-	51, // 6: maitre.v1.FleetNodeStatus.services:type_name -> maitre.v1.ServiceStatus
+	52, // 6: maitre.v1.FleetNodeStatus.services:type_name -> maitre.v1.ServiceStatus
 	0,  // 7: maitre.v1.FleetNodeStatus.update_state:type_name -> maitre.v1.UpdateStatus.State
-	52, // 8: maitre.v1.FleetNodeStatus.provisioning:type_name -> maitre.v1.Provisioning
+	53, // 8: maitre.v1.FleetNodeStatus.provisioning:type_name -> maitre.v1.Provisioning
 	14, // 9: maitre.v1.FleetNodeStatus.sync_gaps:type_name -> maitre.v1.SyncGap
 	13, // 10: maitre.v1.FleetNodeStatus.entries:type_name -> maitre.v1.EntryHold
-	53, // 11: maitre.v1.FleetNodeStatus.parity:type_name -> maitre.v1.ParityStatus
-	54, // 12: maitre.v1.FleetNodeStatus.drains:type_name -> maitre.v1.DrainJob
-	55, // 13: maitre.v1.FleetNodeStatus.copies:type_name -> maitre.v1.CopiesStatus
-	56, // 14: maitre.v1.FleetNodeStatus.mirrors:type_name -> maitre.v1.MirrorStatus
-	57, // 15: maitre.v1.PushRecordsRequest.records:type_name -> maitre.v1.Record
+	54, // 11: maitre.v1.FleetNodeStatus.parity:type_name -> maitre.v1.ParityStatus
+	55, // 12: maitre.v1.FleetNodeStatus.drains:type_name -> maitre.v1.DrainJob
+	56, // 13: maitre.v1.FleetNodeStatus.copies:type_name -> maitre.v1.CopiesStatus
+	57, // 14: maitre.v1.FleetNodeStatus.mirrors:type_name -> maitre.v1.MirrorStatus
+	58, // 15: maitre.v1.PushRecordsRequest.records:type_name -> maitre.v1.Record
 	21, // 16: maitre.v1.GetUpdateStatusResponse.status:type_name -> maitre.v1.UpdateStatus
 	20, // 17: maitre.v1.UpdateStatus.booted:type_name -> maitre.v1.ImageDeployment
 	20, // 18: maitre.v1.UpdateStatus.staged:type_name -> maitre.v1.ImageDeployment
 	20, // 19: maitre.v1.UpdateStatus.rollback:type_name -> maitre.v1.ImageDeployment
 	0,  // 20: maitre.v1.UpdateStatus.state:type_name -> maitre.v1.UpdateStatus.State
-	58, // 21: maitre.v1.UpdateStatus.runs:type_name -> maitre.v1.UpdateRun
+	59, // 21: maitre.v1.UpdateStatus.runs:type_name -> maitre.v1.UpdateRun
 	22, // 22: maitre.v1.UpdateStatus.depot_images:type_name -> maitre.v1.DepotImage
-	59, // 23: maitre.v1.RenameNodeResponse.node:type_name -> maitre.v1.Node
-	33, // 24: maitre.v1.GetNodeMetricsResponse.metrics:type_name -> maitre.v1.NodeMetrics
-	34, // 25: maitre.v1.NodeMetrics.drives:type_name -> maitre.v1.DriveUsage
-	57, // 26: maitre.v1.ListRecordsResponse.records:type_name -> maitre.v1.Record
-	57, // 27: maitre.v1.PutRecordRequest.record:type_name -> maitre.v1.Record
-	57, // 28: maitre.v1.PutRecordResponse.record:type_name -> maitre.v1.Record
-	41, // 29: maitre.v1.GetNodeInfoResponse.node:type_name -> maitre.v1.NodeInfo
-	17, // 30: maitre.v1.NodeInfo.peers:type_name -> maitre.v1.PeerStatus
-	60, // 31: maitre.v1.NodeInfo.tailscale:type_name -> maitre.v1.TailscaleStatus
-	43, // 32: maitre.v1.GetNodeLogsResponse.sources:type_name -> maitre.v1.LogSource
-	39, // 33: maitre.v1.NodeService.GetNodeInfo:input_type -> maitre.v1.GetNodeInfoRequest
-	35, // 34: maitre.v1.NodeService.ListRecords:input_type -> maitre.v1.ListRecordsRequest
-	37, // 35: maitre.v1.NodeService.PutRecord:input_type -> maitre.v1.PutRecordRequest
-	31, // 36: maitre.v1.NodeService.GetNodeMetrics:input_type -> maitre.v1.GetNodeMetricsRequest
-	18, // 37: maitre.v1.NodeService.GetUpdateStatus:input_type -> maitre.v1.GetUpdateStatusRequest
-	23, // 38: maitre.v1.NodeService.UpdateImage:input_type -> maitre.v1.UpdateImageRequest
-	25, // 39: maitre.v1.NodeService.Rollback:input_type -> maitre.v1.RollbackRequest
-	29, // 40: maitre.v1.NodeService.Reboot:input_type -> maitre.v1.RebootRequest
-	27, // 41: maitre.v1.NodeService.RenameNode:input_type -> maitre.v1.RenameNodeRequest
-	15, // 42: maitre.v1.NodeService.PushRecords:input_type -> maitre.v1.PushRecordsRequest
-	10, // 43: maitre.v1.NodeService.GetFleetStatus:input_type -> maitre.v1.GetFleetStatusRequest
-	42, // 44: maitre.v1.NodeService.GetNodeLogs:input_type -> maitre.v1.GetNodeLogsRequest
-	8,  // 45: maitre.v1.NodeService.PushStatus:input_type -> maitre.v1.PushStatusRequest
-	1,  // 46: maitre.v1.NodeService.GetMetricsHistory:input_type -> maitre.v1.GetMetricsHistoryRequest
-	4,  // 47: maitre.v1.NodeService.ExportMetrics:input_type -> maitre.v1.ExportMetricsRequest
-	6,  // 48: maitre.v1.NodeService.ImportMetrics:input_type -> maitre.v1.ImportMetricsRequest
-	45, // 49: maitre.v1.NodeService.DebugReadFile:input_type -> maitre.v1.DebugReadFileRequest
-	47, // 50: maitre.v1.NodeService.DebugExec:input_type -> maitre.v1.DebugExecRequest
-	40, // 51: maitre.v1.NodeService.GetNodeInfo:output_type -> maitre.v1.GetNodeInfoResponse
-	36, // 52: maitre.v1.NodeService.ListRecords:output_type -> maitre.v1.ListRecordsResponse
-	38, // 53: maitre.v1.NodeService.PutRecord:output_type -> maitre.v1.PutRecordResponse
-	32, // 54: maitre.v1.NodeService.GetNodeMetrics:output_type -> maitre.v1.GetNodeMetricsResponse
-	19, // 55: maitre.v1.NodeService.GetUpdateStatus:output_type -> maitre.v1.GetUpdateStatusResponse
-	24, // 56: maitre.v1.NodeService.UpdateImage:output_type -> maitre.v1.UpdateImageResponse
-	26, // 57: maitre.v1.NodeService.Rollback:output_type -> maitre.v1.RollbackResponse
-	30, // 58: maitre.v1.NodeService.Reboot:output_type -> maitre.v1.RebootResponse
-	28, // 59: maitre.v1.NodeService.RenameNode:output_type -> maitre.v1.RenameNodeResponse
-	16, // 60: maitre.v1.NodeService.PushRecords:output_type -> maitre.v1.PushRecordsResponse
-	11, // 61: maitre.v1.NodeService.GetFleetStatus:output_type -> maitre.v1.GetFleetStatusResponse
-	44, // 62: maitre.v1.NodeService.GetNodeLogs:output_type -> maitre.v1.GetNodeLogsResponse
-	9,  // 63: maitre.v1.NodeService.PushStatus:output_type -> maitre.v1.PushStatusResponse
-	2,  // 64: maitre.v1.NodeService.GetMetricsHistory:output_type -> maitre.v1.GetMetricsHistoryResponse
-	5,  // 65: maitre.v1.NodeService.ExportMetrics:output_type -> maitre.v1.ExportMetricsResponse
-	7,  // 66: maitre.v1.NodeService.ImportMetrics:output_type -> maitre.v1.ImportMetricsResponse
-	46, // 67: maitre.v1.NodeService.DebugReadFile:output_type -> maitre.v1.DebugReadFileResponse
-	48, // 68: maitre.v1.NodeService.DebugExec:output_type -> maitre.v1.DebugExecResponse
-	51, // [51:69] is the sub-list for method output_type
-	33, // [33:51] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	51, // 23: maitre.v1.UpdateStatus.typical_service_ms:type_name -> maitre.v1.UpdateStatus.TypicalServiceMsEntry
+	60, // 24: maitre.v1.RenameNodeResponse.node:type_name -> maitre.v1.Node
+	33, // 25: maitre.v1.GetNodeMetricsResponse.metrics:type_name -> maitre.v1.NodeMetrics
+	34, // 26: maitre.v1.NodeMetrics.drives:type_name -> maitre.v1.DriveUsage
+	58, // 27: maitre.v1.ListRecordsResponse.records:type_name -> maitre.v1.Record
+	58, // 28: maitre.v1.PutRecordRequest.record:type_name -> maitre.v1.Record
+	58, // 29: maitre.v1.PutRecordResponse.record:type_name -> maitre.v1.Record
+	41, // 30: maitre.v1.GetNodeInfoResponse.node:type_name -> maitre.v1.NodeInfo
+	17, // 31: maitre.v1.NodeInfo.peers:type_name -> maitre.v1.PeerStatus
+	61, // 32: maitre.v1.NodeInfo.tailscale:type_name -> maitre.v1.TailscaleStatus
+	43, // 33: maitre.v1.GetNodeLogsResponse.sources:type_name -> maitre.v1.LogSource
+	39, // 34: maitre.v1.NodeService.GetNodeInfo:input_type -> maitre.v1.GetNodeInfoRequest
+	35, // 35: maitre.v1.NodeService.ListRecords:input_type -> maitre.v1.ListRecordsRequest
+	37, // 36: maitre.v1.NodeService.PutRecord:input_type -> maitre.v1.PutRecordRequest
+	31, // 37: maitre.v1.NodeService.GetNodeMetrics:input_type -> maitre.v1.GetNodeMetricsRequest
+	18, // 38: maitre.v1.NodeService.GetUpdateStatus:input_type -> maitre.v1.GetUpdateStatusRequest
+	23, // 39: maitre.v1.NodeService.UpdateImage:input_type -> maitre.v1.UpdateImageRequest
+	25, // 40: maitre.v1.NodeService.Rollback:input_type -> maitre.v1.RollbackRequest
+	29, // 41: maitre.v1.NodeService.Reboot:input_type -> maitre.v1.RebootRequest
+	27, // 42: maitre.v1.NodeService.RenameNode:input_type -> maitre.v1.RenameNodeRequest
+	15, // 43: maitre.v1.NodeService.PushRecords:input_type -> maitre.v1.PushRecordsRequest
+	10, // 44: maitre.v1.NodeService.GetFleetStatus:input_type -> maitre.v1.GetFleetStatusRequest
+	42, // 45: maitre.v1.NodeService.GetNodeLogs:input_type -> maitre.v1.GetNodeLogsRequest
+	8,  // 46: maitre.v1.NodeService.PushStatus:input_type -> maitre.v1.PushStatusRequest
+	1,  // 47: maitre.v1.NodeService.GetMetricsHistory:input_type -> maitre.v1.GetMetricsHistoryRequest
+	4,  // 48: maitre.v1.NodeService.ExportMetrics:input_type -> maitre.v1.ExportMetricsRequest
+	6,  // 49: maitre.v1.NodeService.ImportMetrics:input_type -> maitre.v1.ImportMetricsRequest
+	45, // 50: maitre.v1.NodeService.DebugReadFile:input_type -> maitre.v1.DebugReadFileRequest
+	47, // 51: maitre.v1.NodeService.DebugExec:input_type -> maitre.v1.DebugExecRequest
+	40, // 52: maitre.v1.NodeService.GetNodeInfo:output_type -> maitre.v1.GetNodeInfoResponse
+	36, // 53: maitre.v1.NodeService.ListRecords:output_type -> maitre.v1.ListRecordsResponse
+	38, // 54: maitre.v1.NodeService.PutRecord:output_type -> maitre.v1.PutRecordResponse
+	32, // 55: maitre.v1.NodeService.GetNodeMetrics:output_type -> maitre.v1.GetNodeMetricsResponse
+	19, // 56: maitre.v1.NodeService.GetUpdateStatus:output_type -> maitre.v1.GetUpdateStatusResponse
+	24, // 57: maitre.v1.NodeService.UpdateImage:output_type -> maitre.v1.UpdateImageResponse
+	26, // 58: maitre.v1.NodeService.Rollback:output_type -> maitre.v1.RollbackResponse
+	30, // 59: maitre.v1.NodeService.Reboot:output_type -> maitre.v1.RebootResponse
+	28, // 60: maitre.v1.NodeService.RenameNode:output_type -> maitre.v1.RenameNodeResponse
+	16, // 61: maitre.v1.NodeService.PushRecords:output_type -> maitre.v1.PushRecordsResponse
+	11, // 62: maitre.v1.NodeService.GetFleetStatus:output_type -> maitre.v1.GetFleetStatusResponse
+	44, // 63: maitre.v1.NodeService.GetNodeLogs:output_type -> maitre.v1.GetNodeLogsResponse
+	9,  // 64: maitre.v1.NodeService.PushStatus:output_type -> maitre.v1.PushStatusResponse
+	2,  // 65: maitre.v1.NodeService.GetMetricsHistory:output_type -> maitre.v1.GetMetricsHistoryResponse
+	5,  // 66: maitre.v1.NodeService.ExportMetrics:output_type -> maitre.v1.ExportMetricsResponse
+	7,  // 67: maitre.v1.NodeService.ImportMetrics:output_type -> maitre.v1.ImportMetricsResponse
+	46, // 68: maitre.v1.NodeService.DebugReadFile:output_type -> maitre.v1.DebugReadFileResponse
+	48, // 69: maitre.v1.NodeService.DebugExec:output_type -> maitre.v1.DebugExecResponse
+	52, // [52:70] is the sub-list for method output_type
+	34, // [34:52] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_maitre_v1_node_proto_init() }
@@ -3531,7 +3548,7 @@ func file_maitre_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maitre_v1_node_proto_rawDesc), len(file_maitre_v1_node_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   50,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

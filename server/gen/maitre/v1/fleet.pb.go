@@ -555,8 +555,13 @@ type UpdateRun struct {
 	// 0 when they did not settle within update.ServicesCap, for a run that
 	// never restarted, or from before this was kept.
 	ServicesUpUnixMs int64 `protobuf:"varint,10,opt,name=services_up_unix_ms,json=servicesUpUnixMs,proto3" json:"services_up_unix_ms,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// When each of its Services was first seen running after the agent was
+	// back, by Service name: so each Service's own time to start, for how
+	// much of the Console's Starting services it fills. Kept with
+	// services_up_unix_ms; only Services that ran.
+	ServiceUpUnixMs map[string]int64 `protobuf:"bytes,11,rep,name=service_up_unix_ms,json=serviceUpUnixMs,proto3" json:"service_up_unix_ms,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UpdateRun) Reset() {
@@ -657,6 +662,13 @@ func (x *UpdateRun) GetServicesUpUnixMs() int64 {
 		return x.ServicesUpUnixMs
 	}
 	return 0
+}
+
+func (x *UpdateRun) GetServiceUpUnixMs() map[string]int64 {
+	if x != nil {
+		return x.ServiceUpUnixMs
+	}
+	return nil
 }
 
 // FleetDomain is the Fleet-wide kind "fleet_domain" Record, id "fleet"
@@ -1366,7 +1378,7 @@ const file_maitre_v1_fleet_proto_rawDesc = "" +
 	"fromDigest\x12\x17\n" +
 	"\aboot_id\x18\x04 \x01(\tR\x06bootId\x12!\n" +
 	"\frequested_by\x18\x05 \x01(\tR\vrequestedBy\x12*\n" +
-	"\x11restarted_unix_ms\x18\x06 \x01(\x03R\x0frestartedUnixMs\"\xf7\x03\n" +
+	"\x11restarted_unix_ms\x18\x06 \x01(\x03R\x0frestartedUnixMs\"\x93\x05\n" +
 	"\tUpdateRun\x12&\n" +
 	"\x0fstarted_unix_ms\x18\x01 \x01(\x03R\rstartedUnixMs\x12\"\n" +
 	"\rended_unix_ms\x18\x02 \x01(\x03R\vendedUnixMs\x12\x16\n" +
@@ -1379,7 +1391,11 @@ const file_maitre_v1_fleet_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\tR\vrequestedBy\x12*\n" +
 	"\x11restarted_unix_ms\x18\t \x01(\x03R\x0frestartedUnixMs\x12-\n" +
 	"\x13services_up_unix_ms\x18\n" +
-	" \x01(\x03R\x10servicesUpUnixMs\"x\n" +
+	" \x01(\x03R\x10servicesUpUnixMs\x12V\n" +
+	"\x12service_up_unix_ms\x18\v \x03(\v2).maitre.v1.UpdateRun.ServiceUpUnixMsEntryR\x0fserviceUpUnixMs\x1aB\n" +
+	"\x14ServiceUpUnixMsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"x\n" +
 	"\aOutcome\x12\x17\n" +
 	"\x13OUTCOME_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOUTCOME_UPDATED\x10\x01\x12\x17\n" +
@@ -1452,7 +1468,7 @@ func file_maitre_v1_fleet_proto_rawDescGZIP() []byte {
 }
 
 var file_maitre_v1_fleet_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_maitre_v1_fleet_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_maitre_v1_fleet_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_maitre_v1_fleet_proto_goTypes = []any{
 	(UpdateRun_Outcome)(0),  // 0: maitre.v1.UpdateRun.Outcome
 	(*Record)(nil),          // 1: maitre.v1.Record
@@ -1468,19 +1484,21 @@ var file_maitre_v1_fleet_proto_goTypes = []any{
 	(*Grant)(nil),           // 11: maitre.v1.Grant
 	(*GrantsNeeded)(nil),    // 12: maitre.v1.GrantsNeeded
 	(*FleetSettings)(nil),   // 13: maitre.v1.FleetSettings
+	nil,                     // 14: maitre.v1.UpdateRun.ServiceUpUnixMsEntry
 }
 var file_maitre_v1_fleet_proto_depIdxs = []int32{
 	4,  // 0: maitre.v1.Node.updating:type_name -> maitre.v1.NodeUpdate
 	5,  // 1: maitre.v1.Node.updates:type_name -> maitre.v1.UpdateRun
 	0,  // 2: maitre.v1.UpdateRun.outcome:type_name -> maitre.v1.UpdateRun.Outcome
-	7,  // 3: maitre.v1.FleetDomain.app:type_name -> maitre.v1.EntryNode
-	7,  // 4: maitre.v1.FleetDomain.web:type_name -> maitre.v1.EntryNode
-	10, // 5: maitre.v1.TrustedDevice.voucher:type_name -> maitre.v1.RecoveryVoucher
-	6,  // [6:6] is the sub-list for method output_type
-	6,  // [6:6] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	14, // 3: maitre.v1.UpdateRun.service_up_unix_ms:type_name -> maitre.v1.UpdateRun.ServiceUpUnixMsEntry
+	7,  // 4: maitre.v1.FleetDomain.app:type_name -> maitre.v1.EntryNode
+	7,  // 5: maitre.v1.FleetDomain.web:type_name -> maitre.v1.EntryNode
+	10, // 6: maitre.v1.TrustedDevice.voucher:type_name -> maitre.v1.RecoveryVoucher
+	7,  // [7:7] is the sub-list for method output_type
+	7,  // [7:7] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_maitre_v1_fleet_proto_init() }
@@ -1494,7 +1512,7 @@ func file_maitre_v1_fleet_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maitre_v1_fleet_proto_rawDesc), len(file_maitre_v1_fleet_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -31,7 +31,7 @@ export interface Job {
   /** When the Console reached the Node again after its restart (ms), null until then: Restarting ends there. */
   back: number | null;
   /** Its Services after the restart, from a Fleet snapshot newer than its return; null until one is. */
-  services: { running: number; total: number } | null;
+  services: { running: number; total: number; list: ServiceStart[] } | null;
   /** When the Node's last update run before this one ended, on its own clock (ms, 0 for none): its record's newer run is this one. */
   after: number;
   /** The Node's typical update, downtime and Services start (ms, 0 without a figure), from before it went down. */
@@ -43,6 +43,36 @@ export interface Typical {
   updateMs: number;
   downtimeMs: number;
   servicesMs: number;
+  /** Each Service's own time to run once the Node is back, by name; only those with a figure. */
+  serviceMs?: Record<string, number>;
+}
+
+/** One of the Node's Services coming back: settled once running or failed. */
+export interface ServiceStart {
+  name: string;
+  settled: boolean;
+}
+
+/**
+ * How much of Starting services is filled: each Service has a share,
+ * unmarked, that fills once it has settled. Shares are equal without
+ * figures. With them, each is its Service's typical time, so a slow one
+ * fills more of the section than a quick one. A Service without a figure
+ * among ones with figures (new since) gets their median. 0 with none.
+ */
+export function servicesFill(list: ServiceStart[], serviceMs: Record<string, number> = {}) {
+  if (list.length === 0) return 0;
+  const known = list.map((s) => serviceMs[s.name]).filter((ms): ms is number => ms > 0);
+  const fallback = known.length ? median(known) : 1;
+  const weight = (s: ServiceStart) => (serviceMs[s.name] > 0 ? serviceMs[s.name] : fallback);
+  const total = list.reduce((n, s) => n + weight(s), 0);
+  return list.reduce((n, s) => n + (s.settled ? weight(s) : 0), 0) / total;
+}
+
+function median(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
 const noFigures: Typical = { updateMs: 0, downtimeMs: 0, servicesMs: 0 };
@@ -167,8 +197,10 @@ function servicesFrom(j: Job, snap: FleetSnapshot | undefined) {
   if (run.servicesUpUnixMs) return finish(j.id);
   const st = snap?.status.get(j.nodeId);
   if (!st || Number(st.servicesUnixMs) < Number(run.endedUnixMs)) return;
-  const services = { running: st.services.filter((s) => s.state === ServiceStatus_State.RUNNING).length, total: st.services.length };
-  if (j.services?.running !== services.running || j.services?.total !== services.total) patch(j.id, { services });
+  const list = st.services.map((s) => ({ name: s.spec?.name ?? "", settled: settled(s) }));
+  const services = { running: st.services.filter((s) => s.state === ServiceStatus_State.RUNNING).length, total: st.services.length, list };
+  const key = (x: Job["services"]) => x && `${x.running}/${x.total}/${x.list.map((s) => `${s.name}:${s.settled}`).join(",")}`;
+  if (key(j.services) !== key(services)) patch(j.id, { services });
   if (st.services.every(settled)) finish(j.id);
 }
 
