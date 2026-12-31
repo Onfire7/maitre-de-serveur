@@ -27,7 +27,8 @@ import { declined } from "@/fleet/grants";
 import { lineDiff, diffCount, type DiffLine } from "@/fleet/diff";
 import { NETWORK_HOST, NETWORK_OWN, NETWORK_SERVICE, NETWORK_TUNNEL, applySetup, dependantsOf, networkChoices, previewSetup, setupOf, stackOf, unitLines } from "@/fleet/setup";
 import type { Target } from "@/transport";
-import { catalogById, ServiceIcon, StatusWord } from "./status";
+import { ServiceIcon, StatusWord } from "./status";
+import { useCatalogEntry } from "./catalogContext";
 import { useRoute } from "./routes";
 import { useEndingConfirm } from "@/terminal/warning";
 
@@ -57,7 +58,7 @@ const NETWORKS: { kind: string; label: string; help: string }[] = [
 export function SetupPage({ service, services, target, onDone }: { service: FleetService; services: FleetService[]; target: Target | undefined; onDone: () => void }) {
   const { go } = useRoute();
   const name = service.spec.name;
-  const entry = catalogById.get(service.spec.catalogId);
+  const entry = useCatalogEntry(service.spec.catalogId);
   const [setup, setSetup] = useState<Setup>(() => setupOf(service.spec));
   const [applying, setApplying] = useState(false);
   const [confirmEnding, endingDialog] = useEndingConfirm();

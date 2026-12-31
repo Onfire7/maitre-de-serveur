@@ -2,6 +2,13 @@
 // read from a git Catalog and a folder on this computer, and what
 // `maitre catalog add` would say of a Compose file added to the folder.
 import type { CatalogEntry, CatalogIndex } from "@/services";
+import fixture from "./catalog.json";
+
+/**
+ * The demo's Maître Catalog (issue #87): a few entries of the real one,
+ * kept here since the demo Fleet has no network to fetch it with.
+ */
+export const demoMaitreCatalog = fixture as unknown as CatalogIndex;
 
 const pin = (image: string, d: string) => `${image}@sha256:${d.repeat(32)}`;
 const hand = { from: "hand" };
@@ -30,15 +37,22 @@ let mine: CatalogEntry[] = [
 
 export const MY_FOLDER = "/home/sean/maitre-catalog";
 
-export function demoCatalogLoad(source: { id: string; folder: string; git_url: string }): { index: CatalogIndex & { problems?: { entry: string; error: string }[] }; commit: string; dir: string } {
+export function demoCatalogLoad(source: { id: string; folder: string; git_url: string; git_branch?: string }): { index: CatalogIndex & { problems?: { entry: string; error: string }[] }; commit: string; dir: string; branch: string; fetched_unix_ms: number } {
+  const fetched_unix_ms = Date.now() - 60_000;
+  const branch = source.git_branch ?? "";
+  if (source.id === "maitre") {
+    return { index: demoMaitreCatalog, commit: source.git_branch === "main" ? "9d1e4b7c2a6f3e8d0b5c1a4f7e2d9c3b6a8f0e51" : "25981f5503d24f32bf9225ba022a3f6d74379e2e", dir: "/demo/catalogs/maitre", branch, fetched_unix_ms };
+  }
   if (source.git_url) {
     return {
       index: { format: 1, entries: communityEntries(), problems: [{ entry: "homepage", error: "image must be pinned by @sha256 digest" }] },
       commit: "4f2c9e1b7a03d5e8c6b1f09a2d4e7c3b5a8f1e20",
       dir: `/demo/catalogs/${source.id}`,
+      branch,
+      fetched_unix_ms,
     };
   }
-  if (source.folder === MY_FOLDER) return { index: { format: 1, entries: mine }, commit: "", dir: MY_FOLDER };
+  if (source.folder === MY_FOLDER) return { index: { format: 1, entries: mine }, commit: "", dir: MY_FOLDER, branch, fetched_unix_ms: 0 };
   throw new Error(`${source.folder} is not a folder on this computer`);
 }
 

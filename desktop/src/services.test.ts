@@ -1,7 +1,8 @@
 // A Catalog entry of several containers becomes a Service spec the Node
 // runs as such (plan C8), with its password made up at install (C7).
 import { describe, expect, it } from "vitest";
-import bundled from "@/catalog/index.json";
+// The demo's few entries of the Maître Catalog: the Console bundles none (issue #87).
+import { demoMaitreCatalog as bundled } from "@/demo/catalogs";
 import { credits, formatStars, generatePassword, generatedSettings, grantMatches, sortEntries, specFor, type CatalogIndex } from "./services";
 
 const entry = (id: string) => (bundled as CatalogIndex).entries.find((e) => e.id === id)!;
@@ -69,7 +70,7 @@ describe("popularity", () => {
   it("rounds stars as people say them", () => {
     expect([812, 8150, 81234, 117608].map(formatStars)).toEqual(["812", "8.1k", "81k", "117k"]);
   });
-  it("the bundled Catalog has stars for every entry with a project", () => {
+  it("the Catalog has stars for every entry with a project", () => {
     // An app not developed in public (Plex) has no project, and no stars.
     const missing = (bundled as CatalogIndex).entries.filter((e) => e.project && !e.stars).map((e) => e.id);
     expect(missing).toEqual([]);

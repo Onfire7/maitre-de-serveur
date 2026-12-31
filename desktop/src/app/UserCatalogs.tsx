@@ -18,6 +18,7 @@ import type { FleetSnapshot } from "@/fleet/useFleet";
 import { services } from "@/fleet/actions";
 import { optionNote } from "@/fleet/grants";
 import { catalogId, fleetCatalogs, markSeen, onThisComputer, saveCatalogs, type Changes, type LoadedCatalog } from "@/fleet/catalogs";
+import { MAITRE_CATALOG_URL, catalogBranch } from "@/fleet/maitreCatalog";
 import { cn } from "@/lib/utils";
 import { specFor, type CatalogEntry } from "@/services";
 import type { Target } from "@/transport";
@@ -25,7 +26,7 @@ import type { Target } from "@/transport";
 const anchorOf = (snap: FleetSnapshot | undefined): Target | undefined => (snap ? { addr: snap.anchor.addr, fingerprint: snap.anchor.nodeId } : undefined);
 
 /** The Fleet's Catalogs: the project's own, then the users', each with what this Console made of it. */
-export function CatalogsSheet({ open, onClose, snap, deviceId, loaded }: { open: boolean; onClose: () => void; snap: FleetSnapshot | undefined; deviceId: string; loaded: LoadedCatalog[] | undefined }) {
+export function CatalogsSheet({ open, onClose, snap, deviceId, loaded, maitre }: { open: boolean; onClose: () => void; snap: FleetSnapshot | undefined; deviceId: string; loaded: LoadedCatalog[] | undefined; maitre?: LoadedCatalog }) {
   const qc = useQueryClient();
   const list = fleetCatalogs(snap?.records);
   const [adding, setAdding] = useState<"" | "git">("");
@@ -97,7 +98,12 @@ export function CatalogsSheet({ open, onClose, snap, deviceId, loaded }: { open:
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4 text-sm">
             <div className="rounded-lg border p-3">
               <div className="font-medium">Maître Catalog</div>
-              <div className="text-xs text-muted-foreground">Built into this app; tested on a Node before each release.</div>
+              <div className="break-all text-xs text-muted-foreground">
+                {MAITRE_CATALOG_URL} ({maitre?.catalog.gitBranch || catalogBranch(snap?.records)}){maitre?.commit && <span> · at {maitre.commit.slice(0, 8)}</span>}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {maitre ? `${maitre.entries.length} entries. The branch is chosen for the Fleet under Preferences.` : "Not fetched yet."}
+              </div>
             </div>
             {list.map((c) => {
               const l = loaded?.find((x) => x.catalog.id === c.id);

@@ -1,0 +1,895 @@
+{
+  "format": 1,
+  "entries": [
+    {
+      "id": "adguard-home",
+      "name": "AdGuard Home",
+      "summary": "Block ads and trackers for every device on your network.",
+      "description": "A network-wide ad and tracker blocker that works as your home DNS server.\nIt takes an address of its own on your home network, which is the address\nyou give your devices as their DNS server, and starts before anything\nelse on its Node.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNMjQ0LTEyQzE2NS45LTEyIDcxLjggNi40LTUuOCA0Ni44YzAgODcuMi0xIDMwNC42IDI0OS44IDQ1My4yQzQ5NC44IDM1MS40IDQ5My44IDEzNCA0OTMuOCA0Ni44IDQxNi4yIDYuNCAzMjIuMS0xMiAyNDQtMTIiIHN0eWxlPSJmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiM2OGJjNzEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEyIDEyKSIvPjxwYXRoIGQ9Ik0yNDMuNyA0OTkuOEMtNi44IDM1MS4zLTUuOCAxMzQtNS44IDQ2LjggNzEuNyA2LjQgMTY1LjctMTIgMjQzLjctMTJ6IiBzdHlsZT0iZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDojNjdiMjc5IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMiAxMikiLz48cGF0aCBkPSJtMjM0LjkgMzI5LjYgMTUxLTIwMy42Yy0xMS4xLTguOS0yMC44LTIuNi0yNi4xIDIuMmgtLjJsLTEyNS45IDEzMS00Ny40LTU3LjFjLTIyLjYtMjYuMi01My40LTYuMi02MC42LS45eiIgc3R5bGU9ImZpbGwtcnVsZTpldmVub2RkO2NsaXAtcnVsZTpldmVub2RkO2ZpbGw6I2ZmZiIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTIgMTIpIi8+PC9zdmc+",
+      "category": "network",
+      "image": "docker.io/adguard/adguardhome:v0.107.59@sha256:5d5e3aef39a8c8906a324f0c2da0a6123929e459b57c1e3f05e401dca5c7bf02",
+      "version": "0.107.59",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": true,
+      "lan": true,
+      "web": {
+        "port": 3000,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "work",
+          "path": "/opt/adguardhome/work"
+        },
+        {
+          "name": "conf",
+          "path": "/opt/adguardhome/conf"
+        }
+      ],
+      "settings": [
+        {
+          "key": "lan_address",
+          "label": "Address on your home network",
+          "type": "address"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nVolume={{ .Volumes.work }}:/opt/adguardhome/work:Z\nVolume={{ .Volumes.conf }}:/opt/adguardhome/conf:Z\nNetwork={{ .Network }}\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/adguard-home.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "Network=lan",
+          "why": "Takes an address of its own on your home network, which is the address you give your devices as their DNS server. Every device in your home can reach it there, on every port it answers on."
+        }
+      ],
+      "project": "https://github.com/AdguardTeam/AdGuardHome",
+      "stars": 38077
+    },
+    {
+      "id": "gluetun",
+      "name": "Gluetun",
+      "summary": "A VPN client other Services send their traffic through.",
+      "description": "Gluetun connects to your VPN provider and carries the traffic of every\nService you put on it. Such a Service reaches the internet only through\nthe VPN: when the connection drops its traffic stops rather than going out\nin the open, and its own pages stay where they were in the Console.\n\nIt has no page of its own. Give it your provider and its keys; until they\nare right it keeps restarting, and its logs say what is missing. Put a\nService on it from that Service's Setup, under Network.\n\nGluetun resolves names itself, over the VPN, so a Service on it does not\nsee the Fleet's own names (<service>.local) unless you turn that on below,\nwhich sends its name lookups through your home network instead of the VPN.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNzAuNDEzIiBoZWlnaHQ9IjE2Ni42ODgiIHZpZXdCb3g9IjAgMCA0NS4wODggNDQuMTAzIj48ZGVmcz48Y2xpcFBhdGggaWQ9ImYiIGNsaXBQYXRoVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48cmVjdCB3aWR0aD0iNDUuMDg4IiBoZWlnaHQ9IjQ0LjkwMSIgeD0iODAuMjYxIiB5PSI3Ny40MjUiIHJ5PSIuMDU1IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6I2Y1ZmYwMDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjI2NzY1NTE7cGFpbnQtb3JkZXI6bWFya2VycyBmaWxsIHN0cm9rZSIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJlIiBjbGlwUGF0aFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHJlY3Qgd2lkdGg9IjQ1LjA4OCIgaGVpZ2h0PSI0NC45MDEiIHg9IjExNi45ODgiIHk9Ijg0Ljg4MiIgcnk9Ii4wNTUiIHN0eWxlPSJvcGFjaXR5OjE7ZmlsbDojZjVmZjAwO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpldmVub2RkO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDouMjY3NjU1MTtwYWludC1vcmRlcjptYXJrZXJzIGZpbGwgc3Ryb2tlIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImQiIGNsaXBQYXRoVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48cmVjdCB3aWR0aD0iNDUuMDg4IiBoZWlnaHQ9IjQ0LjkwMSIgeD0iODAuMzI4IiB5PSI3OC43NDgiIHJ5PSIuMDU1IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6I2Y1ZmYwMDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjI2NzY1NTE7cGFpbnQtb3JkZXI6bWFya2VycyBmaWxsIHN0cm9rZSIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJjIiBjbGlwUGF0aFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHJlY3Qgd2lkdGg9IjQ1LjA4OCIgaGVpZ2h0PSI0NC45MDEiIHg9IjgwLjMyOCIgeT0iNzguNzQ4IiByeT0iLjA1NSIgc3R5bGU9Im9wYWNpdHk6MTtmaWxsOiNmNWZmMDA7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOmV2ZW5vZGQ7c3Ryb2tlOm5vbmU7c3Ryb2tlLXdpZHRoOi4yNjc2NTUxO3BhaW50LW9yZGVyOm1hcmtlcnMgZmlsbCBzdHJva2UiLz48L2NsaXBQYXRoPjxjbGlwUGF0aCBpZD0iYiIgY2xpcFBhdGhVbml0cz0idXNlclNwYWNlT25Vc2UiPjxyZWN0IHdpZHRoPSI0NS4wODgiIGhlaWdodD0iNDQuOTAxIiB4PSIxMTYuOTg4IiB5PSI4NC44ODIiIHJ5PSIuMDU1IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6I2Y1ZmYwMDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjI2NzY1NTE7cGFpbnQtb3JkZXI6bWFya2VycyBmaWxsIHN0cm9rZSIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJhIiBjbGlwUGF0aFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHJlY3Qgd2lkdGg9IjQ1LjA4OCIgaGVpZ2h0PSI0NC45MDEiIHg9IjU2LjM3MSIgeT0iODQuMzIiIHJ5PSIuMDU1IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6I2Y1ZmYwMDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6ZXZlbm9kZDtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjI2NzY1NTE7cGFpbnQtb3JkZXI6bWFya2VycyBmaWxsIHN0cm9rZSIvPjwvY2xpcFBhdGg+PGZpbHRlciBpZD0iZyIgd2lkdGg9IjEuMDQ1IiBoZWlnaHQ9IjEuMjA4IiB4PSItLjAyMyIgeT0iLS4xMDQiIHN0eWxlPSJjb2xvci1pbnRlcnBvbGF0aW9uLWZpbHRlcnM6c1JHQiI+PGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iLjE1NyIvPjwvZmlsdGVyPjwvZGVmcz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtODAuMzIyIC04MC4yNCkiPjxnIGNsaXAtcGF0aD0idXJsKCNhKSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjMuOTUgLTQuODgpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNy4yOSAxMS4wMTMpIj48ZWxsaXBzZSBjeD0iODQuOTI0IiBjeT0iMTEyLjM1NiIgcng9IjEwLjc1NSIgcnk9IjMuOTM3IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6IzJjYTAyYztzdHJva2U6IzAwMDtzdHJva2Utd2lkdGg6LjE0MDg2ODYzO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5OjEiLz48cGF0aCBkPSJNNzQuMTcgOTcuODAyaDIxLjUxMnYxNC41NTJINzQuMTd6IiBzdHlsZT0iZmlsbDojMmNhMDJjO3N0cm9rZTojMDAwO3N0cm9rZS13aWR0aDouMTQxO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5OjEiLz48L2c+PHBhdGggZD0iTTc0LjI0NiAxMTIuMTAzSDk1LjYxdi40NTZINzQuMjQ2eiIgc3R5bGU9ImZpbGw6IzJjYTAyYztzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjAzNTIxNjc0O3N0cm9rZS1vcGFjaXR5OjEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC03LjI5IDExLjAxMykiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNy4yOSAxMS4wMTMpIj48ZWxsaXBzZSBjeD0iODQuOTU0IiBjeT0iOTUuNDU2IiByeD0iMTMuMDg5IiByeT0iMy45MyIgc3R5bGU9Im9wYWNpdHk6MTtmaWxsOiMyY2EwMmM7c3Ryb2tlOiMwMDA7c3Ryb2tlLXdpZHRoOi4xNDA5NjA3MTtzdHJva2UtbWl0ZXJsaW1pdDo0O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIi8+PHBhdGggZD0iTTcxLjg2NiA4OC4xNGgyNi4xNzd2Ny4yNTZINzEuODY2eiIgc3R5bGU9ImZpbGw6IzJjYTAyYztzdHJva2U6IzAwMDtzdHJva2Utd2lkdGg6LjE0MTtzdHJva2UtbWl0ZXJsaW1pdDo0O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIi8+PHBhdGggZD0iTTcxLjkzNiA5My43NjJoMjYuMDM3djEuODU5SDcxLjkzNnoiIHN0eWxlPSJmaWxsOiMyY2EwMmM7c3Ryb2tlOm5vbmU7c3Ryb2tlLXdpZHRoOi4wNzg0ODk3NDtzdHJva2Utb3BhY2l0eToxIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKC03LjI5IDExLjAxMykiPjxlbGxpcHNlIGN4PSI4NC45NTQiIGN5PSI4OC4wODgiIHJ4PSIxMy4wOTYiIHJ5PSIzLjkzIiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6IzJjYTAyYztzdHJva2U6IzAwMDtzdHJva2Utd2lkdGg6LjE0MTtzdHJva2UtbWl0ZXJsaW1pdDo0O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIi8+PGVsbGlwc2UgY3g9Ijg0Ljg2NSIgY3k9Ijg3Ljk3OSIgcng9IjExLjExMyIgcnk9IjIuMzczIiBzdHlsZT0iZmlsbDojMDAwO3N0cm9rZTojMDAwO3N0cm9rZS13aWR0aDouMjQ0MjA1MzY7c3Ryb2tlLW9wYWNpdHk6MSIvPjwvZz48L2c+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMzYuNjY2IC01LjQ0KSI+PHBhdGggZD0iTTEyOC43MiAxMDAuOTQ0Yy43ODgtLjg4OCAxLjgyNC0xLjU5MiAyLjk1My0xLjg1Ni43Ni0uMTc4IDEuNDgyLS40ODQgMi4yNzItLjU1OS45MDctLjA4NSAxLjgxMi0uMjE4IDIuNzM1LS4yLjgzLjAxNyAxLjY2Ny4wNzIgMi40NzQuMjQzIDEuMjQzLjI2NCAyLjUwNi4zNzYgMy42NzYgMS4wNC42NzkuMzg0IDEuMzYyLjYyNCAyLjExNy44ODguNDAzLjE0IDEuNjYgMS4wMTcuNTA2Ljk4OC0xLjA1Mi0uMDI2LTIuMDctLjQxMi0zLjExNi0uNDAyLTEuMDk5LjAxLTIuMTUtLjM0LTMuMjUzLS4zNjYtMS4wODctLjAyNy0yLjE3Mi0uMTQ1LTMuMjU4LS4wODMtLjk4Ny4wNTUtMS45NjIuMTc0LTIuOTU0LjE4NS0xLjI4NS4wMTUtMi41ODYtLjEyNy0zLjg1NC4xMDhsLS4xMTkuMDA4LS4xOC4wMDZ6IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6IzA2ZjtmaWxsLW9wYWNpdHk6MTtzdHJva2U6IzFmMjk4MDtzdHJva2Utd2lkdGg6LjYwMDAwMDAyO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5Oi4yMzIwNDQyMyIvPjwvZz48cGF0aCBkPSJNOTIuMDYgOTQuODFjMi42ODIuNzMxIDIuODM0LjcwMyAyLjg0NC42OTUgMS4yNjUuMTEzIDIuNDY4LjMwMiAzLjgwMy4zMy45MTkuMDcgMS44NDQuMTA4IDIuNzc4LjEgMS41MjIuMDI1IDMtLjAyOCA0LjQ1Ni0uMjA1bDEuNTk3LS4xOCAxLjQ3NC0uMjItLjA5LS4yNTMtNi42NzYtMS4xMjYtNy43MDYuMDMzeiIgY2xpcC1wYXRoPSJ1cmwoI2MpIiBzdHlsZT0iZmlsbDojMDZmO2ZpbGwtb3BhY2l0eToxO3N0cm9rZTpub25lO3N0cm9rZS13aWR0aDouMjY0NTgzMzJweDtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1saW5lam9pbjptaXRlcjtzdHJva2Utb3BhY2l0eToxIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtLjAwNiAuNjkzKSIvPjxlbGxpcHNlIGN4PSI5OS44NzkiIGN5PSI5My4xMDIiIGNsaXAtcGF0aD0idXJsKCNkKSIgcng9Ii44NzciIHJ5PSIuMjQ2IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6IzAwMDAyZDtmaWxsLW9wYWNpdHk6MTtzdHJva2U6bm9uZTtzdHJva2Utd2lkdGg6LjYwMDAwMDAyO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5Oi4yMzIwNDQyMyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLS4wMDYgLjY5MykiLz48ZyBjbGlwLXBhdGg9InVybCgjZSkiIHN0eWxlPSJmaWxsOiMxM2M5ZmU7ZmlsbC1vcGFjaXR5Oi42NTgyOTE0NTtzdHJva2U6IzAwNTZlMztzdHJva2Utd2lkdGg6LjI7c3Ryb2tlLW1pdGVybGltaXQ6NDtzdHJva2UtZGFzaGFycmF5Om5vbmU7c3Ryb2tlLW9wYWNpdHk6MSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTM2LjY2NiAtNS40NCkiPjxwYXRoIGQ9Ik0xMzUuOTc0IDk5LjM5NWMuMTc4LTEuMDY0LjI4Ny0yLjExNy4zNTMtMy4yMS4wMTQtLjI0NiAwLS44NTcuMDIxLS45Ni4xNC0uNjkuMDItMi4yNzQuMTUyLTMuMy4xMzctMS4wNjYtLjk3NC0yLjctMS43NTQtMi4wNTktLjg4Ny43My0xLjE4MiAxLjkyLTEuOTQ2IDIuNzE5LS43My43NjQtMS41MzUgMi43NjMtMi40MSAyLjEwMy0uOTQ2LS43MTQuNjA4LTIuMTUyLjk2NS0zLjAwNi4yNjgtLjY0IDEuODEtMi41NDQgMS4xMjMtMi4yMDQtMS4zNDQuNjY1LTIuNjk3IDEuMzUxLTMuOTI3IDIuMjMtLjc5Mi41NjUtMy4wMDMuNTU3LTIuMTQ1LS44OTYuNzEyLTEuMjA2IDEuODg1LTEuOTYgMy4wNDEtMi42MzQgMS4yNi0uNzM1IDIuNTg3LTEuNTQ1IDQuMDMyLTEuNjc4IDEuNDk0LS4xMzcgMi45MDYtLjY1NyA0LjQzLS43MTcgMS40NjgtLjA1OCAyLjc4Mi43NCA0LjIxOC45NTMgMS4yODguMTkgMi4wNSAxLjMwMyAyLjkwNCAyLjE2My43MzguNzQzIDEuMDA4IDEuNzQgMS40OTIgMi42NTguMzU3LjY3NiAxLjE3IDEuOTczLS4zMzUgMS42ODYtLjkyOS0uMTc3LTEuNTExLTEuMjAyLTIuMjc0LTEuNzQ3LS42OTItLjQ5NC0zLjM0Mi0xLjk2LTIuNzM0LS45NS42NTYgMS4wODggMS45MiAxLjUxIDIuNDA0IDIuODkuNTA0IDEuNDMzLTEuMzE0IDEuMTI0LTEuOTI1LjQ1My0uNjcyLS43MzgtMS40MzMtMS4xNjgtMi4xNDItMi4wMDUtLjU4OS0uNjk1LTEuMjQzLS41MzUtMS4zNzYuNDUtLjE0IDEuMDQtLjUzMSAyLjAyOC0uNjY2IDMuMDQyYTQ5IDQ5IDAgMCAwLS4zOCAzLjk4bTExLjY2Ny01LjgyMWMuMjM2LjA3Ny40LjI4Mi41LjQ5OC4wNy4xNTMuMjA3LjI1Ny4yNTcuNDIyLjExLjM2Mi4xOS43NDguMTQxIDEuMTI0LS4wMTYuMTI3LS4wMTYuMzI4LS4xNTguMzU3LS4xMzUuMDI4LS4yNTMtLjA3My0uMzYtLjE0LS4yNzItLjE2OC0uNjI5LS4zMi0uNzIyLS42MjMtLjA1MS0uMTY2LjA2NS0uMzM3LS4wMTYtLjUwNS0uMTE2LS4yNC0uMTE1LS41Ni4wODUtLjc2YS42LjYgMCAwIDEgLjQwNS0uMTc0bS0yNC4wNzcuODZjLjE5Ni0uMjUxLjU0OC0uNDExLjg2NC0uMjg5LjE3MS4wNjcuMjUyLjI2MS4yMTMuNDM2LS4wODcuMzg1LS4zNDYuNzEtLjYzLjk3LS4yNjguMjQ2LS41NzguNDgtLjk0Ni41NWEuNDA1LjQwNSAwIDAgMS0uNDQ0LS4yNWMtLjExLS4yNzQuMDU0LS41NTguMjItLjc3LjM0LS40MzUuODM2LS43MjcgMS4xNTktMS4xNzQuMDY3LS4wOTMuMTQ4LS4yMTYuMDkzLS4zMzMiIHN0eWxlPSJvcGFjaXR5OjE7ZmlsbDojMTNjOWZlO2ZpbGwtb3BhY2l0eTouNjU4MjkxNDU7c3Ryb2tlOiMwMDU2ZTM7c3Ryb2tlLXdpZHRoOi4yO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLWxpbmVqb2luOnJvdW5kO3N0cm9rZS1taXRlcmxpbWl0OjQ7c3Ryb2tlLWRhc2hhcnJheTpub25lO3N0cm9rZS1vcGFjaXR5OjEiLz48cGF0aCBkPSJNMTQ1LjA1OCA5NC4zM2MuMjg4LjE4Ny41NDMuNDM1LjY5OC43NDQuMTUyLjMwMi4zNDIuNTkyLjQyNy45MjIuMDI3LjEwNi4wNTIuMjgyLS4wODcuMzEzYTEgMSAwIDAgMS0uNjE3LS4wNTFjLS40MjYtLjE5OC0uNzc0LS42MjMtLjc4Ni0xLjEwNi0uMDA4LS4zMTMuMTQ1LS42MDguMzY1LS44MjN6bS0xMi41NjggMS44NTFjLjE3Mi0uMzU3LjMyLS43NC42MjEtMS4wMTYuMjY1LS4yNDMuNTQ2LS40OTUuODk2LS42MS4xNTgtLjA1Mi4zNDQuMDI1LjM5OC4xODcuMTA1LjMxNC4wMy42NTUtLjA3OC45NTYtLjE1Ny40MzctLjQwNC44NjYtLjc5NiAxLjEzMy0uMjQzLjE2NC0uNTg5LjIwNC0uODI5LjAzLS4xMi0uMDg3LS4zMS0uMTY3LS4zMDYtLjMzOC4wMDYtLjI3LjA4NS0uNTM0LjA5NC0uODA1IiBzdHlsZT0ib3BhY2l0eToxO2ZpbGw6IzEzYzlmZTtmaWxsLW9wYWNpdHk6LjY1ODI5MTQ1O3N0cm9rZTojMDA1NmUzO3N0cm9rZS13aWR0aDouMjtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtbWl0ZXJsaW1pdDo0O3N0cm9rZS1kYXNoYXJyYXk6bm9uZTtzdHJva2Utb3BhY2l0eToxIi8+PC9nPjxwYXRoIGQ9Ik03Ny42NTIgMTE5LjQ2NWM1LjQ0LTQuMjM0IDYuMjE3LTYuNjE1IDEwLjI5Ny02LjIxOHM3Ljc3MiA1LjQyNCAxMy45ODkgNC4xYzYuMjE3LTEuMzIyIDUuMjQ1LTUuNTU1IDEyLjgyMi00LjIzMiA3LjU3OCAxLjMyMyA3Ljg0OCA0LjIyNyAxMy45MyA0LjgyNSA2LjA4Mi41OTkgNi42NjUtMS4zODYgMTAuMTYyLTIuNzA5czguNzQyLjM5NyA5LjcxNCAxLjU4OGMuOTcxIDEuMTkgNi4yMTcgNy40MDggNi4yMTcgNy40MDhsLTgwLjQzMy4zOTd6IiBjbGlwLXBhdGg9InVybCgjZikiIHN0eWxlPSJmaWxsOiMwMDgxZmY7ZmlsbC1vcGFjaXR5OjE7c3Ryb2tlOm5vbmU7c3Ryb2tlLXdpZHRoOi4zMjA2MzczMnB4O3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLWxpbmVqb2luOm1pdGVyO3N0cm9rZS1vcGFjaXR5OjEiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC4wNiAyLjAxNikiLz48dGV4dCB4bWw6c3BhY2U9InByZXNlcnZlIiB4PSI5OC4xMzYiIHk9IjEwOC44MzkiIHN0eWxlPSJmb250LXN0eWxlOm5vcm1hbDtmb250LXZhcmlhbnQ6bm9ybWFsO2ZvbnQtd2VpZ2h0OjQwMDtmb250LXN0cmV0Y2g6bm9ybWFsO2ZvbnQtc2l6ZTo0LjgzMjQ2NjEzcHg7bGluZS1oZWlnaHQ6MS4yNTtmb250LWZhbWlseTomcXVvdDtUcmVidWNoZXQgTVMmcXVvdDs7LWlua3NjYXBlLWZvbnQtc3BlY2lmaWNhdGlvbjomcXVvdDtUcmVidWNoZXQgTVMmcXVvdDs7bGV0dGVyLXNwYWNpbmc6MDt3b3JkLXNwYWNpbmc6MDtvcGFjaXR5Oi43MTQ5OTk5OTtmaWxsOiNhMGNhZmM7ZmlsbC1vcGFjaXR5Oi43NjE2ODIyNTtzdHJva2U6IzI5N2ZjZDtzdHJva2Utd2lkdGg6LjEyMDgxMTY2O3N0cm9rZS1vcGFjaXR5OjE7ZmlsdGVyOnVybCgjZykiIHRyYW5zZm9ybT0ibWF0cml4KDEuMDI1MjIgMCAwIDEuMDkyNzUgLTguMTIyIC02LjYxNykiPjx0c3BhbiB4PSI5OC4xMzYiIHk9IjEwOC44MzkiIHN0eWxlPSJmb250LXN0eWxlOm5vcm1hbDtmb250LXZhcmlhbnQ6bm9ybWFsO2ZvbnQtd2VpZ2h0OjQwMDtmb250LXN0cmV0Y2g6bm9ybWFsO2ZvbnQtZmFtaWx5OiZxdW90O1RyZWJ1Y2hldCBNUyZxdW90OzstaW5rc2NhcGUtZm9udC1zcGVjaWZpY2F0aW9uOiZxdW90O1RyZWJ1Y2hldCBNUyZxdW90OztmaWxsOiNhMGNhZmM7ZmlsbC1vcGFjaXR5Oi43NjE2ODIyNTtzdHJva2U6IzI5N2ZjZDtzdHJva2Utd2lkdGg6LjEyMDgxMTY2O3N0cm9rZS1vcGFjaXR5OjEiPkdsdWV0dW48L3RzcGFuPjwvdGV4dD48L2c+PC9zdmc+",
+      "category": "network",
+      "image": "docker.io/qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027",
+      "version": "3.41.3",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "tunnel": true,
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/gluetun"
+        }
+      ],
+      "settings": [
+        {
+          "key": "VPN_SERVICE_PROVIDER",
+          "label": "Your VPN provider, as Gluetun names it: mullvad, protonvpn, nordvpn, surfshark, airvpn, ivpn, windscribe, private internet access, and others its wiki lists",
+          "type": "text"
+        },
+        {
+          "key": "VPN_TYPE",
+          "label": "wireguard or openvpn, whichever your provider gave you",
+          "type": "text",
+          "default": "wireguard"
+        },
+        {
+          "key": "WIREGUARD_PRIVATE_KEY",
+          "label": "WireGuard private key, from your provider",
+          "type": "password"
+        },
+        {
+          "key": "WIREGUARD_ADDRESSES",
+          "label": "The address your provider gave that key, such as 10.64.0.2/32",
+          "type": "text"
+        },
+        {
+          "key": "OPENVPN_USER",
+          "label": "OpenVPN user name, if you chose openvpn",
+          "type": "text"
+        },
+        {
+          "key": "OPENVPN_PASSWORD",
+          "label": "OpenVPN password, if you chose openvpn",
+          "type": "password"
+        },
+        {
+          "key": "SERVER_COUNTRIES",
+          "label": "Countries to pick a server in, comma separated; empty means any",
+          "type": "text"
+        },
+        {
+          "key": "FIREWALL_OUTBOUND_SUBNETS",
+          "label": "Your home network, such as 192.168.1.0/24, if you reach a Service on this Tunnel from another machine on it; leave empty otherwise",
+          "type": "text"
+        },
+        {
+          "key": "DNS_KEEP_NAMESERVER",
+          "label": "Let a Service on this Tunnel use the Fleet's names (<service>.local). Its name lookups then go through your home network, not the VPN.",
+          "type": "bool",
+          "default": "false"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nAddDevice=/dev/net/tun\nAddCapability=NET_ADMIN\nEnvironment=\"VPN_SERVICE_PROVIDER={{ .Settings.VPN_SERVICE_PROVIDER }}\"\nEnvironment=\"VPN_TYPE={{ .Settings.VPN_TYPE }}\"\nEnvironment=\"WIREGUARD_PRIVATE_KEY={{ .Settings.WIREGUARD_PRIVATE_KEY }}\"\nEnvironment=\"WIREGUARD_ADDRESSES={{ .Settings.WIREGUARD_ADDRESSES }}\"\nEnvironment=\"OPENVPN_USER={{ .Settings.OPENVPN_USER }}\"\nEnvironment=\"OPENVPN_PASSWORD={{ .Settings.OPENVPN_PASSWORD }}\"\nEnvironment=\"SERVER_COUNTRIES={{ .Settings.SERVER_COUNTRIES }}\"\nEnvironment=\"FIREWALL_OUTBOUND_SUBNETS={{ .Settings.FIREWALL_OUTBOUND_SUBNETS }}\"\nEnvironment=\"DNS_KEEP_NAMESERVER={{ .Settings.DNS_KEEP_NAMESERVER }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/gluetun:Z\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/38631ad11695467d7a9e432d5fdec7a39a31e75f/svg/gluetun.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "AddDevice=/dev/net/tun",
+          "why": "Makes the network device the encrypted tunnel runs over. Without it there is nothing to carry the traffic, so every VPN client needs it."
+        },
+        {
+          "option": "AddCapability=NET_ADMIN",
+          "why": "Sets the routes and the firewall inside its own container, which is what keeps a Service on the Tunnel from reaching the internet any other way."
+        }
+      ],
+      "project": "https://github.com/passteque/gluetun",
+      "stars": 15985
+    },
+    {
+      "id": "home-assistant",
+      "name": "Home Assistant",
+      "summary": "Control your lights, heating, plugs and sensors from one place, without the cloud.",
+      "description": "Home Assistant connects the smart devices in your home, from lights and\nthermostats to plugs, sensors and speakers, and lets you control them\ntogether and automate them, all from your own server. The first visit\ncreates its owner account.\n\nIts add-on store is part of Home Assistant OS and not of this install; the\nusual add-ons, such as Mosquitto and Zigbee2MQTT, are Services of their own.\nBluetooth and Zigbee or Z-Wave sticks plugged into the Node are not yet\navailable to it here.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNNTEyIDQ3My4zYzAgMTcuNi0xNC40IDMyLTMyIDMySDMyYy0xNy42IDAtMzItMTQuNC0zMi0zMnYtMTkyYzAtMTcuNiAxMC4yLTQyLjIgMjIuNi01NC42TDIzMy40IDE2YzEyLjQtMTIuNCAzMi44LTEyLjQgNDUuMiAwbDIxMC44IDIxMC44YzEyLjQgMTIuNCAyMi42IDM3IDIyLjYgNTQuNnoiIHN0eWxlPSJmaWxsOiNmMmY0ZjkiLz48cGF0aCBkPSJNNDg5LjQgMjI2LjcgMjc4LjYgMTZjLTEyLjQtMTIuNC0zMi44LTEyLjQtNDUuMiAwTDIyLjYgMjI2LjdDMTAuMiAyMzkuMSAwIDI2My43IDAgMjgxLjN2MTkyYzAgMTcuNiAxNC40IDMyIDMyIDMyaDE5Ni44bC04Ni43LTg2LjdjLTQuNSAxLjUtOS4yIDIuNC0xNC4yIDIuNC0yNC4xIDAtNDMuNy0xOS42LTQzLjctNDMuN3MxOS42LTQzLjcgNDMuNy00My43IDQzLjcgMTkuNiA0My43IDQzLjdjMCA1LS45IDkuNy0yLjQgMTQuMmw2Ny41IDY3LjVWMjExLjhjLTE0LjUtNy4xLTI0LjUtMjItMjQuNS0zOS4yIDAtMjQuMSAxOS42LTQzLjcgNDMuNy00My43czQzLjcgMTkuNiA0My43IDQzLjdjMCAxNy4yLTEwIDMyLjEtMjQuNSAzOS4ydjE3My40bDY3LjEtNjcuMWMtMS4zLTQuMi0yLTguNi0yLTEzLjIgMC0yNC4xIDE5LjYtNDMuNyA0My43LTQzLjdzNDMuNyAxOS42IDQzLjcgNDMuNy0xOS42IDQzLjctNDMuNyA0My43Yy01LjMgMC0xMC40LTEtMTUuMS0yLjhsLTkzLjcgOTMuN3Y2NS45SDQ4MGMxNy42IDAgMzItMTQuNCAzMi0zMnYtMTkyYzAtMTcuNi0xMC4yLTQyLjItMjIuNi01NC43IiBzdHlsZT0iZmlsbDojMThiY2YyIi8+PC9zdmc+",
+      "category": "home",
+      "image": "ghcr.io/home-assistant/home-assistant:2026.10.4@sha256:23f4dfbb69ce76315dbc4de7915504f1c2dcecd7ca2648113a493a385972e133",
+      "version": "2026.10.4",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8123,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/manifest.json"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\n{{ if .Grants.discovery }}Network=host\n{{ else }}Network={{ .Network }}\n{{ end }}Environment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/home-assistant.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "Network=host",
+          "why": "Finds the devices on your home network by listening for their announcements (Chromecast, Sonos, HomeKit, smart plugs and most local integrations), and answers HomeKit on its own ports. Its page is then also open on your home network at the Node's address, port 8123.",
+          "optional": "discovery",
+          "without": "Add devices by their address. Integrations that find devices by themselves, and HomeKit, will not work."
+        }
+      ],
+      "project": "https://github.com/home-assistant/core",
+      "stars": 91920
+    },
+    {
+      "id": "immich",
+      "name": "Immich",
+      "summary": "Back up and browse your photos and videos, with search by faces and things.",
+      "description": "Immich keeps your photos and videos on your own Nodes. The phone apps back\nthem up as you take them; the web page browses them by date, place, people\nand what is in them, found by its own machine learning.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNMjM4LjggMTU1LjVjMzMuNSAyOS43IDYwLjUgNjEuNSA3Ny45IDkxLjUgMjkuOS01My40IDQ5LjgtMTE2LjkgNTAuMS0xNTcuM3YtLjhjMC01OS44LTU5LjctODMuMS0xMTEuMS04My4xUzE0NC42IDI5IDE0NC42IDg4LjhWOTJjMjguNyAxMi44IDYyLjYgMzUuNiA5NC4yIDYzLjUiIHN0eWxlPSJmaWxsOiNmYTI5MjEiLz48cGF0aCBkPSJNNTUuOSAzMTguNmMyMS0yMy4zIDUzLjEtNDguNiA4OS40LTY5LjkgMzguNi0yMi43IDc3LjItMzguNiAxMTEuMS00NS44LTQxLjYtNDQuOS05NS44LTgzLjUtMTM0LjEtOTYuMi0uMy0uMS0uNS0uMi0uNy0uMi01Ny0xOC43LTk3LjYgMzAuOS0xMTMuNSA3OS44Uy00LjEgMjk5LjEgNTIuOCAzMTcuNmMuOC4yIDEuOC42IDMuMSAxIiBzdHlsZT0iZmlsbDojZWQ3OWI1Ii8+PHBhdGggZD0iTTUwMy45IDE4NS40QzQ4OCAxMzYuNiA0NDcuNCA4NyAzOTAuNSAxMDUuNWMtLjguMy0xLjguNi0zLjEgMS0zLjMgMzEuMi0xNC40IDcwLjUtMzEuMiAxMDkuMS0xNy45IDQxLjEtMzkuOCA3Ni42LTYyLjkgMTAyLjQgNjAgMTEuOSAxMjYuNSAxMS4zIDE2NS4xLTEgLjMtLjEuNS0uMi43LS4yIDU3LTE4LjYgNjAuNi04Mi41IDQ0LjgtMTMxLjQiIHN0eWxlPSJmaWxsOiNmZmI0MDAiLz48cGF0aCBkPSJNMjA1IDM2Ni4zYy05LjctNDMuNy0xMi44LTg1LjMtOS4zLTExOS44LTU1LjUgMjUuNy0xMDkgNjUuMy0xMzMgOTcuOC0uMi4yLS4zLjQtLjUuNi0zNS4yIDQ4LjQtLjYgMTAyLjMgNDEgMTMyLjVzMTAzLjUgNDYuNCAxMzguNy0xLjljLjUtLjcgMS4xLTEuNSAxLjktMi42LTE1LjYtMjcuMS0yOS43LTY1LjUtMzguOC0xMDYuNiIgc3R5bGU9ImZpbGw6IzFlODNmNyIvPjxwYXRoIGQ9Ik00NDguOCAzNDEuOWMtMzAuNyA2LjUtNzEuNSA4LjEtMTEzLjQgNC00NC42LTQuMy04NS4xLTE0LjItMTE2LjgtMjguMiA3LjIgNjAuOCAyOC40IDEyMy44IDUxLjkgMTU2LjcuMi4yLjMuNC41LjYgMzUuMiA0OC40IDk3LjEgMzIuMiAxMzguNyAxLjkgNDEuNi0zMC4yIDc2LjItODQuMSA0MS0xMzIuNS0uNS0uNi0xLjEtMS40LTEuOS0yLjUiIHN0eWxlPSJmaWxsOiMxOGMyNDkiLz48L3N2Zz4=",
+      "category": "media",
+      "image": "",
+      "version": "3.3.5",
+      "exposure": "remote",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 2283,
+        "path": "/",
+        "component": "server"
+      },
+      "volumes": [
+        {
+          "name": "library",
+          "path": "/data",
+          "size": "large"
+        },
+        {
+          "name": "database",
+          "path": "/var/lib/postgresql/data",
+          "size": "medium"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        },
+        {
+          "key": "DB_PASSWORD",
+          "label": "Database password",
+          "type": "password",
+          "default": "generate"
+        }
+      ],
+      "health": {
+        "http": "/api/server/ping"
+      },
+      "quadlet": "",
+      "components": [
+        {
+          "name": "server",
+          "image": "ghcr.io/immich-app/immich-server:v3.3.5@sha256:485d546a2e31d6a8b4db8423fcba5c109de8c218d93410af115fd1ccfc4352a6",
+          "after": [
+            "redis",
+            "database"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=TZ={{ .Settings.TZ }}\nEnvironment=DB_PASSWORD={{ .Settings.DB_PASSWORD }}\nEnvironment=DB_USERNAME=postgres\nEnvironment=DB_DATABASE_NAME=immich\nVolume={{ .Volumes.library }}:/data:Z\n"
+        },
+        {
+          "name": "machine-learning",
+          "image": "ghcr.io/immich-app/immich-machine-learning:v3.3.5@sha256:5b28c9352c8374b8a1ed96fbdd8d6755fea6e43510ec43fdf6538aa02ea40f56",
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=TZ={{ .Settings.TZ }}\nVolume=model-cache.volume:/cache\n"
+        },
+        {
+          "name": "redis",
+          "image": "docker.io/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=redis-cli ping | grep -q PONG || exit 1\n"
+        },
+        {
+          "name": "database",
+          "image": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=pg_isready -U postgres -d immich\nHealthInterval=10s\nHealthTimeout=5s\nHealthRetries=5\nHealthStartPeriod=30s\nEnvironment=POSTGRES_PASSWORD={{ .Settings.DB_PASSWORD }}\nEnvironment=POSTGRES_USER=postgres\nEnvironment=POSTGRES_DB=immich\nEnvironment=POSTGRES_INITDB_ARGS=--data-checksums\nVolume={{ .Volumes.database }}:/var/lib/postgresql/data:Z\nShmSize=128m\n"
+        }
+      ],
+      "units": [
+        {
+          "name": "model-cache.volume",
+          "body": "[Volume]\n"
+        }
+      ],
+      "source": {
+        "from": "hand",
+        "url": "https://github.com/immich-app/immich/releases/download/v3.3.5/docker-compose.yml",
+        "licence": "AGPL-3.0",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/immich.svg"
+        }
+      },
+      "project": "https://github.com/immich-app/immich",
+      "stars": 118006
+    },
+    {
+      "id": "it-tools",
+      "name": "IT Tools",
+      "summary": "Handy tools for developers: encoders, converters, generators and more.",
+      "description": "IT Tools is a collection of small tools in the browser: base64 and URL\nencoders, hash and UUID generators, JSON and YAML converters, colour pickers and\nmany more. It keeps nothing and has no accounts.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNMjI5NC43IDcyNDUuN2MtNzktMjcuNS0xMzQuOC04NC43LTE2Mi4zLTE2Ny45LTkuOS0zMC4zLTEyLTYyLjEtMTItMTY3LjIgMC0xMDEuNi0yLjEtMTMxLjItOS45LTEzNy42LTUuNi00LjItOS45LTYuNC05LjktNC4yIDAgMi4xLTE2LjItLjctMzYuNy02LjQtMTkuOC02LjQtNDIuMy0xMi01MC4xLTEzLjQtNy4xLTIuMS0xOS44LTQuOS0yOC4yLTcuOC04LjUtMy41LTE4LjMtNS42LTIyLjYtNi40LTMuNS0uNy0xMi0yLjgtMTcuNi00LjlzLTM3LjQtMTMuNC03MC42LTI0LTYyLjgtMjEuOS02Ni4zLTI1LjRjLTQuMi0yLjgtMTEuMy01LjYtMTYuOS01LjYtMTAuNiAwLTQ4LTE1LjUtODAuNC0zMi41LTExLjMtNi40LTE5LjgtOC41LTE5LjgtNC45IDAgMi44LTIuOCAyLjgtNS42LTEuNC00LjItNi40LTcyLjctNDAuOS03Ni45LTM5LjUtMS40IDAtMzIuNS0xNi45LTY5LjktMzguMXMtNzAuNi0zOC44LTc0LjEtMzguOC02LjQtMi4xLTYuNC00LjljMC02LjQtNDAuMi0zMC4zLTUwLjEtMzAuMy0zLjUgMC00OC43IDQyLjMtMTAwLjIgOTMuOS05My4xIDkxLjctMTE1IDEwNy4zLTE4Ni4zIDEzMC41LTUzLjYgMTYuOS0xNTcuNC0yLjgtMjA2LTQwLjItMzkuNS0yOS42LTMxMS4yLTMwNC44LTMyOC44LTMzMi40LTQyLjMtNjcuNy01Mi45LTE3My42LTIyLjYtMjI5LjMgNC4yLTcuOCA4LjUtMTcuNiA5LjItMjIuNiAyLjgtMTYuMiA0Mi4zLTYyLjEgMTI0LjktMTQ0LjcgNDUuMi00NS4yIDgyLjYtODQuNyA4Mi42LTg2LjggMC0yLjgtOS4yLTE3LjYtMjAuNS0zMy45LTEwLjYtMTYuMi0yMS45LTM2LjctMjQuNy00NS4yLTIuOC05LjItNy44LTE2LjItMTAuNi0xNi4yLTMuNSAwLTkuOS0xMC42LTE1LjUtMjIuNi00LjktMTIuNy0xMS4zLTI0LjctMTMuNC0yNi44LTMuNS0yLjgtNTcuOS0xMTAuOC02MC0xMjAtLjctMi4xLTYuNC0xNi4yLTEzLjQtMzEuOC0yOC45LTY0LjktNzIuNy0xNzkuOS03OC4zLTIwNC42LS43LTMuNS0zLjUtMTItNS42LTE3LjYtNi40LTE0LjEtMzMuMi0xMTUuNy00MS42LTE1Ni43LTQuMi0xOS4xLTkuMi0zMy45LTEyLTM0LjYtMi4xIDAtNjQuMi0xLjQtMTM4LjMtMi4xcy0xNDYuOC01LjYtMTYzLTkuOUM5OS41IDUxMDYuMiAyMS44IDUwMTggNyA0OTI4LjRjLTMuNS0xOS4xLTUuNi0xMzAuNS00LjktMjQ3IC43LTE5OSAyLjEtMjEzLjggMTYuMi0yNTEuOSAyOC45LTc0LjggNzkuNy0xMjQuOSAxNTYuNy0xNTUuMiAzMy45LTEyLjcgNTQuMy0xNC44IDE3NS43LTE1LjVsMTM3LjYtLjcgOS4yLTM1LjNjNC45LTE5LjEgMTAuNi00MC45IDEyLTQ4czQuOS0xOS4xIDcuMS0yNi4xYzIuMS03LjEgNC45LTE5LjEgNi40LTI2LjEgMTAuNi01Mi45IDgxLjktMjQzLjQgOTAuMy0yNDAuNiAzLjUgMS40IDEzMS4yIDEyNyAyODMuNyAyNzkuNGwyNzcuMyAyNzcuMy01LjYgMzFjLTE2LjkgODguOS0yMi42IDI5OS4yLTEwLjYgMzg4LjEgMy41IDIzLjMgNi40IDUwLjEgNy4xIDYwIDcuMSA2OS45IDYwLjcgMjU2LjkgOTcuNCAzMzguNyA0OS40IDExMC4xIDExMS41IDIxOC43IDE1Ni43IDI3Ni42IDguNSA5LjkgMjIuNiAyOC45IDMyLjUgNDEuNiA2MCA3OS43IDE3OC41IDE5NS41IDI2OC4xIDI2Mi41IDgxLjkgNjEuNCAyMTQuNSAxMzQuOCAzMTAuNSAxNzIuMiA4NC43IDMzLjIgOTkuNSAzOC44IDEwOS40IDQwLjkgNC4yIDEuNCAyNC43IDcuMSA0NS45IDEzLjQgMjEuMiA1LjYgNTEuNSAxMi43IDY3IDE1LjUgMTUuNSAyLjEgMzEgNS42IDMzLjkgNy44IDIuOCAxLjQgMTUuNSA0LjkgMjguMiA2LjQgMTIuNyAyLjEgMzAuMyA0LjkgNDAuMiA2LjQgNzkgMTIuNyAyNTcuNiAxNi45IDM0Mi4yIDcuOCAyMTEtMjIuNiAzODYtNzkgNTcxLjYtMTgzLjUgMjcuNS0xNS41IDUwLjgtMzAuMyA1Mi45LTMyLjUgMi4xLTIuMSAxOC4zLTEzLjQgMzYuNy0yNC43IDE5LjEtMTIgMzMuOS0yMy4zIDMzLjktMjYuMSAwLTMuNSAzLjUtNS42IDcuOC01LjYgNy44IDAgNTkuMy00MS42IDExOC41LTk1LjMgMjguOS0yNi4xIDQwLjktMzguMSA5OS41LTEwMi4zIDM1LjMtMzguMSAxMDAuMi0xMjUuNiAxMzYuOS0xODIuMSA2My41LTEwMC4yIDE1Mi40LTMwMi43IDE3MC4xLTM4OS41IDEuNC01LjYgNS42LTIzLjMgOS4yLTM4LjggNC4yLTE1LjUgOS4yLTM3LjQgMTEuMy00OS40IDIuMS0xMS4zIDQuOS0yOC45IDcuMS0zOC44IDQuOS0yNS40IDEyLTc2LjkgMTQuOC0xMDkuNCA0LjItNDMgNC4yLTIyMi4zIDAtMjU0LTE3LjYtMTQxLjgtMjAuNS0xNTUuOS01Ni41LTI4NS44LTIxLjktODAuNC04Mi42LTIxOC43LTEyOS4xLTI5Ni40LTguNS0xMy40LTIwLjUtMzMuOS0yNi44LTQ1LjktNi40LTExLjMtMTQuMS0yMi42LTE2LjItMjQuN3MtMTMuNC0xNi45LTI0LTMzLjljLTIyLjYtMzUuMy0xMjEuNC0xNTMuMS0xNTEuNy0xODIuOC02Ny02My41LTEyOS4xLTExNi40LTE3MC44LTE0NS40LTEwOC43LTc1LjUtMTkxLjktMTIyLjEtMjg5LjMtMTYyLjMtNTUuNy0yMy4zLTE1Ny40LTU3LjktMTg3LjctNjQuOS0xNjAuOS0zNS4zLTIxNy4zLTQyLjMtMzUyLjEtNDEuNi0xMjAgMC0yMDkuNiA3LjEtMjUwLjUgMjAuNS05LjkgMi44LTc4LjMtNjEuNC0yOTIuMS0yNzUuMi0xNTMuOC0xNTMuOC0yNzkuNC0yODIuMy0yNzkuNC0yODUuOCAwLTIuOCAxNi45LTExLjMgMzcuNC0xOC4zIDE5LjgtNi40IDQwLjItMTQuMSA0My43LTE2LjkgNC4yLTIuOCA0MC4yLTE1LjUgODEuMS0yNy41IDQwLjktMTIuNyA4MS45LTI2LjEgOTEuNy0yOC45IDkuOS0zLjUgMzUuMy05LjkgNTYuNS0xNC4xIDc0LjgtMTYuMiA2OC40LS43IDY5LjItMTU3LjQgMC04Ni4xIDMuNS0xNDMuMiA4LjUtMTUyLjQgNC4yLTguNSA1LjYtMTQuOCAzLjUtMTQuOHM0LjItMTUuNSAxNC4xLTM0LjZjMTkuMS0zNy40IDcyLjctOTkuNSA4Ni44LTk5LjUgNC45IDAgOC41LTIuOCA4LjUtNi40IDAtMy41IDEyLTEwLjYgMjYuOC0xNS41IDE0LjEtNC4yIDMwLjMtMTIgMzYtMTYuMiA3LjEtNS42IDgyLjYtNy44IDI0Ny03LjggMjE2LjYgMCAyNDAuNiAxLjQgMjc4IDE0LjEgMjEuOSA3LjEgNDAuMiAxNi4yIDQwLjIgMTkuMSAwIDIuOCA0LjIgNS42IDkuOSA1LjYgMTQuMSAwIDc5IDY3LjcgOTIuNCA5Ni43IDI1LjQgNTIuOSAyOS42IDg0IDI5LjYgMjE2LjYuNyA3Mi43IDEuNCAxMzMuNCAzLjUgMTM0LjggMS40IDEuNCAxMC42IDQuMiAxOS44IDYuNCA5OC44IDIwLjUgMjgwLjggNzkuNyAzNzYuMSAxMjIuOCAyNi4xIDEyIDQ3LjMgMTkuOCA0Ny4zIDE2LjkgMC0yLjggMi44LTEuNCA1LjYgMi4xIDIuOCA0LjIgMzAuMyAxOS44IDYxLjQgMzQuNiAzMSAxNS41IDU3LjkgMjkuNiA2MCAzMS44IDIuMSAyLjggMTIgOC41IDIyLjYgMTIuNyAxMC42IDQuOSAzMi41IDE3LjYgNDkuNCAyOC4yIDY5LjIgNDUuMiA1OC42IDQ4LjcgMTYwLjktNTMuNiA5Ny40LTk4LjEgMTI5LjgtMTIxLjQgMTkwLjUtMTM2LjIgNjQuOS0xNi4yIDEyMS40LTguNSAxODcgMjUuNCAyOC4yIDE0LjggMzEwLjUgMjkwLjcgMzQzLjYgMzM1LjkgNTQuMyA3NS41IDYwIDE4NC4yIDEzLjQgMjcyLjQtOC41IDE2LjItNTguNiA3Mi43LTExMC44IDEyNS42bC05NiA5Ni43IDEzLjQgMTguM2MxNS41IDIyLjYgMzMuOSA1Mi45IDUzLjYgOTAuMyA4LjUgMTUuNSAxNi45IDI5LjYgMTkuOCAzMS44IDQuMiA0LjIgNzIgMTQyLjUgNzIuNyAxNDguOS43IDIuMSA4LjUgMjEuMiAxNy42IDQyLjMgOS4yIDIxLjIgMTkuMSA0NC41IDIyLjYgNTIuMiAxMiAyOS42IDUwLjEgMTQzLjIgNjAgMTc5LjkgMTMuNCA0OC43IDMxLjggMTIwIDMzLjkgMTM0LjEgMS40IDkuMiAyMi42IDEwLjYgMTMyIDExLjMgMTQxLjggMS40IDE2Mi4zIDMuNSAyMDguOSAyNC43IDMyLjUgMTQuOCA0OS40IDI2LjggNzcuNiA1NS43IDE2LjkgMTYuOSA1Mi45IDczLjQgNTYuNSA4OC4yLjcgMy41IDQuOSAyMS45IDkuMiAzOS41IDguNSAzNC42IDYuNCA0NTUuOC0yLjEgNDg1LjUtMjMuMyA4Mi42LTEwNS44IDE2My0xODQuOSAxODEuNC0xMS4zIDIuMS04MS4xIDQuOS0xNTQuNSA1LjYtMTQ4LjkgMi4xLTE0MC40LTEuNC0xNTIuNCA1OC42LTMuNSAxOC4zLTEzLjQgNTYuNS0yMS4yIDgzLjMtOC41IDI3LjUtMTUuNSA1NC4zLTE3LjYgNjAtMS40IDUuNi0yLjggMTEuMy0zLjUgMTIuNy0xLjQuNy0yLjEgMy41LTMuNSA3LjEtLjcgMi44LTMuNSA5LjktNS42IDE1LjUtMi44IDUuNi05LjkgMjYuOC0xNi4yIDQ1LjktNi40IDE5LjgtMTQuOCA0My0xOS4xIDUyLjktMy41IDkuOS03LjggMjEuMi04LjUgMjUuNC00LjkgMjAuNS0xMDUuMSAyMTkuNS0xNDIuNSAyODIuM2wtNDIuMyA3MiA5NiA5Ny40YzY0LjIgNjQuOSAxMDEuNiAxMDkuNCAxMTIuMiAxMzIgNDggMTAxLjYgMzEgMjExLjctNDQuNSAyOTIuOC04MC40IDg2LjgtMjgzLjcgMjg0LjQtMzA3IDI5OS4yLTY3IDQwLjktMTY1LjEgNTEuNS0yMjkuMyAyNC0xNS41LTYuNC0yOS42LTEyLTMxLjgtMTIuNy05LjItLjctNjAuNy00Ny4zLTEzNC44LTEyMS40LTQ1LjItNDUuMi04Ny41LTgxLjktOTMuMS04MS45LTYuNCAwLTE3LjYgNy4xLTI2LjEgMTUuNS03LjggOC41LTE0LjEgMTIuNy0xNC4xIDguNSAwLTMuNS0yLjgtMi44LTUuNiAxLjQtNi40IDkuMi0xMzAuNSA3OC4zLTE5NS41IDEwOC43LTUxLjUgMjQtMTg1LjYgNzguMy0xOTcuNiA4MC40LTMuNS43LTkuOSAyLjgtMTQuMSA0LjktMy41IDIuOC0yNi4xIDkuOS00OS40IDE2LjktMjMuMyA3LjEtNjEuNCAxOC4zLTg0LjcgMjUuNHMtNjAgMTYuMi04MS4xIDIwLjVsLTM4LjggOC41djE0Ni4xbC0uNyAxNDUuNC0yMC41IDQyLjNjLTIwLjUgNDIuMy04OC4yIDExNi40LTEwNi42IDExNi40LTUuNiAwLTkuOSAyLjgtOS45IDUuNiAwIDMuNS0xOC4zIDExLjMtNDAuMiAxNy42LTMzLjkgOS4yLTgxLjEgMTEuMy0yNjMuMiAxMS4zLTIwNy40LjctMjI1LjgtLjgtMjY1LjMtMTQuMiIgc3R5bGU9ImZpbGw6IzE4YTA1OCIgdHJhbnNmb3JtPSJtYXRyaXgoLjEgMCAwIC0uMSAwIDcyNikiLz48cGF0aCBkPSJNMjUyMS45IDU3NjAuNGMtLjctLjctMzEtMi44LTY2LjMtNS42LTM2LTIuOC02OS4yLTUuNi03NC4xLTcuOC00LjktMS40LTE2LjktNC4yLTI2LjgtNi40LTc0LjgtMTMuNC0xOTkuNy01NS43LTI2NC42LTg4LjktNDUuOS0yNC0xMjQuOS03MC42LTEzMC41LTc2LjktMi4xLTIuOC0xNi4yLTEyLjctMzEuOC0yMy4zLTE1LjUtMTAuNi0zOS41LTI5LjYtNTMuNi00Mi4zcy0zMy4yLTMwLjMtNDIuMy0zOC44Yy01Mi4yLTQ2LjYtMTI4LjQtMTM5LTE2Ny4yLTIwMy4yLTM5LjUtNjMuNS05MS43LTE3NS43LTEwNy4zLTIyOS4zLTkuMi0yOC45LTE5LjEtNTYuNS0yMS45LTYwLjctMy41LTQuMi00LjktOS4yLTIuOC0xMS4zIDIuMS0xLjQgMC0xNC4xLTMuNS0yNy41LTQuMi0xMy40LTkuMi0zNi43LTExLjMtNTIuMnMtNS42LTM2LTcuMS00NS45Yy0yLjEtOS45LTQuMi02Mi4xLTUuNi0xMTYuNC0yLjEtODYuOCA0LjktMTcyLjkgMTkuOC0yNDMuNCAyLjEtOS45IDUuNi0yNC43IDcuMS0zMy45IDIuMS04LjUgMTAuNi0zOC4xIDE5LjgtNjQuOWwxNS41LTUwLjEtNzMxLjgtNzMxLjhjLTQwMi4yLTQwMi4yLTc0My03NDcuMy03NTYuNC03NjYuMy0xMy40LTE5LjEtMjQuNy0zOC44LTI0LjctNDQuNSAwLTQuOS0yLjEtOS4yLTUuNi05LjItNS42IDAtMjEuOS0zMy45LTI2LjEtNTUuNy0xLjQtOC41LTQuMi0xNy42LTYuNC0yMC41LTE0LjgtMjQtMjAuNS0xNDguOS05LjktMjA1LjMgNi40LTM2IDM4LjgtMTI3IDQ3LjMtMTM0LjggMi4xLTIuMSA4LjUtMTIgMTMuNC0yMS45IDEyLTIzLjMgODEuOS05Ni43IDExNC4zLTEyMC43IDc3LjYtNTYuNSAxNzIuOS04NC43IDI3My44LTgwLjQgNzcuNiAzLjUgMTI0LjIgMTUuNSAxOTUuNSA1Mi4yIDQ1LjkgMjMuMyAxMDYuNiA4MS45IDc5NiA3NzAuNmw3NDYuNiA3NDYuNiAzNC42LTEzLjRjMTkuMS03LjEgNDEuNi0xNC4xIDUwLjgtMTYuMnMyMi42LTQuOSAzMC4zLTcuMWMxMDQuNC0yNCAxMzMuNC0yNy41IDI0Ny0yNy41IDEwNS44LS43IDE1OS41IDQuOSAyNDMuNCAyNCA1Ny45IDEzLjQgMTY0LjQgNDkuNCAxOTQuMSA2NC45IDcuOCA0LjIgMTUuNSA4LjUgMTcuNiA4LjUgMTYuMiAyLjggMTY5LjQgOTMuOSAxODMuNSAxMDkuNCAyLjEgMi4xIDE3LjYgMTQuOCAzNS4zIDI4LjkgOTQuNiA3Ni4yIDE4NyAxODMuNSAyNDUuNiAyODUuMSAzNC42IDYwLjcgODUuNCAxNzYuNCA5Ni43IDIyMi4zLjcgMi4xIDIuOCA4LjUgNC45IDE0LjEgNy4xIDE2LjkgMjYuMSAxMDMgMzEgMTM3LjYgNy44IDQ5LjQgOS45IDgxLjkgMTAuNiAxNTEuNyAwIDcxLjMtNS42IDE2Ny4yLTExLjMgMTc2LjQtMS40IDIuMS00LjIgMTguMy03LjEgMzUuMy0xNS41IDEwNi42LTExMi45IDE2NC40LTIwMi41IDEyMC43LTE5LjgtOS45LTkzLjktNzguMy0yMTMuOC0xOTktMTAwLjktMTAxLjYtMTk5LTE5Ni45LTIxOC0yMTIuNC05Mi40LTczLjQtMjE3LjMtOTUuMy0zMzAuOS01Ny4yLTI3LjUgOS45LTUyLjIgMTkuOC01NC4zIDIxLjktMi4xIDIuOC0xMiA5LjItMjIuNiAxNC44LTI3LjUgMTQuMS03Ni45IDYyLjgtMTAxLjYgMTAwLjItNzQuOCAxMTAuOC04MS4xIDIzOS45LTE4LjMgMzYyIDIxLjkgNDEuNiA1NSA3OC4zIDIzMS41IDI1NS40IDExMi45IDExMy42IDIxMC4zIDIxNS45IDIxNi42IDIyNy4yIDUuNiAxMS4zIDkuOSA0MC4yIDEwLjYgNjMuNSAwIDQ0LjUtMTYuOSA3OS43LTUxLjUgMTA4LjctMjQgMjAuNS0xMjEuNCA0My44LTE5Ny42IDQ4LTQ5LjIgMi43LTEyNCA0LjEtMTI2LjEgMi43IiBzdHlsZT0iZmlsbDojMWUxZTFlIiB0cmFuc2Zvcm09Im1hdHJpeCguMSAwIDAgLS4xIDAgNzI2KSIvPjwvc3ZnPg==",
+      "category": "tools",
+      "image": "docker.io/corentinth/it-tools:2023.11.2-7d94e11@sha256:30b032f2175e9c4dc5c795cfa44354ce7fe76d9768caee0f24a9a7371948ac0d",
+      "version": "2023.11.2",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 80,
+        "path": "/"
+      },
+      "volumes": null,
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\n\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/05e3501e90017f2eb74d29f5d5bef13c3615a0af/Apps/it-tools/docker-compose.yml",
+        "licence": "MIT",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/it-tools.svg"
+        }
+      },
+      "project": "https://github.com/CorentinTh/it-tools",
+      "stars": 41100
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "summary": "Stream your movies, shows and music to any device.",
+      "description": "Jellyfin is a free media system. Point it at your films, series, music and\nphotos and watch them from your TV, phone or browser.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSI5Ny41MDgiIHgyPSI1MjIuMDY5IiB5MT0iMzA4LjEzNSIgeTI9IjYzLjAxOSIgZ3JhZGllbnRUcmFuc2Zvcm09Im1hdHJpeCgxIDAgMCAtMSAwIDUxNCkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAiIHN0eWxlPSJzdG9wLWNvbG9yOiNhYTVjYzMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0eWxlPSJzdG9wLWNvbG9yOiMwMGE0ZGMiLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGQ9Ik0yNTYgMTk2LjJjLTIyLjQgMC05NC44IDEzMS4zLTgzLjggMTUzLjRzMTU2LjggMjEuOSAxNjcuNyAwLTYxLjMtMTUzLjQtODMuOS0xNTMuNCIgc3R5bGU9ImZpbGw6dXJsKCNhKSIvPjxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9Ijk0LjE5MyIgeDI9IjUxOC43NTQiIHkxPSIzMDIuMzk0IiB5Mj0iNTcuMjc4IiBncmFkaWVudFRyYW5zZm9ybT0ibWF0cml4KDEgMCAwIC0xIDAgNTE0KSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3R5bGU9InN0b3AtY29sb3I6I2FhNWNjMyIvPjxzdG9wIG9mZnNldD0iMSIgc3R5bGU9InN0b3AtY29sb3I6IzAwYTRkYyIvPjwvbGluZWFyR3JhZGllbnQ+PHBhdGggZD0iTTI1NiAwQzE4OC4zIDAtMjkuOCAzOTUuNCAzLjQgNDYyLjJzNDcyLjMgNjYgNTA1LjIgMFMzMjMuOCAwIDI1NiAwbTE2NS42IDQwNC4zYy0yMS42IDQzLjItMzA5LjMgNDMuOC0zMzEuMSAwUzIxMS43IDEwMS40IDI1NiAxMDEuNCA0NDMuMiAzNjEgNDIxLjYgNDA0LjMiIHN0eWxlPSJmaWxsOnVybCgjYikiLz48L3N2Zz4=",
+      "category": "media",
+      "image": "docker.io/jellyfin/jellyfin:10.10.7@sha256:7ae36aab93ef9b6aaff02b37f8bb23df84bb2d7a3f6054ec8fc466072a648ce2",
+      "version": "10.10.7",
+      "exposure": "remote",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8096,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "cache",
+          "path": "/cache"
+        },
+        {
+          "name": "media",
+          "path": "/media",
+          "size": "large",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/health"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nEnvironment=TZ={{ .Settings.TZ }}\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.cache }}:/cache:Z\nVolume={{ .Volumes.media }}:/media:Z\nNetwork={{ .Network }}\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/jellyfin.svg"
+        }
+      },
+      "project": "https://github.com/jellyfin/jellyfin",
+      "stars": 58948
+    },
+    {
+      "id": "memos",
+      "name": "Memos",
+      "summary": "Quick notes in Markdown, tagged and kept on your own server.",
+      "description": "Memos is a place for short notes: thoughts, links, lists and drafts, written in\nMarkdown and found again by tag or search. The first account created is its admin.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzZiNzI4MCIvPjwvc3ZnPg==",
+      "category": "tools",
+      "image": "docker.io/neosmemo/memos:0.28.0@sha256:06066de94333c091ee67c2ad5dec5f15bf5f35b31498c90092f9915dd05e9f92",
+      "version": "0.28.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 5230,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "memos",
+          "path": "/var/opt/memos"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/healthz"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.memos }}:/var/opt/memos:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/9619b7090994557756e9b4f6f439d0c3deda4e2e/Apps/Memos/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/memos.svg"
+        }
+      },
+      "project": "https://github.com/usememos/memos",
+      "stars": 64237
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft Server",
+      "summary": "A Minecraft Java Edition server for you and your friends.",
+      "description": "Runs a Minecraft Java Edition server (vanilla by default) that players\non your network can join at this Node's address. Turn on \"Reachable from\nthe internet\" in the Console to let friends elsewhere join too; the Node\nasks your router to forward the game port for you.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzZiNzI4MCIvPjwvc3ZnPg==",
+      "category": "tools",
+      "image": "docker.io/itzg/minecraft-server:2026.10.1-java21@sha256:07ab333a8542208c4c863a78fd3cf3fd1138d5a2e118306e1a316d202f69ab74",
+      "version": "2026.10.1",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "host_ports": [
+        "25565/tcp"
+      ],
+      "port_forward": true,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data",
+          "size": "medium"
+        }
+      ],
+      "settings": [
+        {
+          "key": "EULA",
+          "label": "I accept the Minecraft End User License Agreement (minecraft.net/eula)",
+          "type": "bool",
+          "default": "false"
+        },
+        {
+          "key": "VERSION",
+          "label": "Minecraft version",
+          "type": "text",
+          "default": "LATEST"
+        },
+        {
+          "key": "MEMORY",
+          "label": "Memory for the server",
+          "type": "text",
+          "default": "2G"
+        },
+        {
+          "key": "MOTD",
+          "label": "Message shown in the server list",
+          "type": "text",
+          "default": "A Maître Server world"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nEnvironment=EULA={{ .Settings.EULA }}\nEnvironment=VERSION={{ .Settings.VERSION }}\nEnvironment=MEMORY={{ .Settings.MEMORY }}\nEnvironment=MOTD={{ .Settings.MOTD }}\nEnvironment=TZ={{ .Settings.TZ }}\nVolume={{ .Volumes.data }}:/data:Z\nNetwork={{ .Network }}\nPublishPort=25565:25565/tcp\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/minecraft.svg"
+        }
+      },
+      "project": "https://github.com/itzg/docker-minecraft-server",
+      "stars": 14507
+    },
+    {
+      "id": "nextcloud",
+      "name": "Nextcloud",
+      "summary": "Content collaboration platform",
+      "description": "Discover the ultimate solution for remote collaboration with Nextcloud. Unlike traditional office software, Nextcloud seamlessly integrates files, communication, and productivity tools into one platform, enhancing teamwork and streamlining your workflow. Say goodbye to the limitations of conventional tools and embrace a new era of collaboration.\n\nNextcloud stands out with its robust features tailored for every need. Enjoy secure file storage, real-time communication via Talk, comprehensive groupware, and powerful office integration, all in one place. Experience these top-notch features at an affordable price, making it accessible for everyone to elevate their collaboration game.\n\nDeploying Nextcloud on a Zima private cloud device brings unparalleled convenience. Benefit from unlimited storage, secure data privacy, local network speeds, and multi-device access, ensuring you have everything you need at your fingertips.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMTM5LjMgNTEyLjIgMjMzLjUiPjxwYXRoIGQ9Ik0yNTYgMTM5LjNjLTUzIDAtOTcuOSAzNS44LTExMi4xIDg0LjQtMTIuMi0yNS41LTM4LjItNDMuNC02OC4yLTQzLjRDMzQuMiAxODAuMiAwIDIxNC40IDAgMjU2czM0LjIgNzUuOCA3NS44IDc1LjhjMzAgMCA1NS45LTE3LjkgNjguMi00My40IDE0LjEgNDguNiA1OS4xIDg0LjQgMTEyLjEgODQuNFMzNTQgMzM3IDM2OC4yIDI4OC40YzEyLjIgMjUuNSAzOC4yIDQzLjQgNjguMiA0My40IDQxLjYgMCA3NS44LTM0LjIgNzUuOC03NS44cy0zNC4yLTc1LjgtNzUuOC03NS44Yy0zMCAwLTU1LjkgMTcuOS02OC4yIDQzLjQtMTQuMy00OC41LTU5LjItODQuMy0xMTIuMi04NC4zbTAgNDVjMzkuOSAwIDcxLjcgMzEuOCA3MS43IDcxLjdzLTMxLjggNzEuNy03MS43IDcxLjctNzEuNy0zMS44LTcxLjctNzEuNyAzMS44LTcxLjcgNzEuNy03MS43bS0xODAuMiA0MWMxNy4yIDAgMzAuNyAxMy41IDMwLjcgMzAuN1M5MyAyODYuNyA3NS44IDI4Ni43IDQ1LjEgMjczLjIgNDUuMSAyNTZzMTMuNC0zMC43IDMwLjctMzAuN20zNjAuNCAwYzE3LjIgMCAzMC43IDEzLjUgMzAuNyAzMC43cy0xMy41IDMwLjctMzAuNyAzMC43LTMwLjctMTMuNS0zMC43LTMwLjcgMTMuNS0zMC43IDMwLjctMzAuNyIgc3R5bGU9ImZpbGw6IzM3ODRjOSIvPjwvc3ZnPg==",
+      "category": "tools",
+      "image": "docker.io/library/nextcloud:33.0.3@sha256:92da6b0a45c52903fc4a4eed2e7274fd89ff3ef05f501299d9df810c804cc59b",
+      "version": "33.0.3",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 80,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "html",
+          "path": "/var/www/html"
+        }
+      ],
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.html }}:/var/www/html:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/9619b7090994557756e9b4f6f439d0c3deda4e2e/Apps/Nextcloud/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/nextcloud.svg"
+        }
+      },
+      "project": "https://github.com/nextcloud/server",
+      "stars": 37398
+    },
+    {
+      "id": "paperless-ngx",
+      "name": "Paperless-ngx",
+      "summary": "Scan, index and archive your paper documents, and find them again.",
+      "description": "Paperless-ngx is a community-supported open-source document management system that transforms your physical documents into a searchable online archive so you can keep, well, less paper.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjQzLjM4IDAuMTQgNDI1LjMyIDUxMi4wMiI+PHBhdGggZD0iTTEzNi44IDQ1OS42Yy0yLjMtMTAuOC02LjktMzIuNS03LjQtMzIuNS05Ni41LTU3LjctODUuMS0xNTcuNi01My4xLTIxNC43IDYuOSA3MS45IDEzNC4yIDEyMS42IDYwIDIwOS42LS42IDEuMSAzLjQgMTQuOCA2LjkgMjcuNCAxNC44LTI1LjEgMzcuMS01NS40IDM2LTU4LjItOTEuNC0yMjIuNyAxOTQuMS0yMzkuOCAyNTMuNS0zNzggMjYuOCAxMzMuNi0xMy43IDM0MC4zLTI0My4zIDM5Mi45LTEuMS42LTQxLjcgNzEuOS00My40IDcyLjUgMC0xLjEtMTcuMS0uNi0xNC44LTYuMyAxLjEtMy42IDMuMy04LjEgNS42LTEyLjdtNTYuNi05OC44Yy0zNi04NS4xIDY5LjctMTc4LjcgMTIyLjItMjAyLjFDMjA4LjIgMjU0LjYgMTg5LjkgMzI2IDE5My40IDM2MC44TTEzNCA0MDUuOWMyOS4xLTMzLjctNS4xLTkxLjQtMjUuNy0xMTAuMiAzNC44IDYwIDMyLjUgOTQuOCAyNS43IDExMC4yIiBzdHlsZT0iZmlsbDojMTc1NDFmIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMTUuMzA2IC0xNC4zNzkpc2NhbGUoMS4xMDAxNykiLz48L3N2Zz4=",
+      "category": "tools",
+      "image": "",
+      "version": "3.2.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8000,
+        "path": "/",
+        "component": "webserver"
+      },
+      "volumes": [
+        {
+          "name": "consume",
+          "path": "/usr/src/paperless/consume"
+        },
+        {
+          "name": "data",
+          "path": "/usr/src/paperless/data"
+        },
+        {
+          "name": "export",
+          "path": "/usr/src/paperless/export"
+        },
+        {
+          "name": "media",
+          "path": "/usr/src/paperless/media"
+        },
+        {
+          "name": "postgres",
+          "path": "/var/lib/postgresql/data"
+        },
+        {
+          "name": "redis",
+          "path": "/data"
+        }
+      ],
+      "settings": [
+        {
+          "key": "PAPERLESS_ADMIN_USER",
+          "label": "Administrator name",
+          "type": "text",
+          "default": "admin"
+        },
+        {
+          "key": "PAPERLESS_ADMIN_PASSWORD",
+          "label": "Administrator password",
+          "type": "password",
+          "default": "generate"
+        },
+        {
+          "key": "PAPERLESS_DBPASS",
+          "label": "Database password",
+          "type": "password",
+          "default": "generate"
+        },
+        {
+          "key": "PAPERLESS_SECRET_KEY",
+          "label": "Secret key",
+          "type": "password",
+          "default": "generate"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "quadlet": "",
+      "components": [
+        {
+          "name": "webserver",
+          "image": "ghcr.io/paperless-ngx/paperless-ngx:3.2.0@sha256:22dc423ff48ac1629977dbf0c9625ba9f60d3bd1291a2ff173c65351984a14c2",
+          "after": [
+            "broker",
+            "db"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=\"PAPERLESS_ADMIN_PASSWORD={{ .Settings.PAPERLESS_ADMIN_PASSWORD }}\"\nEnvironment=\"PAPERLESS_ADMIN_USER={{ .Settings.PAPERLESS_ADMIN_USER }}\"\nEnvironment=PAPERLESS_DBENGINE=postgresql\nEnvironment=PAPERLESS_DBHOST=db\nEnvironment=\"PAPERLESS_DBPASS={{ .Settings.PAPERLESS_DBPASS }}\"\nEnvironment=PAPERLESS_DBUSER=paperless\nEnvironment=PAPERLESS_REDIS=redis://broker:6379\nEnvironment=\"PAPERLESS_SECRET_KEY={{ .Settings.PAPERLESS_SECRET_KEY }}\"\nEnvironment=PAPERLESS_TIKA_ENABLED=true\nEnvironment=PAPERLESS_TIKA_ENDPOINT=http://tika:9998\nEnvironment=PAPERLESS_TIKA_GOTENBERG_ENDPOINT=http://gotenberg:3000\nVolume={{ .Volumes.data }}:/usr/src/paperless/data:Z\nVolume={{ .Volumes.media }}:/usr/src/paperless/media:Z\nVolume={{ .Volumes.export }}:/usr/src/paperless/export:Z\nVolume={{ .Volumes.consume }}:/usr/src/paperless/consume:Z\nEnvironment=\"PAPERLESS_TIME_ZONE={{ .Settings.TZ }}\"\n"
+        },
+        {
+          "name": "broker",
+          "image": "docker.io/library/redis:8.10.2@sha256:97ec88159e6d7cfb5ddef9015386087d58a912de80112f06ebdfa78fa5989901",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=redis-cli ping\nHealthInterval=10s\nHealthTimeout=5s\nHealthRetries=5\nHealthStartPeriod=30s\nVolume={{ .Volumes.redis }}:/data:Z\n"
+        },
+        {
+          "name": "db",
+          "image": "docker.io/library/postgres:16@sha256:be01cf82fc7dbba824acf0a82e150b4b360f3ff93c6631d7844af431e841a95c",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=pg_isready -U paperless -d paperless\nHealthInterval=10s\nHealthTimeout=5s\nHealthRetries=5\nHealthStartPeriod=30s\nEnvironment=POSTGRES_DB=paperless\nEnvironment=\"POSTGRES_PASSWORD={{ .Settings.PAPERLESS_DBPASS }}\"\nEnvironment=POSTGRES_USER=paperless\nVolume={{ .Volumes.postgres }}:/var/lib/postgresql/data:Z\n"
+        },
+        {
+          "name": "gotenberg",
+          "image": "docker.io/gotenberg/gotenberg:8.38@sha256:aa552cc115db488e0f0bcb07446aac13071ad51505b642c84bb894500907b42b",
+          "quadlet": "[Container]\nImage={{ .Image }}\nExec='gotenberg' '--chromium-disable-javascript=true' '--chromium-allow-list=file:///tmp/.*'\n"
+        },
+        {
+          "name": "tika",
+          "image": "docker.io/apache/tika:3.3.3.0@sha256:326b238b37904c94ff61fed87afe0af72e6a29fa715933b10af97b7d56f1d4cb",
+          "quadlet": "[Container]\nImage={{ .Image }}\n"
+        }
+      ],
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/ReCasaOS/big-bear-casaos/blob/38d1be50898ddb9f609c6bfcc26347dd41310378/Apps/paperless-ngx/docker-compose.yml",
+        "licence": "MIT",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/paperless-ngx.svg"
+        }
+      },
+      "project": "https://github.com/paperless-ngx/paperless-ngx",
+      "stars": 47600
+    },
+    {
+      "id": "plex",
+      "name": "Plex",
+      "summary": "Stream your films, series and music to every screen, with the Plex apps.",
+      "description": "Plex Media Server organises your films, series, music and photos and streams\nthem to the Plex apps on TVs, phones and browsers. Sign in with your Plex\naccount on the first visit to claim the server. Hardware transcoding with the\nNode's graphics card needs Plex Pass.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzI4MmEyZCIgcng9IjE1JSIvPjxwYXRoIGZpbGw9IiNlNWEwMGQiIGQ9Ik0yNTYgNzBIMTQ4bDEwOCAxODYtMTA4IDE4NmgxMDhsMTA4LTE4NnoiLz48L3N2Zz4=",
+      "category": "media",
+      "image": "lscr.io/linuxserver/plex:1.43.3@sha256:de95bb12db3ed4e34ad5983113b8af967cfd77786e15669c0703c22133e10107",
+      "version": "1.43.3",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 32400,
+        "path": "/web/index.html"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "media",
+          "path": "/Media",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "PGID",
+          "label": "Run Plex as this group id.",
+          "type": "text",
+          "default": "1000"
+        },
+        {
+          "key": "PUID",
+          "label": "Run Plex as this user id.",
+          "type": "text",
+          "default": "1000"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        },
+        {
+          "key": "GPU",
+          "label": "Graphics card for hardware transcoding",
+          "type": "device",
+          "device": "video"
+        },
+        {
+          "key": "PLEX_CLAIM",
+          "label": "Claim token from plex.tv/claim (only without discovery; valid four minutes)",
+          "type": "text"
+        }
+      ],
+      "health": {
+        "http": "/identity"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\n{{ if .Grants.discovery }}Network=host\n{{ else }}Network={{ .Network }}\n{{ end }}{{ if .Grants.hardware_transcoding }}{{ with .Settings.GPU }}AddDevice={{ . }}\n{{ end }}{{ end }}Environment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nEnvironment=\"PLEX_CLAIM={{ .Settings.PLEX_CLAIM }}\"\nEnvironment=VERSION=docker\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.media }}:/Media:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/9619b7090994557756e9b4f6f439d0c3deda4e2e/Apps/Plex/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/plex.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "Network=host",
+          "why": "Lets the Plex apps on your TVs and phones find the server on your home network, and lets you claim it from the first visit. Its page is then also open on your home network at the Node's address, port 32400.",
+          "optional": "discovery",
+          "without": "Apps find the server through your Plex account only; claim it with a token from plex.tv/claim (the Claim token setting)."
+        },
+        {
+          "option": "AddDevice=*",
+          "why": "Uses the graphics card you picked to convert video for devices that cannot play it as it is, instead of the processor.",
+          "optional": "hardware_transcoding",
+          "without": "Video is converted by the processor, more slowly."
+        }
+      ]
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent",
+      "summary": "Download torrents from a web page, on your own server.",
+      "description": "qBittorrent downloads torrents into the shared Downloads folder, where Sonarr\nand Radarr pick them up. Sign in as admin; the first password is printed in\nthe Service's logs when it starts for the first time.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxsaW5lYXJHcmFkaWVudCBpZD0iYSIgeDE9Ii00NDYuMjk4IiB4Mj0iLTQ0NS44NzUiIHkxPSIxMDUyLjkyNCIgeTI9IjEwNTIuMTU2IiBncmFkaWVudFRyYW5zZm9ybT0ibWF0cml4KDk5MiAwIDAgLTk5MiA0NDI5OTMgMTA0NDU2NSkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAiIHN0eWxlPSJzdG9wLWNvbG9yOiM3MmI0ZjUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0eWxlPSJzdG9wLWNvbG9yOiMzNTZlYmYiLz48L2xpbmVhckdyYWRpZW50PjxjaXJjbGUgY3g9IjUxMiIgY3k9IjUxMiIgcj0iNDk2IiBzdHlsZT0iZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDp1cmwoI2EpO3N0cm9rZTojZGFlZmZmO3N0cm9rZS13aWR0aDozMiIvPjxwYXRoIGQ9Ik03MTIuOSAzMzIuNGM0NC40IDAgNzguOSAxNS4yIDEwMy40IDQ1LjcgMjQuNyAzMC4yIDM3IDczLjEgMzcgMTI4LjcgMCA1NS41LTEyLjQgOTguOC0zNy4zIDEyOS42LTI0LjcgMzAuNy01OSA0Ni0xMDMuMSA0Ni0yMiAwLTQyLjItNC02MC41LTEyLTE4LjEtOC4yLTMzLjMtMjAuOC00NS43LTM3LjZINjAzbC0xMC44IDQzLjVoLTM2LjdWMTk2aDUxLjJ2MTE2LjZjMCAyNi4xLS44IDQ5LjYtMi41IDcwLjRoMi41YzIzLjktMzMuNyA1OS4zLTUwLjYgMTA2LjItNTAuNm0tNy40IDQyLjljLTM1IDAtNjAuMiAxMC4xLTc1LjYgMzAuMi0xNS40IDIwLTIzLjEgNTMuNy0yMy4xIDEwMS4yczcuOSA4MS42IDIzLjggMTAyLjFjMTUuOCAyMC40IDQxLjIgMzAuNSA3Ni4yIDMwLjUgMzEuNSAwIDU0LjktMTEuNCA3MC40LTM0LjMgMTUuNC0yMyAyMy4xLTU2LjEgMjMuMS05OS4xcTAtNjYtMjMuMS05OC40Yy0xNS41LTIxLjQtMzkuNC0zMi4yLTcxLjctMzIuMiIgc3R5bGU9ImZpbGwtcnVsZTpldmVub2RkO2NsaXAtcnVsZTpldmVub2RkO2ZpbGw6I2ZmZiIvPjxwYXRoIGQ9Ik0zMTcuMyA2MzkuNWMzNC4yIDAgNTktOS4yIDc0LjctMjcuNSAxNS42LTE4LjMgMjQtNDkuMiAyNS05Mi42VjUwOGMwLTQ3LjMtOC04MS40LTI0LjEtMTAyLjEtMTYtMjAuOC00MS41LTMxLjItNzYuMi0zMS4yLTMwIDAtNTMuMSAxMS43LTY5LjEgMzUuMi0xNS44IDIzLjItMjMuOCA1Ni4yLTIzLjggOTguOHM3LjggNzUuMSAyMy41IDk3LjVjMTUuOCAyMi4xIDM5LjEgMzMuMiA3MCAzMy4zbS03LjcgNDIuOGMtNDMuNiAwLTc3LjctMTUuMy0xMDIuMS00Ni0yNC41LTMwLjctMzYuNy03My40LTM2LjctMTI4LjQgMC01NS4zIDEyLjMtOTguNSAzNy0xMjkuNnM1OS00Ni42IDEwMy4xLTQ2LjZxNjkuNDUgMCAxMDYuOCA1Mi41aDIuOGw3LjQtNDYuM2g0MC40djQ5MGgtNTEuMlY2ODMuM2MwLTIwLjYgMS4xLTM4LjEgMy40LTUyLjVoLTRjLTIzLjggMzQuNC01OS40IDUxLjUtMTA2LjkgNTEuNSIgc3R5bGU9ImZpbGwtcnVsZTpldmVub2RkO2NsaXAtcnVsZTpldmVub2RkO2ZpbGw6I2M4ZThmZiIvPjwvc3ZnPg==",
+      "category": "media",
+      "image": "ghcr.io/hotio/qbittorrent:release-5.0.4@sha256:47c82280276d24aaab26acbb4ceadf7639b43596ba8f2d7f63c52c27e947029b",
+      "version": "5.0.4",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "downloads",
+          "path": "/downloads",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "PGID",
+          "label": "Run qBittorrent as specified gid.",
+          "type": "text",
+          "default": "1000"
+        },
+        {
+          "key": "PUID",
+          "label": "Run qBittorrent as specified uid.",
+          "type": "text",
+          "default": "1000"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"PGID={{ .Settings.PGID }}\"\nEnvironment=\"PUID={{ .Settings.PUID }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nEnvironment=UMASK=002\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.downloads }}:/downloads:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/9619b7090994557756e9b4f6f439d0c3deda4e2e/Apps/qBittorrent/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/qbittorrent.svg"
+        }
+      },
+      "project": "https://github.com/qbittorrent/qBittorrent",
+      "stars": 41314
+    },
+    {
+      "id": "uptime-kuma",
+      "name": "Uptime Kuma",
+      "summary": "Know when your websites and services go down.",
+      "description": "A self-hosted monitoring tool with a friendly dashboard. Add the things you\ncare about and get notified when they stop responding.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA2MjIgNjIyIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMjAgMzIwKSI+PGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iLTgyLjQwNCIgeDI9IjEyMS42NjYiIHkxPSIzOC4wNzciIHkyPSItMTU3LjI2MyIgZ3JhZGllbnRUcmFuc2Zvcm09Im1hdHJpeCgxIDAgMCAtMSAuMDAxIC0xNikiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAiIHN0eWxlPSJzdG9wLWNvbG9yOiM1Y2RkOGIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0eWxlPSJzdG9wLWNvbG9yOiM4NmU2YTkiLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGQ9Ik0xNjEuNC05My40YzUzLjcgMTIyLjcgNTMuNyAxOTkuNyAwIDIzMC45LTgwLjUgNDYuNy0yOTAuNCA2MS0zNTAuOS0xMC45LTQwLjMtNDcuOS00MC4zLTEyMS4yIDAtMjIwIDQxLTY3LjUgOTkuMi0xMDEuMiAxNzQuNi0xMDEuMiA3NS41IDAgMTM0LjMgMzMuOCAxNzYuMyAxMDEuMnoiIHN0eWxlPSJmaWxsOnVybCgjYSk7c3Ryb2tlOiNmMmYyZjI7c3Ryb2tlLXdpZHRoOjIwMDtzdHJva2Utb3BhY2l0eTouNTEiLz48L2c+PC9zdmc+",
+      "category": "tools",
+      "image": "docker.io/louislam/uptime-kuma:1.23.16@sha256:431fee3be822b04861cf0e35daf4beef6b7cb37391c5f26c3ad6e12ce280fe18",
+      "version": "1.23.16",
+      "exposure": "remote",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 3001,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/app/data"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nVolume={{ .Volumes.data }}:/app/data:Z\nNetwork={{ .Network }}\n",
+      "source": {
+        "from": "hand",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/uptime-kuma.svg"
+        }
+      },
+      "project": "https://github.com/louislam/uptime-kuma",
+      "stars": 93195
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "summary": "A self-hosted Bitwarden server",
+      "description": "Alternative implementation of the Bitwarden server API written in Rust and compatible with upstream Bitwarden clients*, perfect for self-hosted deployment where running the official resource-heavy service might not be ideal.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNTAwIiBoZWlnaHQ9IjI1MDAiIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIiB2aWV3Qm94PSIwIDAgMjU2IDI1NiI+PHBhdGggZD0ibTI1NC4yNSAxMjQuODYtMTAuNzQ3LTYuNjUzcS0uMTM2LTEuNTY3LS4zMDYtMy4xM2w5LjIzNi04LjYxNWEzLjY5IDMuNjkgMCAwIDAgMS4xMDUtMy40MjcgMy42OSAzLjY5IDAgMCAwLTIuMzMtMi43NDRsLTExLjgwNy00LjQxNXEtLjQ0NS0xLjUzLS45MjUtMy4wNDhsNy4zNjUtMTAuMjI5YzEuNjA5LTIuMjMuMzA4LTUuMzc0LTIuNDA3LTUuODE0bC0xMi40NS0yLjAyNWMtLjQ4NC0uOTQ0LS45ODgtMS44NzQtMS40OTYtMi43OTZsNS4yMzEtMTEuNDgzYTMuNjggMy42OCAwIDAgMC0uMjg4LTMuNTkgMy42OCAzLjY4IDAgMCAwLTMuMjA0LTEuNjQybC0xMi42MzYuNDRhMTAwIDEwMCAwIDAgMC0xLjk5Ni0yLjQyMWwyLjkwNC0xMi4zMDhhMy43IDMuNyAwIDAgMC0uOTg2LTMuNDY2IDMuNyAzLjcgMCAwIDAtMy40NjQtLjk4NmwtMTIuMzA1IDIuOTAxYTEwNiAxMDYgMCAwIDAtMi40MjYtMS45OTZsLjQ0Mi0xMi42MzVhMy42OCAzLjY4IDAgMCAwLTEuNjQtMy4yMDUgMy42OSAzLjY5IDAgMCAwLTMuNTktLjI5bC0xMS40OCA1LjIzNGExMzMgMTMzIDAgMCAwLTIuNzk2LTEuNWwtMi4wMy0xMi40NTJjLS40NDMtMi43MTEtMy41ODItNC4wMTEtNS44MTItMi40MDdsLTEwLjIzNiA3LjM2NXEtMS41MS0uNDgxLTMuMDQyLS45MjJsLTQuNDE1LTExLjgwOWEzLjY5IDMuNjkgMCAwIDAtMi43NDUtMi4zMzYgMy43MSAzLjcxIDAgMCAwLTMuNDI0IDEuMTA2bC04LjYxNSA5LjI0M2ExMTEgMTExIDAgMCAwLTMuMTMtLjMwNmwtNi42NTMtMTAuNzVjLTEuNDQ2LTIuMzM2LTQuODQzLTIuMzM2LTYuMjg5IDBsLTYuNjUzIDEwLjc1cS0xLjU2OS4xMzEtMy4xMzMuMzA2bC04LjYxNy05LjI0M2MtMS44NzMtMi4wMTQtNS4yMTEtMS4zNDgtNi4xNjkgMS4yM2wtNC40MTQgMTEuODA5Yy0xLjAyMy4yOTMtMi4wMzUuNjA0LTMuMDQ1LjkyMmwtMTAuMjM0LTcuMzY1YTMuNjkgMy42OSAwIDAgMC0zLjU3OS0uNDE1IDMuNyAzLjcgMCAwIDAtMi4yMzUgMi44MjJsLTIuMDMgMTIuNDUyYy0uOTQuNDg3LTEuODY5Ljk4OC0yLjc5NiAxLjVsLTExLjQ4MS01LjIzNWEzLjY5IDMuNjkgMCAwIDAtMy41ODguMjkxIDMuNjggMy42OCAwIDAgMC0xLjY0MiAzLjIwNWwuNDQgMTIuNjM1cS0xLjIyNi45ODItMi40MjYgMS45OTZsLTEyLjMwNS0yLjlhMy43MSAzLjcxIDAgMCAwLTMuNDY2Ljk4NSAzLjcgMy43IDAgMCAwLS45ODYgMy40NjZsMi44OTkgMTIuMzA4cS0xLjAxIDEuMTk1LTEuOTkxIDIuNDIxbC0xMi42MzYtLjQ0Yy0xLjI4LS4wNC0yLjQ5LjU4LTMuMjA0IDEuNjQxYTMuNyAzLjcgMCAwIDAtLjI5MSAzLjU5bDUuMjM0IDExLjQ4NGMtLjUwOS45MjItMS4wMTIgMS44NTItMS41IDIuNzk2bC0xMi40NDkgMi4wMjVjLTIuNzEzLjQ0Mi00LjAxMyAzLjU4NC0yLjQwNyA1LjgxNGw3LjM2NSAxMC4yM2MtLjMyIDEuMDEtLjYzMSAyLjAyNC0uOTI1IDMuMDQ3bC0xMS44MDggNC40MTVjLTIuNTcuOTY2LTMuMjMyIDQuMjk2LTEuMjI1IDYuMTcxbDkuMjM3IDguNjE0Yy0uMTE1IDEuMDQtLjIxNyAyLjA4Ny0uMzA1IDMuMTMxTDEuNzQ5IDEyNC44NmEzLjcgMy43IDAgMCAwLTEuNzUgMy4xNDVjMCAxLjI4NC42NjMgMi40NzMgMS43NTEgMy4xNDNsMTAuNzQ4IDYuNjUzcS4xMzIgMS41NzIuMzA1IDMuMTMxbC05LjIzOCA4LjYxN2MtMi4wMTEgMS44NzMtMS4zNDkgNS4yMDggMS4yMjYgNi4xNjlsMTEuODA4IDQuNDE1Yy4yOTQgMS4wMjIuNjA1IDIuMDM3LjkyNSAzLjA0N2wtNy4zNjUgMTAuMjMxYy0xLjYxIDIuMjMtLjMwNiA1LjM3NSAyLjQxIDUuODEybDEyLjQ0NyAyLjAyNWMuNDg3Ljk0NC45ODYgMS44NzQgMS41IDIuOGwtNS4yMzUgMTEuNDhhMy42OSAzLjY5IDAgMCAwIC4yOTEgMy41OSAzLjY4IDMuNjggMCAwIDAgMy4yMDQgMS42NDFsMTIuNjMtLjQ0MmMuNjU5LjgyMSAxLjMyMiAxLjYyNiAxLjk5NyAyLjQyNmwtMi44OTkgMTIuMzFhMy42OCAzLjY4IDAgMCAwIC45ODYgMy40NTkgMy42OCAzLjY4IDAgMCAwIDMuNDY2Ljk4M2wxMi4zMDUtMi44OThjLjguNjggMS42MSAxLjM0IDIuNDI3IDEuOTlsLS40NCAxMi42MzljLS4xIDIuNzQ3IDIuNzMgNC42MzYgNS4yMjkgMy40OTJsMTEuNDgxLTUuMjMxcTEuMzg2Ljc3IDIuNzk2IDEuNDk5bDIuMDMgMTIuNDQ1YTMuNjkgMy42OSAwIDAgMCAyLjIzNSAyLjgyNSAzLjcgMy43IDAgMCAwIDMuNTc5LS40MTNsMTAuMjI5LTcuMzdjMS4wMS4zMiAyLjAyNS42MzMgMy4wNDcuOTI3bDQuNDE1IDExLjgwNGEzLjY5IDMuNjkgMCAwIDAgMi43NDQgMi4zMzEgMy42OCAzLjY4IDAgMCAwIDMuNDI1LTEuMTA2bDguNjE3LTkuMjM4YzEuMDQuMTIgMi4wODYuMjIgMy4xMzMuMzEzbDYuNjUzIDEwLjc0OGEzLjcgMy43IDAgMCAwIDMuMTQzIDEuNzVjMS4yOCAwIDIuNDctLjY2MiAzLjE0NS0xLjc1bDYuNjUzLTEwLjc0OGMxLjA0Ny0uMDkzIDIuMDkyLS4xOTMgMy4xMzEtLjMxM2w4LjYxNSA5LjIzOGEzLjY4IDMuNjggMCAwIDAgMy40MjQgMS4xMDYgMy42OSAzLjY5IDAgMCAwIDIuNzQ0LTIuMzMxbDQuNDE1LTExLjgwNGMxLjAyMi0uMjk0IDIuMDM4LS42MDcgMy4wNDgtLjkyN2wxMC4yMzEgNy4zN2MyLjIzMiAxLjYwNCA1LjM3Mi4zMDEgNS44MTItMi40MTJsMi4wMy0xMi40NDVjLjkzOS0uNDg3IDEuODY4LS45OTMgMi43OTUtMS41bDExLjQ4MSA1LjIzMmMyLjUgMS4xNDggNS4zMzItLjc0MyA1LjIzLTMuNDkybC0uNDQtMTIuNjM4YTk5IDk5IDAgMCAwIDIuNDIzLTEuOTkxbDEyLjMwNiAyLjg5OGMxLjI1LjI5NCAyLjU2LS4wNyAzLjQ2My0uOTgzYTMuNjggMy42OCAwIDAgMCAuOTg2LTMuNDU5bC0yLjg5OC0xMi4zMWMuNjc1LS44IDEuMzQtMS42MDUgMS45OS0yLjQyNmwxMi42MzYuNDQyYTMuNjggMy42OCAwIDAgMCAzLjIwNC0xLjY0IDMuNjkgMy42OSAwIDAgMCAuMjg5LTMuNTkybC01LjIzMi0xMS40NzhjLjUxMS0uOTI3IDEuMDEzLTEuODU3IDEuNDk3LTIuOGwxMi40NS0yLjAyNmEzLjY4IDMuNjggMCAwIDAgMi44MjItMi4yMzYgMy43IDMuNyAwIDAgMC0uNDE1LTMuNTc2bC03LjM2NS0xMC4yM3EuNDc5LTEuNTE2LjkyNS0zLjA0OGwxMS44MDYtNC40MTVhMy42OCAzLjY4IDAgMCAwIDIuMzMxLTIuNzQ1IDMuNjggMy42OCAwIDAgMC0xLjEwNi0zLjQyNGwtOS4yMzUtOC42MTdjLjExMi0xLjA0LjIxNS0yLjA4Ni4zMDUtMy4xM2wxMC43NDgtNi42NTRhMy42OSAzLjY5IDAgMCAwIDEuNzUxLTMuMTQzYzAtMS4yODEtLjY2LTIuNDcyLTEuNzQ5LTMuMTQ1bS03MS45MzIgODkuMTU2Yy00LjEwNC0uODg1LTYuNzE0LTQuOTMtNS44MzMtOS4wNDcuODc4LTQuMTEyIDQuOTItNi43MjkgOS4wMjMtNS44NDQgNC4xMDQuODc5IDYuNzE4IDQuOTMxIDUuODM4IDkuMDQtLjg4IDQuMTEtNC45MjYgNi43My05LjAyOCA1Ljg1MW0tMTMxLTEwNC4xN2E2Ljk0IDYuOTQgMCAwIDAgMy41MjQtOS4xNThzLTcuMjUtMTYuMTEyLTcuMDMyLTE3LjgyNGMxLjUyMi0xMS45NyAxMC41ODktMjMuMDkyIDIwLjU0Ny0zMS44MDkgMTAuMjQ1LTguOTY4IDI5LjA1LTEyLjY0MiA0MS4wMzMtMTUuODg4Ljg0NC0uMjI5IDEyLjk1NyAxMi4zMDIgMTIuOTU3IDEyLjMwMmE2LjkyMyA2LjkyMyAwIDAgMCA5Ljc5OS4yMjZsMTMuMDk4LTEyLjUyOGMyNy40NDUgNS4xMSA1MC42ODIgMjIuMTk0IDY0LjA3MyA0NS42MzNsLTguOTY3IDIwLjI1M2MtMS41NDggMy41MDUuMDMyIDcuNjA0IDMuNTI3IDkuMTU3bDE3LjI2NCA3LjY2OGMuMjk4IDMuMDY1LjQ1NSA2LjE2MS40NTUgOS4zIDIuNDAxIDIyLjk0Mi04LjE2NSA0Ny4wODMtMjYuODQ2IDY1LjU5NGwtMTYuMDgyLTMuNDU2aC0uMDAxYTYuOTMgNi45MyAwIDAgMC04LjIzIDUuMzMybC0zLjgxNiAxNy44MDdjLTExLjc3NSA1LjM0NC0yNC44NSA4LjMxMy0zOC42MjEgOC4zMTMtMTQuMDg2IDAtMjcuNDQ2LTMuMTE2LTM5LjQzLTguNjg4bC0zLjgxNC0xNy44MDZjLS44MDItMy43NDctNC40ODYtNi4xMzQtOC4yMjgtNS4zM2wtMTUuNzIgMy4zNzZjLTE1LjY2LTE3LjY1OS0yNS45OTMtNDUuMDktMjYuNDAxLTY1LjE0MiAwLTMuMzk4LjE4My02Ljc1Ni41MzUtMTAuMDU2di4wMDF6bTIxLjU1OSAxMDMuOGMtNC4xMDUuODg2LTguMTQ2LTEuNzMxLTkuMDMtNS44NDMtLjg3Ny00LjExOSAxLjczMy04LjE2MiA1LjgzNy05LjA0N2E3LjYwNyA3LjYwNyAwIDAgMSA5LjAyOCA1Ljg1Yy44NzggNC4xMS0xLjczNCA4LjE2LTUuODM2IDkuMDR6TTQzLjg2IDk1Ljk4NmMxLjcwMyAzLjg0Mi0uMDMgOC4zNDUtMy44NjcgMTAuMDQ1LTMuODM3IDEuNzA1LTguMzI4LS4wMy0xMC4wMy0zLjg3NWE3LjYxNSA3LjYxNSAwIDAgMSAzLjg2Ny0xMC4wNDUgNy42IDcuNiAwIDAgMSAxMC4wMyAzLjg3NHptNzguNDkyLTcxLjI0MWMzLjAzMy0yLjkwNSA3Ljg0NC0yLjc5IDEwLjc0OC4yNDcgMi44OTggMy4wNDYgMi43ODggNy44NjItLjI1MiAxMC43NjUtMy4wMzMgMi45MDYtNy44NDQgMi43OTMtMTAuNzQ4LS4yNWE3LjYyIDcuNjIgMCAwIDEgLjI1Mi0xMC43NjJtODguOTgzIDcxLjYxYTcuNTk0IDcuNTk0IDAgMCAxIDEwLjAyOC0zLjg3MmMzLjgzOCAxLjcwMiA1LjU3IDYuMjAzIDMuODY3IDEwLjA0NWE3LjU5NSA3LjU5NSAwIDAgMS0xMC4wMyAzLjg3NWMtMy44MzMtMS43MDMtNS41NjUtNi4yLTMuODY1LTEwLjA0OCIgY29sb3I9IiMwMDAiIHN0eWxlPSJmb250LWZlYXR1cmUtc2V0dGluZ3M6bm9ybWFsO2ZvbnQtdmFyaWFudC1hbHRlcm5hdGVzOm5vcm1hbDtmb250LXZhcmlhbnQtY2Fwczpub3JtYWw7Zm9udC12YXJpYW50LWVhc3QtYXNpYW46bm9ybWFsO2ZvbnQtdmFyaWFudC1saWdhdHVyZXM6bm9ybWFsO2ZvbnQtdmFyaWFudC1udW1lcmljOm5vcm1hbDtmb250LXZhcmlhbnQtcG9zaXRpb246bm9ybWFsO2ZvbnQtdmFyaWF0aW9uLXNldHRpbmdzOm5vcm1hbDtpbmxpbmUtc2l6ZTowO2lzb2xhdGlvbjphdXRvO21peC1ibGVuZC1tb2RlOm5vcm1hbDtzaGFwZS1tYXJnaW46MDtzaGFwZS1wYWRkaW5nOjA7dGV4dC1kZWNvcmF0aW9uLWNvbG9yOiMwMDA7dGV4dC1kZWNvcmF0aW9uLWxpbmU6bm9uZTt0ZXh0LWRlY29yYXRpb24tc3R5bGU6c29saWQ7dGV4dC1pbmRlbnQ6MDt0ZXh0LW9yaWVudGF0aW9uOm1peGVkO3RleHQtdHJhbnNmb3JtOm5vbmU7d2hpdGUtc3BhY2U6bm9ybWFsIi8+PHBhdGggZD0ibTQwLjM2OCA1Ni4yNjIgMzUuNDU5LTE3LjAzOSA1MS44MDIgMTM5Ljg1IDQ3LjA4My0xMzMuNDUgNDAuMDY3IDEwLjYzOS02MS42MjkgMTY2LjM5aC01MS4xNTN6IiBhcmlhLWxhYmVsPSJWIi8+PC9zdmc+",
+      "category": "tools",
+      "image": "docker.io/vaultwarden/server:1.36.0@sha256:d626d04934cd1192ad8ced1adb975099fca78cec33ab467d2d3c923cde7f3b0c",
+      "version": "1.36.0",
+      "exposure": "remote",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 80,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data"
+        }
+      ],
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.data }}:/data:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/9619b7090994557756e9b4f6f439d0c3deda4e2e/Apps/Vaultwarden/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-10-29",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/83f32e08257b66fbd971ac8d7645f5b38d52e85d/svg/vaultwarden.svg"
+        }
+      },
+      "project": "https://github.com/dani-garcia/vaultwarden",
+      "stars": 70132
+    }
+  ]
+}

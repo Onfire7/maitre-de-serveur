@@ -4,16 +4,7 @@ import { Box, Server } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { FleetService, NodeWord } from "@/fleet/useFleet";
-import bundledCatalog from "@/catalog/index.json";
-import { catalogKey, type CatalogEntry, type CatalogIndex } from "@/services";
-
-const catalog = bundledCatalog as CatalogIndex;
-export const catalogById = new Map<string, CatalogEntry>(catalog.entries.map((e) => [e.id, e]));
-
-/** User Catalogs' entries, as the Catalog page reads them, by catalogKey (plan C9). */
-export function registerEntries(entries: CatalogEntry[]) {
-  for (const e of entries) catalogById.set(catalogKey(e), e);
-}
+import { useCatalogEntry } from "./catalogContext";
 
 export type ServiceWord = FleetService["word"];
 export type { NodeWord };
@@ -36,7 +27,7 @@ export function statusClass(word: ServiceWord | NodeWord) {
 /** A Service's icon from its Catalog entry, a generic box otherwise, dressed by status. */
 export function ServiceIcon({ catalogId, word, size = 28, className }: { catalogId: string; word: ServiceWord; size?: number; className?: string }) {
   const [broken, setBroken] = useState(false);
-  const icon = catalogById.get(catalogId)?.icon;
+  const icon = useCatalogEntry(catalogId)?.icon;
   return (
     <span
       className={cn("inline-flex shrink-0 items-center justify-center rounded-lg border-2 bg-muted transition-[filter,opacity,background-color,border-color] duration-200", ring[word], className)}

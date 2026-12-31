@@ -44,8 +44,7 @@ import { TOAST_GAP, TOAST_WIDTH } from "./layout";
 import { MoveServiceDialog } from "./MoveServiceDialog";
 import { OpenTerminalDialog } from "./OpenTerminalDialog";
 import { CatalogPage } from "./CatalogPage";
-import { useCatalogs } from "@/fleet/catalogs";
-import { registerEntries } from "./status";
+import { CatalogProvider } from "./catalogContext";
 import { FleetPage } from "./FleetPage";
 import { recordMetrics } from "@/fleet/history";
 import { pump } from "@/fleet/updateQueue";
@@ -240,19 +239,15 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
     go({ name: "page", service: spec.name, page: "" });
   }
 
-  // User Catalogs' entries (plan C9), so a Service installed from one shows
-  // its entry anywhere; the Catalog page shares the read.
-  const userCatalogs = useCatalogs(snap?.records, device.fingerprint);
-  useEffect(() => {
-    for (const l of userCatalogs.data ?? []) registerEntries(l.entries);
-  }, [userCatalogs.data]);
-
   const current = route.name === "page" || route.name === "setup" ? services.find((s) => s.spec.name === route.service) : undefined;
   // Which of its Pages is shown; its first when the route names none.
   const currentPage = current && route.name === "page" ? pageViewOf(current, route.page) : undefined;
   const addFound = route.name === "add-node" ? (found.find((f) => f.kind === "installer" && (f.id === route.installerId || f.addresses[0] === route.addr)) ?? { kind: "installer" as const, id: route.installerId, name: "", machine: "", fleet_id: "", version: "", addresses: [route.addr], key_pem: "", recovery: false }) : undefined;
 
   return (
+    // Every Catalog entry this Console has read (issue #87, plan C9), so a
+    // Service shows its entry anywhere; the Catalog page shares the reads.
+    <CatalogProvider records={snap?.records} deviceId={device.fingerprint}>
     <TooltipProvider delayDuration={400}>
       <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
         <AnimatePresence initial={false}>
@@ -369,7 +364,7 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
           </div>
         </main>
       </div>
-      <PreferencesDialog open={prefs} onClose={() => setPrefs(false)} device={device} onAddDev={(n) => save({ ...state, nodes: [...state.nodes.filter((x) => x.node_id !== n.node_id), n] })} />
+      <PreferencesDialog open={prefs} onClose={() => setPrefs(false)} device={device} snap={snap} onAddDev={(n) => save({ ...state, nodes: [...state.nodes.filter((x) => x.node_id !== n.node_id), n] })} />
       {sheetService && <PortForwardSheet service={sheetService} target={target(sheetService)} open={sheet?.kind === "ports"} onClose={() => setSheet(null)} />}
       {sheetService && <GrantsSheet service={sheetService} target={target(sheetService)} snap={snap} open={sheet?.kind === "grants"} onClose={() => setSheet(null)} />}
       <GrantDialogHost snap={snap} />
@@ -454,6 +449,7 @@ export function Shell({ device, state, save }: { device: DeviceInfo; state: Cons
       <Toaster position="bottom-left" offset={{ bottom: TOAST_GAP, left: TOAST_GAP }} mobileOffset={{ bottom: TOAST_GAP, left: TOAST_GAP }} style={{ "--width": `${TOAST_WIDTH}px` } as React.CSSProperties} />
       <ToastRoom sidebar={present ? (collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH) : 0} />
     </TooltipProvider>
+    </CatalogProvider>
   );
 }
 
