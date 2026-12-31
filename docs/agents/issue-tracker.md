@@ -1,6 +1,16 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations. Write them in the terms `GLOSSARY.md` defines.
+
+Work on a Catalog entry or the Catalog's format (`FORMAT.md`) goes to [Onfire7/maitre-catalog](https://github.com/Onfire7/maitre-catalog), the repository behind the `catalog/` submodule, not here. Pass `-R Onfire7/maitre-catalog` to `gh`. A change that needs both, such as a new manifest field, gets an issue in each.
+
+## Labels
+
+Besides the triage labels (`triage-labels.md`):
+
+- **Area**, the part of the system an issue touches, one or more of: `area:server` (Maître Server, the agent on every Node, `server/`), `area:image` (the bootc image, its units and updates, `image/`), `area:api` (the Protobuf schema between the Console and Nodes, `api/`), `area:desktop` (the Tauri shell and the Console, `desktop/`), `area:ci` (GitHub Actions, the QEMU checks, `make` targets and the `maitre` development subcommands). There is no `area:catalog`: see above.
+- **Kind**: `bug`; `enhancement` for a feature whose shape is known, even if questions remain; `idea` for one not shaped yet, where nothing is decided beyond wanting it.
+- **Wayfinder**: `wayfinder:map` and its tickets' `wayfinder:<type>`, as in **Wayfinding operations** below. A large feature with several open questions is a map: its Notes, its Decisions so far, and one ticket per open question in its Fog.
 
 ## Conventions
 
