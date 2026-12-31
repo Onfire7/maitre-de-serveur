@@ -26,7 +26,17 @@ Next easiest: Home Assistant (the same single feature, but a 1.5 GB image and an
 | Plex | hardware_transcoding | `AddDevice=` the GPU picked (device setting, `video`) | The processor transcodes |
 | Emby | hardware_transcoding | `AddDevice=` the GPU picked (device setting, `video`) | The processor transcodes |
 
-No entry has a required grant yet.
+## Entries with required grants
+
+They do not run without these, so the Console offers only to install them with the grants or not at all.
+
+| Entry | Grant | Why |
+|---|---|---|
+| Gluetun | `AddDevice=/dev/net/tun`, `AddCapability=NET_ADMIN` | The tunnel's device, and its routes and firewall |
+| Homebridge | `Network=host` | Apple Home finds and pairs with it by mDNS |
+| Beszel Agent | `Network=host` | Reads the Node's own network interfaces; the hub reaches it on port 45876 |
+| wg-easy | `AddCapability=NET_ADMIN`, `AddCapability=NET_RAW`, `Sysctl=net.ipv4.ip_forward=1`, `Sysctl=net.ipv4.conf.all.src_valid_mark=1` | The WireGuard interface, its firewall (legacy iptables needs raw sockets), and forwarding in its own network |
+| SmokePing | `AddCapability=NET_RAW` | Alpine's fping carries `cap_net_raw=+ep` and cannot start without it |
 
 ## Entries changed to need no grant
 
@@ -42,6 +52,8 @@ No entry has a required grant yet.
 | Open WebUI | The NVIDIA runtime (CasaOS's file, `GlobalArgs=--runtime nvidia`) | Converted from Big Bear's file instead, which has none |
 | Homepage | The Docker socket | Dropped; its container discovery and Docker widgets do not work |
 | Deluge | The whole of CasaOS's `/DATA` | The shared downloads volume instead |
+| wg-easy | `AddCapability=SYS_MODULE` and the Node's `/lib/modules`, to load kernel modules itself | Dropped; the Node's kernel loads WireGuard and the firewall modules when the container asks |
+| Beszel Agent | The Docker socket, for figures per container | Dropped; it shows the Node's figures only |
 
 ## Waiting on support
 
@@ -56,6 +68,8 @@ Each of these fails `catalog-check` with what Maître needs: SELinux work to be 
 | The Podman socket (SELinux without `label=disable`) | Dozzle, Portainer, Homarr's and Homepage's container views (both are in, without them) |
 | Bluetooth over the system bus (BlueZ in the image, and SELinux to the bus) | Home Assistant's Bluetooth |
 
+`Network=host` for one component of an entry of several is not supported either (`catalog-check`: Maître would need to leave out that component's own networks and reach the others through the Node). Beszel is two entries because of it: the hub, and the agent on its own with the grant.
+
 ## Left out for other reasons
 
 | App | Why |
@@ -66,5 +80,6 @@ Each of these fails `catalog-check` with what Maître needs: SELinux work to be 
 | Readarr | Archived upstream in June 2025, its LinuxServer image deprecated |
 | Pingvin Share | Archived upstream in May 2026 |
 | Kimai (Big Bear's) | LinuxServer's image needs a MySQL or MariaDB it does not bundle; an entry would add one |
+| OpenSpeedTest | A browser's speed to the Node, which LibreSpeed already measures; SmokePing took its place in batch 11 |
 
 SABnzbd stood here for its host-name check; it is in since batch 7: SABnzbd allows a Host ending in `.local` as an mDNS name, and the Node's proxy always presents `<name>.local`.

@@ -39,7 +39,7 @@
         }
       },
       "project": "https://github.com/actualbudget/actual",
-      "stars": 29928
+      "stars": 31144
     },
     {
       "id": "adguard-home",
@@ -94,7 +94,7 @@
         }
       ],
       "project": "https://github.com/AdguardTeam/AdGuardHome",
-      "stars": 38077
+      "stars": 39683
     },
     {
       "id": "audiobookshelf",
@@ -148,7 +148,7 @@
         }
       },
       "project": "https://github.com/advplyr/audiobookshelf",
-      "stars": 14893
+      "stars": 15528
     },
     {
       "id": "bazarr",
@@ -206,7 +206,95 @@
         }
       },
       "project": "https://github.com/morpheus65535/bazarr",
-      "stars": 4399
+      "stars": 4541
+    },
+    {
+      "id": "beszel",
+      "name": "Beszel",
+      "summary": "Light server monitoring, with history and alerts, for the Node and any other machine you run its agent on.",
+      "description": "Beszel keeps graphs of each machine you add: processor, memory, disks\nand their speed, network traffic, temperatures and GPUs, each with its\nhistory, and alerts you by email, ntfy, Discord, Telegram and many\nothers when one crosses a line you set or stops answering. It is light\nenough to watch a small server without weighing on it.\n\nThis is the hub, the page. Each machine it watches runs Beszel's agent:\non a Node, install Beszel Agent from the Catalog. Make an account on the\nfirst visit, then choose Add System; it shows the public key the agent\nasks for at install. For an agent on the same Node as the hub, give the\nhost as 10.90.0.1 and the port as 45876; for another Node, give that\nNode's address.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NiA3MCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImdyYWRpZW50IiB4MT0iMCUiIHkxPSIyMCUiIHgyPSIxMDAlIiB5Mj0iMTIwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0eWxlPSJzdG9wLWNvbG9yOiM3NDdiZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdHlsZT0ic3RvcC1jb2xvcjojMjRlYjVjIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cGF0aCBmaWxsPSJ1cmwoI2dyYWRpZW50KSIgZD0iTTM1IDcwSDBWMGgzNXE0LjQgMCA4LjIgMS43YTIxLjQgMjEuNCAwIDAgMSA2LjYgNC41cTIuOSAyLjggNC41IDYuNlE1NiAxNi43IDU2IDIxYTE1LjQgMTUuNCAwIDAgMS0uMyAzLjIgMTcuNiAxNy42IDAgMCAxLS4yLjggMTkuNCAxOS40IDAgMCAxLTEuNSA0IDE3IDE3IDAgMCAxLTIuNCAzLjQgMTMuNSAxMy41IDAgMCAxLTIuNiAyLjMgMTIuNSAxMi41IDAgMCAxLS40LjNxMS43IDEgMyAyLjVRNTMgMzkuMSA1NCA0MWExOC4zIDE4LjMgMCAwIDEgMS41IDQgMTcuNCAxNy40IDAgMCAxIC41IDMgMTUuMyAxNS4zIDAgMCAxIDAgMXEwIDQuNC0xLjcgOC4yYTIxLjQgMjEuNCAwIDAgMS00LjUgNi42cS0yLjggMi45LTYuNiA0LjZRMzkuNCA3MCAzNSA3MFpNMTQgMTR2MTRoMjFhNyA3IDAgMCAwIDIuMy0uMyA2LjYgNi42IDAgMCAwIC40LS4yUTM5IDI3IDQwIDI2YTYuOSA2LjkgMCAwIDAgMS41LTIuMnEuNS0xLjMuNS0yLjhhNyA3IDAgMCAwLS40LTIuMyA2LjYgNi42IDAgMCAwLS4xLS40UTQwLjkgMTcgNDAgMTZhNyA3IDAgMCAwLTIuMy0xLjQgNi45IDYuOSAwIDAgMC0yLjUtLjYgNy45IDcuOSAwIDAgMC0uMiAwSDE0Wm0wIDI4djE0aDIxYTcgNyAwIDAgMCAyLjMtLjQgNi42IDYuNiAwIDAgMCAuNC0uMVEzOSA1NC45IDQwIDU0YTcgNyAwIDAgMCAxLjUtMi4yIDYuOSA2LjkgMCAwIDAgLjUtMi42IDcuOSA3LjkgMCAwIDAgMC0uMiA3IDcgMCAwIDAtLjQtMi4zIDYuNiA2LjYgMCAwIDAtLjEtLjRRNDAuOSA0NSA0MCA0NGE3IDcgMCAwIDAtMi4zLTEuNSA2LjkgNi45IDAgMCAwLTIuNS0uNiA3LjkgNy45IDAgMCAwLS4yIDBIMTRaIi8+Cjwvc3ZnPgo=",
+      "category": "tools",
+      "image": "docker.io/henrygd/beszel:0.22.0@sha256:656c76dd6673ad5ae6455b1eb467f681145822bcaa9269bf7c6841e6241a9fe4",
+      "version": "0.22.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8090,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/beszel_data",
+          "size": "small"
+        }
+      ],
+      "health": {
+        "http": "/api/health"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"APP_URL=http://{{ .Name }}.local\"\nVolume={{ .Volumes.data }}:/beszel_data:Z\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/henrygd/beszel/blob/v0.22.0/supplemental/docker/hub/docker-compose.yml",
+        "licence": "MIT",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/beszel.svg"
+        }
+      },
+      "project": "https://github.com/henrygd/beszel",
+      "stars": 28574
+    },
+    {
+      "id": "beszel-agent",
+      "name": "Beszel Agent",
+      "summary": "Sends this Node's processor, memory, disk, network and temperature readings to your Beszel hub.",
+      "description": "Beszel's agent reads the Node's processor, memory, disk and network use\nand its temperatures, and answers the Beszel hub that watches it. It\nhas no page of its own: its graphs are in Beszel.\n\nInstall Beszel first, make its account and choose Add System there. Give\nthis agent the public key the hub shows, then add the system in the\nhub: host 10.90.0.1 for an agent on the same Node as the hub, or this\nNode's address, and port 45876. It listens on that port on the Node's\nown network, so the hub can reach it from another Node too. Without\naccess to the Node's Podman, it shows no figures for each container;\nthe Console has those for each Service.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NiA3MCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImdyYWRpZW50IiB4MT0iMCUiIHkxPSIyMCUiIHgyPSIxMDAlIiB5Mj0iMTIwJSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0eWxlPSJzdG9wLWNvbG9yOiM3NDdiZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdHlsZT0ic3RvcC1jb2xvcjojMjRlYjVjIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cGF0aCBmaWxsPSJ1cmwoI2dyYWRpZW50KSIgZD0iTTM1IDcwSDBWMGgzNXE0LjQgMCA4LjIgMS43YTIxLjQgMjEuNCAwIDAgMSA2LjYgNC41cTIuOSAyLjggNC41IDYuNlE1NiAxNi43IDU2IDIxYTE1LjQgMTUuNCAwIDAgMS0uMyAzLjIgMTcuNiAxNy42IDAgMCAxLS4yLjggMTkuNCAxOS40IDAgMCAxLTEuNSA0IDE3IDE3IDAgMCAxLTIuNCAzLjQgMTMuNSAxMy41IDAgMCAxLTIuNiAyLjMgMTIuNSAxMi41IDAgMCAxLS40LjNxMS43IDEgMyAyLjVRNTMgMzkuMSA1NCA0MWExOC4zIDE4LjMgMCAwIDEgMS41IDQgMTcuNCAxNy40IDAgMCAxIC41IDMgMTUuMyAxNS4zIDAgMCAxIDAgMXEwIDQuNC0xLjcgOC4yYTIxLjQgMjEuNCAwIDAgMS00LjUgNi42cS0yLjggMi45LTYuNiA0LjZRMzkuNCA3MCAzNSA3MFpNMTQgMTR2MTRoMjFhNyA3IDAgMCAwIDIuMy0uMyA2LjYgNi42IDAgMCAwIC40LS4yUTM5IDI3IDQwIDI2YTYuOSA2LjkgMCAwIDAgMS41LTIuMnEuNS0xLjMuNS0yLjhhNyA3IDAgMCAwLS40LTIuMyA2LjYgNi42IDAgMCAwLS4xLS40UTQwLjkgMTcgNDAgMTZhNyA3IDAgMCAwLTIuMy0xLjQgNi45IDYuOSAwIDAgMC0yLjUtLjYgNy45IDcuOSAwIDAgMC0uMiAwSDE0Wm0wIDI4djE0aDIxYTcgNyAwIDAgMCAyLjMtLjQgNi42IDYuNiAwIDAgMCAuNC0uMVEzOSA1NC45IDQwIDU0YTcgNyAwIDAgMCAxLjUtMi4yIDYuOSA2LjkgMCAwIDAgLjUtMi42IDcuOSA3LjkgMCAwIDAgMC0uMiA3IDcgMCAwIDAtLjQtMi4zIDYuNiA2LjYgMCAwIDAtLjEtLjRRNDAuOSA0NSA0MCA0NGE3IDcgMCAwIDAtMi4zLTEuNSA2LjkgNi45IDAgMCAwLTIuNS0uNiA3LjkgNy45IDAgMCAwLS4yIDBIMTRaIi8+Cjwvc3ZnPgo=",
+      "category": "tools",
+      "image": "docker.io/henrygd/beszel-agent:0.22.0@sha256:9f53c40dc1582e70e756a116b05de91a2fea0e0d418c79795230bb2e047af2f7",
+      "version": "0.22.0",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/beszel-agent",
+          "size": "small"
+        }
+      ],
+      "settings": [
+        {
+          "key": "KEY",
+          "label": "The hub's public key, from Add System in Beszel (ssh-ed25519 ...)",
+          "type": "text"
+        }
+      ],
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork=host\nEnvironment=LISTEN=45876\nEnvironment=\"KEY={{ .Settings.KEY }}\"\nVolume={{ .Volumes.data }}:/var/lib/beszel-agent:Z\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/henrygd/beszel/blob/v0.22.0/supplemental/docker/agent/docker-compose.yml",
+        "licence": "MIT",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/beszel.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "Network=host",
+          "why": "Reads the traffic of the Node's own network interfaces, which a container on Maître's network cannot see, and listens for the hub on port 45876 of the Node, also open on your home network."
+        }
+      ],
+      "project": "https://github.com/henrygd/beszel",
+      "stars": 28574
     },
     {
       "id": "bookstack",
@@ -289,7 +377,7 @@
         }
       },
       "project": "https://github.com/BookStackApp/BookStack",
-      "stars": 19122
+      "stars": 19197
     },
     {
       "id": "calibre-web",
@@ -354,7 +442,7 @@
         }
       },
       "project": "https://github.com/janeczku/calibre-web",
-      "stars": 18525
+      "stars": 18782
     },
     {
       "id": "changedetection",
@@ -414,7 +502,7 @@
         }
       },
       "project": "https://github.com/dgtlmoon/changedetection.io",
-      "stars": 35465
+      "stars": 36782
     },
     {
       "id": "code-server",
@@ -478,7 +566,7 @@
         }
       },
       "project": "https://github.com/coder/code-server",
-      "stars": 79758
+      "stars": 80154
     },
     {
       "id": "convertx",
@@ -526,7 +614,7 @@
         }
       },
       "project": "https://github.com/C4illin/ConvertX",
-      "stars": 19358
+      "stars": 19958
     },
     {
       "id": "dashy",
@@ -566,7 +654,56 @@
         }
       },
       "project": "https://github.com/lissy93/dashy",
-      "stars": 26899
+      "stars": 27336
+    },
+    {
+      "id": "ddns-updater",
+      "name": "DDNS Updater",
+      "summary": "Keeps your domain's DNS records pointed at your home's public address when it changes, for over 50 DNS providers.",
+      "description": "Most home internet connections get a new public address now and then.\nDDNS Updater checks the address every five minutes and, when it changes,\nupdates the A and AAAA records you name at your DNS provider: Cloudflare,\nDuckDNS, Namecheap, Porkbun, Gandi, OVH, Route 53 and over 50 more. Its\npage shows each record, its address and when it was last updated.\n\nMaître does not do this itself. If you set your own domain on the Remote\ntab, the records it asks you to make point at your home's address on the\nday you make them; install this to keep them, the domain and *.domain,\nright after that. It is also for any other domain or host name you keep\nat home.\n\nSet the records in config.json, in this Service's data folder (Files,\nthen Services): download it, write your provider's settings as the\nproject's documentation shows, upload it again and restart the Service.\nIt starts with no records, and its page has no login.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIGlkPSJMYXllcl8xIiB4PSIwIiB5PSIwIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjQ4LjkgLTEuNTEgNDEzLjIgNTE0Ljk2Ij48c3R5bGU+LnN0MHtmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiM3YWNkYzl9LnN0MCwuc3QxLC5zdDJ7c3Ryb2tlOiMwMDA7c3Ryb2tlLXdpZHRoOjM7c3Ryb2tlLWxpbmVjYXA6cm91bmR9LnN0MXtmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNmNmQyYTJ9LnN0MntmaWxsOm5vbmV9LnN0NntmaWxsOiMwMTAxMDF9LnN0N3tzdHJva2U6IzAwMDtzdHJva2Utd2lkdGg6MztzdHJva2UtbGluZWNhcDpyb3VuZH0uc3Q3LC5zdDh7ZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZmZmfS5zdDExe2ZpbGw6I2ZlYmQxOX0uc3QxNXtmaWxsOm5vbmV9LnN0MTZ7ZmlsbDojZjZmNmY2O3N0cm9rZTojMDEwMTAxO3N0cm9rZS13aWR0aDoyO3N0cm9rZS1taXRlcmxpbWl0OjEwfTwvc3R5bGU+PHBhdGggZD0iTTEwMS42IDk5LjRDNDMuOSA4My4xIDg2LjggOS43IDEzMy4yIDM5Ljl6bTI1Ni40LTY1YzQ1LjctMzIuMSA4NyA0MC4zIDMzLjkgNTguNXoiIGNsYXNzPSJzdDAiLz48cGF0aCBkPSJNMzY3LjkgNDY0LjVjMTEuNiA3LjIgMzIuOCAyOC45IDE1LjQgMzkuNC0xNi43IDE1LjMtMjYuMS0xNi44LTQwLjctMjEuMiA2LjItOC43IDE0LjItMTYuNSAyNS4zLTE4LjJ6IiBjbGFzcz0ic3QxIi8+PHBhdGggZD0iTTM4My4zIDUwMy45Yy0yLjYtNS4xLTMuNC0xMS4xLTcuOC0xNS4yIiBjbGFzcz0ic3QyIi8+PHBhdGggZD0iTTE2MC41IDQ4OWMtMTMuNiAyLjEtMjEuMiAxNC40LTMyLjcgMjAuNi0xMC42IDYuNC0xNC44LTIuMS0xNS43LTMuNy0xLjgtLjgtMS41LjctNC4xLTEuOS05LjktMTUuNyAxMC4zLTI3LjEgMjAuOS0zNC45IDE0LjctMi45IDIzLjkgOS44IDMxLjYgMTkuOXoiIGNsYXNzPSJzdDEiLz48cGF0aCBkPSJNMTEyLjIgNTA1LjljLjUtNiA1LjMtMTAgNy41LTE1IiBjbGFzcz0ic3QyIi8+PHBhdGggZD0iTTEwNCA3OS4xYy03LjYtNC0xMy4yLTkuNS04LjUtMTguMyA0LjMtOC4yIDEyLjQtNy4zIDIwLTMuMnptMjc1LjgtNy43YzcuNi00IDEzLjItOS41IDguNS0xOC4zLTQuMy04LjItMTIuNC03LjMtMTkuOS0zLjJ6IiBzdHlsZT0iZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQiLz48cGF0aCBkPSJNMjQzLjggMy45YzcuMiAwIDE0LjQuMSAyMS41LjUgMi41LjEgNy44LTQuNiAxMC4yLTQuNCAzLjguMyA0LjcgNS40IDguMyA1LjggNDEuOSA0LjcgNzguNiAxOS41IDEwMC4xIDYxLjkgNyAxNy42IDExLjkgMzYgMTQuNSA1NC44LjMgMiA1LjkgMi43IDYuMiA0LjcuMyAyLjQtNC44IDYuMS00LjUgOC41IDQuNCA0MS44IDEuNiA4NC42IDQuMSAxMjcgMi4zIDM5LjggNi43IDg0LS4xIDEyNS0uNSAzIDMgNy4zIDIuNCAxMC4yLS43IDMuNC01LjUgNS4zLTYuNCA4LjYtMi43IDEwLjQtNi41IDIwLjUtMTEuMyAzMC4yLTExLjggMjMuNy0zMS4zIDM5LjctNTQuMSA1MC4yLTQuNiAyLjEtOC4xIDEwLjItMTMgMTEuOC01LjMgMS44LTEyLjItMi43LTE3LjctMS40LTIyLjQgNS4xLTQ1LjMgNy4yLTY4LjMgNi4zLTQ0LjctMS42LTk4LjUtMTYuMS0xMjMuNy01Ni44LTE0LjEtMjIuOS0xOC4zLTUxLjEtMTguNi04MC4yIDAtNC43LTkuMS05LjktOC45LTE0LjZzOS41LTkuNSA5LjgtMTQuNWMxLjMtMjEuOSAzLjUtNDMuNCA0LjQtNjIuNiAxLjgtNDUuNS03LjktOTEtNS42LTEzNiAuMy03LjUtMTIuMS0xNS4xIDIuMS0yMi4zIDguOC00LjUgMy44LTE5LjYgNy4xLTI5LjMgOC0yNCAyMS4yLTQxIDM3LjgtNTMuMSAzLjUtMi41IDQuNC0xMC43IDguMS0xMi45IDQuMi0yLjQgMTEuMiAxLjMgMTUuOC0uNiAyMy41LTEwLjIgNTEuMi0xNC41IDc5LjgtMTYuOCIgY2xhc3M9InN0MCIvPjxwYXRoIGQ9Ik0yNTQgODEuNWMxMC40IDYwLjMgMTA4LjkgNDQuNCA5NC44LTE2LjUtMTIuNy01NC41LTk4LjMtMzkuNC05NC44IDE2LjUiIHN0eWxlPSJmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNmZmY7c3Ryb2tlOiMwMDA7c3Ryb2tlLXdpZHRoOjIuOTE7c3Ryb2tlLWxpbmVjYXA6cm91bmQiLz48cGF0aCBkPSJNMTM2LjIgOTEuMmMxMy40IDUyLjUgOTcuNSAzOS4xIDk0LjMtMTMuNi0zLjgtNjMtMTA3LjItNTAuOS05NC4zIDEzLjYiIHN0eWxlPSJmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiNmZmY7c3Ryb2tlOiMwMDA7c3Ryb2tlLXdpZHRoOjIuODI7c3Ryb2tlLWxpbmVjYXA6cm91bmQiLz48ZWxsaXBzZSBjeD0iMjQ4IiBjeT0iMTc3LjciIGNsYXNzPSJzdDYiIHJ4PSIzMC4xIiByeT0iMzguOSIvPjxwYXRoIGQ9Ik0yNjUuOSAxNTMuOGMwIDcuOCAxLjggMTYuNi4zIDI1LTIgMy44LTUuOSA0LjItOS4zIDUuNy00LjctLjctOC42LTMuOC0xMC41LTguMi0xLjItOS41LjQtMTguNy44LTI4LjN6IiBjbGFzcz0ic3Q3Ii8+PGVsbGlwc2UgY3g9IjE4NS45IiBjeT0iODAuOSIgcng9IjE0LjIiIHJ5PSIxNS40Ii8+PHBhdGggZD0iTTE5My4yIDgwLjZjLjQgMy40LTIgNi42LTUuNCA3cy02LjYtMi03LTUuNGMtLjEtLjUtLjEtMS4xIDAtMS42LS40LTMuNCAyLTYuNiA1LjQtN3M2LjYgMiA3IDUuNHoiIGNsYXNzPSJzdDgiLz48ZWxsaXBzZSBjeD0iMzA0LjgiIGN5PSI3NyIgcng9IjE0IiByeT0iMTUuNCIvPjxwYXRoIGQ9Ik0zMTMuNSA3Ni45YzAgNC45LTMuMyA4LjgtNy41IDguOHMtNy42LTMuOS03LjYtOC44IDMuMy04LjggNy41LTguOCA3LjYgMy45IDcuNiA4LjgiIGNsYXNzPSJzdDgiLz48cGF0aCBkPSJNMjI1LjMgMTUzYy02LjIgMTUgMy41IDQ1IDIwLjMgMjIuOS0xLjItOS41LjQtMTguNy43LTI4LjN6IiBjbGFzcz0ic3Q3Ii8+PHBhdGggZD0iTTIyNy40IDEyNC4xYy0xMS41IDEtMjEgMTQuNy0xNSAyNS42IDcuOSAxNC40IDI1LjctMS4zIDM2LjcuMiAxMi43LjMgMjMuMSAxMy40IDMzLjMgMi40IDExLjQtMTIuNC00LjktMjQuMy0xNy42LTI5LjZ6IiBzdHlsZT0iZmlsbC1ydWxlOmV2ZW5vZGQ7Y2xpcC1ydWxlOmV2ZW5vZGQ7ZmlsbDojZjZkMmEyO3N0cm9rZTojMjMxZjIwO3N0cm9rZS13aWR0aDozO3N0cm9rZS1saW5lY2FwOnJvdW5kIi8+PHBhdGggZD0iTTIyNS45IDEyMy41Yy0uOC0yMCAzNy4zLTIyLjUgNDEuOC01LjhzLTM5LjkgMjAuNy00MS44IDUuOCIgc3R5bGU9ImZpbGwtcnVsZTpldmVub2RkO2NsaXAtcnVsZTpldmVub2RkO2ZpbGw6IzAxMDEwMSIvPjxwYXRoIGlkPSJsaWdodGluZ19ib2x0IiBkPSJtMzgzIDIzMiAzNS42LTExLjgtNC41LTUuNSAzMi0xNC4yLTIzLjMgMTUuNCA2LjUgNi45eiIgY2xhc3M9InN0MTEiLz48cGF0aCBpZD0ibGlnaHRpbmdfYm9sdC0yIiBkPSJtNTUuOCAzMDEgMzUuNi0xMS45LTQuNi01LjQgMzIuMS0xNC4yLTIzLjMgMTUuNCA2LjUgNi45eiIgY2xhc3M9InN0MTEiLz48cGF0aCBkPSJNMTAwLjIgMjUxLjhzMi44IDI1LjctNy44IDIwLjRjLTguOCAxMi40LTE3LjktNC44LTE3LjktNC44LTEuNi01LjQtMS41LTExLjEuMi0xNi40IDQtMTEuMiAyMS44LTE2LjcgMjUuNS44em0zMjguMyAxMy43czIuOC0yNS44LTcuOC0yMC40Yy04LjgtMTIuNC0xNy44IDQuOC0xNy44IDQuOHMtNS4xIDUuOC4yIDE2LjRjNS4yIDEwLjYgMTcuMyAxNC4zIDI1LjQtLjh6IiBjbGFzcz0ic3QxIi8+PGcgaWQ9ImRuc19sb2dvIj48Y2lyY2xlIGN4PSI0MjEuNCIgY3k9IjE2NS4zIiByPSI0MC43IiBzdHlsZT0iZmlsbDojZjZmNmY2Ii8+PHBhdGggZD0iTTQyMS40IDIwNmMtMjIuNSAwLTQwLjctMTguMi00MC43LTQwLjdzMTguMi00MC43IDQwLjctNDAuNyA0MC43IDE4LjIgNDAuNyA0MC43LTE4LjMgNDAuNy00MC43IDQwLjdtMC03Ni43Yy0xOS45IDAtMzYuMSAxNi4xLTM2LjEgMzYuMXMxNi4xIDM2LjEgMzYuMSAzNi4xYzE5LjkgMCAzNi4xLTE2LjEgMzYuMS0zNi4xLS4xLTIwLTE2LjItMzYuMS0zNi4xLTM2LjEiIGNsYXNzPSJzdDYiLz48dGV4dCBjbGFzcz0ic3Q2IiBzdHlsZT0iZm9udC1mYW1pbHk6JnF1b3Q7QXJpYWwtQm9sZE1UJnF1b3Q7O2ZvbnQtc2l6ZToyNC43NDRweCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzk0LjU1OSAxNzQuMDk3KSI+RE5TPC90ZXh0PjxwYXRoIGQ9Ik00MjAuOSAxMjkuNmMxMi41IDAgMTUuNyAyMS45IDE1LjcgMjEuOWg1LjVzLTYtMjYuOC0yMS4yLTI2Ljh6bTAgMGMtMTIuNSAwLTE1LjcgMjEuOS0xNS43IDIxLjloLTUuNXM2LTI2LjggMjEuMi0yNi44eiIgY2xhc3M9InN0NiIvPjxwYXRoIGQ9Ik00MjEuNCAxMjd2MjQuNSIgY2xhc3M9InN0MTUiLz48cGF0aCBkPSJNNDE5LjEgMTI3aDQuNnYyNC41aC00LjZ6IiBjbGFzcz0ic3Q2Ii8+PHBhdGggZD0iTTQyMS40IDE3OS4ydjI0LjUiIGNsYXNzPSJzdDE1Ii8+PHBhdGggZD0iTTQxOS4xIDE3OS4yaDQuNnYyNC41aC00LjZ6TTM4MyAxNjNoOC44djQuNkgzODN6bTY3LjUgMGg4Ljh2NC42aC04Ljh6bS0yNi40LTE0LjRjLTExLjMtLjEtMjIuNC0yLTMzLjEtNS42bDEuNi00LjNjLjQuMSAzMi43IDExLjcgNTcuMy4xbDEuOSA0LjJjLTguNiAzLjktMTguMSA1LjgtMjcuNyA1LjYiIGNsYXNzPSJzdDYiLz48cGF0aCBkPSJNNDIwLjkgMjAxLjFjMTIuNSAwIDE1LjctMjEuOCAxNS43LTIxLjhoNS41cy02IDI2LjgtMjEuMiAyNi44em0wIDBjLTEyLjUgMC0xNS43LTIxLjgtMTUuNy0yMS44aC01LjVzNiAyNi44IDIxLjIgMjYuOHoiIGNsYXNzPSJzdDYiLz48cGF0aCBkPSJtMzkxLjkgMTkzLjQtMS42LTQuNGMxLjQtLjUgMzQuNC0xMi40IDYwLjkgMGwtMiA0LjJjLTI0LjctMTEuNS01NyAwLTU3LjMuMiIgY2xhc3M9InN0NiIvPjwvZz48ZyBpZD0ic2VydmVyIj48cGF0aCBkPSJNNTUuMiAzMDYuOEgxMTljMi45IDAgNS4zIDIuNCA1LjMgNS4zdjEyLjVjMCAyLjktMi40IDUuMy01LjMgNS4zSDU1LjJjLTIuOSAwLTUuMy0yLjQtNS4zLTUuM3YtMTIuNWMwLTIuOSAyLjQtNS4zIDUuMy01LjN6IiBjbGFzcz0ic3QxNiIvPjxwYXRoIGQ9Ik01OC4xIDMxNS43aDMuMmMuNiAwIDEuMS41IDEuMSAxLjF2My4yYzAgLjYtLjUgMS4xLTEuMSAxLjFoLTMuMmMtLjYgMC0xLjEtLjUtMS4xLTEuMXYtMy4yYzAtLjcuNS0xLjEgMS4xLTEuMW0xNS45IDBoMy4yYy42IDAgMS4xLjUgMS4xIDEuMXYzLjJjMCAuNi0uNSAxLjEtMS4xIDEuMUg3NGMtLjYgMC0xLjEtLjUtMS4xLTEuMXYtMy4yYzAtLjcuNS0xLjEgMS4xLTEuMW0tOCAwaDMuMmMuNiAwIDEuMS41IDEuMSAxLjF2My4yYzAgLjYtLjUgMS4xLTEuMSAxLjFINjZjLS42IDAtMS4xLS41LTEuMS0xLjF2LTMuMmMuMS0uNy42LTEuMSAxLjEtMS4xIiBjbGFzcz0ic3Q2Ii8+PC9nPjxnIGlkPSJzZXJ2ZXItMiI+PHBhdGggZD0iTTU1LjIgMzM1LjFIMTE5YzIuOSAwIDUuMyAyLjQgNS4zIDUuM3YxMi41YzAgMi45LTIuNCA1LjMtNS4zIDUuM0g1NS4yYy0yLjkgMC01LjMtMi40LTUuMy01LjN2LTEyLjVjMC0yLjkgMi40LTUuMyA1LjMtNS4zeiIgY2xhc3M9InN0MTYiLz48cGF0aCBkPSJNNTguMSAzNDRoMy4yYy42IDAgMS4xLjUgMS4xIDEuMXYzLjJjMCAuNi0uNSAxLjEtMS4xIDEuMWgtMy4yYy0uNiAwLTEuMS0uNS0xLjEtMS4xVjM0NWMwLS42LjUtMSAxLjEtMW0xNS45IDBoMy4yYy42IDAgMS4xLjUgMS4xIDEuMXYzLjJjMCAuNi0uNSAxLjEtMS4xIDEuMUg3NGMtLjYgMC0xLjEtLjUtMS4xLTEuMVYzNDVjMC0uNi41LTEgMS4xLTFtLTggMGgzLjJjLjYgMCAxLjEuNSAxLjEgMS4xdjMuMmMwIC42LS41IDEuMS0xLjEgMS4xSDY2Yy0uNiAwLTEuMS0uNS0xLjEtMS4xVjM0NWMuMS0uNi42LTEgMS4xLTEiIGNsYXNzPSJzdDYiLz48L2c+PGcgaWQ9InNlcnZlci0zIj48cGF0aCBkPSJNNTUuMiAzNjMuNEgxMTljMi45IDAgNS4zIDIuNCA1LjMgNS4zdjEyLjVjMCAyLjktMi40IDUuMy01LjMgNS4zSDU1LjJjLTIuOSAwLTUuMy0yLjQtNS4zLTUuM3YtMTIuNWMwLTIuOSAyLjQtNS4zIDUuMy01LjN6IiBjbGFzcz0ic3QxNiIvPjxwYXRoIGQ9Ik01OC4xIDM3Mi4zaDMuMmMuNiAwIDEuMS41IDEuMSAxLjF2My4yYzAgLjYtLjUgMS4xLTEuMSAxLjFoLTMuMmMtLjYgMC0xLjEtLjUtMS4xLTEuMXYtMy4yYzAtLjcuNS0xLjEgMS4xLTEuMW0xNS45IDBoMy4yYy42IDAgMS4xLjUgMS4xIDEuMXYzLjJjMCAuNi0uNSAxLjEtMS4xIDEuMUg3NGMtLjYgMC0xLjEtLjUtMS4xLTEuMXYtMy4yYzAtLjcuNS0xLjEgMS4xLTEuMW0tOCAwaDMuMmMuNiAwIDEuMS41IDEuMSAxLjF2My4yYzAgLjYtLjUgMS4xLTEuMSAxLjFINjZjLS42IDAtMS4xLS41LTEuMS0xLjF2LTMuMmMuMS0uNy42LTEuMSAxLjEtMS4xIiBjbGFzcz0ic3Q2Ii8+PC9nPjwvc3ZnPg==",
+      "category": "network",
+      "image": "docker.io/qmcgaw/ddns-updater:v2.10.0@sha256:3e2aa558946b5a293def4d73008fa4651c072b2c12932cecd02126fb23979831",
+      "version": "2.10.0",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 8000,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/updater/data",
+          "size": "small"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.data }}:/updater/data:Z,U\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/DDNS-Updater/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/ddns-updater.svg"
+        }
+      },
+      "project": "https://github.com/qdm12/ddns-updater",
+      "stars": 3336
     },
     {
       "id": "deluge",
@@ -635,7 +772,7 @@
         }
       },
       "project": "https://github.com/deluge-torrent/deluge",
-      "stars": 1798
+      "stars": 1828
     },
     {
       "id": "docmost",
@@ -721,7 +858,7 @@
         }
       },
       "project": "https://github.com/docmost/docmost",
-      "stars": 22206
+      "stars": 22789
     },
     {
       "id": "dokuwiki",
@@ -781,7 +918,7 @@
         }
       },
       "project": "https://github.com/dokuwiki/dokuwiki",
-      "stars": 4734
+      "stars": 4779
     },
     {
       "id": "drawio",
@@ -816,7 +953,7 @@
         }
       },
       "project": "https://github.com/jgraph/drawio",
-      "stars": 9139
+      "stars": 10135
     },
     {
       "id": "duplicati",
@@ -874,7 +1011,7 @@
         }
       },
       "project": "https://github.com/duplicati/duplicati",
-      "stars": 15177
+      "stars": 15385
     },
     {
       "id": "emby",
@@ -946,7 +1083,7 @@
         }
       ],
       "project": "https://github.com/MediaBrowser/Emby",
-      "stars": 5008
+      "stars": 5058
     },
     {
       "id": "esphome",
@@ -1002,7 +1139,7 @@
         }
       ],
       "project": "https://github.com/esphome/esphome",
-      "stars": 12006
+      "stars": 12406
     },
     {
       "id": "etherpad",
@@ -1050,7 +1187,7 @@
         }
       },
       "project": "https://github.com/ether/etherpad",
-      "stars": 18617
+      "stars": 18683
     },
     {
       "id": "excalidraw",
@@ -1085,7 +1222,7 @@
         }
       },
       "project": "https://github.com/excalidraw/excalidraw",
-      "stars": 135053
+      "stars": 138387
     },
     {
       "id": "filebrowser",
@@ -1154,7 +1291,7 @@
         }
       },
       "project": "https://github.com/filebrowser/filebrowser",
-      "stars": 35878
+      "stars": 35792
     },
     {
       "id": "flaresolverr",
@@ -1197,7 +1334,7 @@
         }
       },
       "project": "https://github.com/FlareSolverr/FlareSolverr",
-      "stars": 16122
+      "stars": 16653
     },
     {
       "id": "focalboard",
@@ -1237,7 +1374,7 @@
         }
       },
       "project": "https://github.com/mattermost-community/focalboard",
-      "stars": 26539
+      "stars": 26588
     },
     {
       "id": "forgejo",
@@ -1335,7 +1472,70 @@
         }
       },
       "project": "https://github.com/FreshRSS/FreshRSS",
-      "stars": 16494
+      "stars": 16918
+    },
+    {
+      "id": "gatus",
+      "name": "Gatus",
+      "summary": "A status page that checks your sites and services and tells you when one goes down, set up in one file.",
+      "description": "Gatus checks the addresses you list every minute or so, over HTTP, TCP,\nDNS, ICMP and more, and judges each answer by conditions you write: the\nstatus code, the response time, the body, the certificate's expiry. Its\npage shows each check's history and uptime, and it can alert you by\nemail, ntfy, Gotify, Discord, Slack, Telegram and many others.\n\nIt starts with one check, of its own page. Add yours to config.yaml, in\nthis Service's config folder (Files, then Services); Gatus picks up the\nchange by itself. Another Service of the Fleet is at\nhttp://\u003cits name\u003e.local and its own port. Its page has no login.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNMTkyLjEgMzczYy02NC41LTM1LjMtODguMi0xMTYuMy01Mi44LTE4MC44IDEyLjMtMjIuNCAzMC44LTQwLjkgNTMuMy01My4xIDYuOS0zLjggMTQuMi02LjkgMjEuNy05LjQgNTQuMS0xNy4xIDkxLTY3LjEgOTEuNi0xMjMuOEMzMDIuNS4yIDI5MS4xLjIgMjU2LjIuMmMtNTEuOCAwLTUyLjUgMS01MC4zIDE4LjQgNi4xIDQ2LjMtNTMuNyA3MS4zLTgyLjQgMzQuMi0xMS4xLTE0LjQtMTItMTQuNC00OS41IDIzLjctMzUuNSAzNS45LTM2LjEgMzUuOC0yMS41IDQ3LjFDNjkgMTM2LjMgNzUgMTU4LjYgNjcgMTc3LjljLTguMyAxOS4zLTI4LjYgMzAuNi00OS40IDI3LjZDMCAyMDMuNCAwIDIwNCAwIDI1OGMuNSA0OS4xIDAgNTAuMiAxOC44IDQ4LjEgMjUuMi0zIDQ4LjEgMTUgNTEuMSA0MC4yIDEuNyAxNC41LTMuNiAyOS0xNC4yIDM5LTE3LjEgMTYuMS0xNi4yIDE0LjkgMTYuMiA0OC40IDMxIDMyLjEgMzYuMSAzOC40IDQ2LjUgMjkuOWw3NS41LTc1LjVjMy44LTMuNCA0LjEtOS4zLjctMTMuMS0uNy0uOS0xLjYtMS41LTIuNS0yIiBzdHlsZT0iZmlsbDojM2NhZDRiIi8+PHBhdGggZD0iTTQ4Ny4zIDIwNi4zYy0yNS41LS4yLTQ2LjEtMjEuMS00NS44LTQ2LjcuMS0xMy4yIDUuOS0yNS43IDE1LjgtMzQuNCAxNi4zLTE0LjMgMTYuMS0xMy41LTIwLjMtNDkuOS0yNC42LTI0LjYtMzIuNi0zMi44LTM5LjItMzAuOEwzMTggMTI0LjRjLTMuNyAzLjctMy43IDkuNiAwIDEzLjMuNi42IDEuMyAxLjIgMi4xIDEuNiA2NC41IDM1LjQgODguMSAxMTYuMyA1Mi43IDE4MC44LTEyLjMgMjIuNC0zMC44IDQwLjgtNTMuMyA1My05LjMgNC45LTE5IDguNy0yOS4yIDExLjQtNDguNyAxMy04NCA1NC45LTg0IDEwNS40djcuMmMuOSAxNC41IDYuOCAxMy44IDQ2IDE0LjQgNTMuMi44IDUxLjkgMiA1My41LTI2LjYgMS41LTI1LjUgMjMuNC00NSA0OC45LTQzLjUgMTEuOC43IDIyLjkgNS45IDMxIDE0LjUgMTcuMSAxOCAxMy42IDE3LjcgNDkuOC0xNy45IDM3LjQtMzYuOSAzOS4xLTM1LjcgMjEtNTIuMS0xOC45LTE3LjItMjAuMy00Ni40LTMuMS02NS4zIDkuNi0xMC41IDIzLjUtMTYuMSAzNy43LTE1IDIxIDEuNSAyMCAuMyAyMC43LTQ2LjEuOC01Mi40IDEuNi01My0yNC41LTUzLjIiIHN0eWxlPSJmaWxsOiMwMTc0MDAiLz48cGF0aCBkPSJNMjM0LjUgMzM2LjdoNDUuNmMyLjQgMCA0LjQtMS45IDQuNC00LjN2LTQ0LjdjMC0yLjQgMS45LTQuMyA0LjMtNC4zaDQ0LjhjMi40IDAgNC40LTIgNC40LTQuNHYtNDZjMC0yLjQtMi00LjMtNC40LTQuM2gtNDQuNGMtMi40IDAtNC40LTEuOS00LjQtNC4zdi00NC44YzAtMi40LTEuOS00LjQtNC4zLTQuNGgtNDUuN2MtMi40IDAtNC40IDEuOS00LjQgNC4zdjQ0LjhjMCAyLjQtMS45IDQuNC00LjMgNC40SDE4MWMtMi40IDAtNC40IDEuOS00LjQgNC4zdjQ2YzAgMi40IDIgNC40IDQuNCA0LjRoNDQuN2MyLjQgMCA0LjQgMS45IDQuNCA0LjN2NDQuOWMuMSAyLjQgMi4xIDQuMiA0LjQgNC4xIiBzdHlsZT0iZmlsbDojMWU5MDI1Ii8+PC9zdmc+",
+      "category": "tools",
+      "image": "",
+      "version": "5.38.0",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/",
+        "component": "app"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config",
+          "size": "small"
+        },
+        {
+          "name": "data",
+          "path": "/data",
+          "size": "small"
+        }
+      ],
+      "health": {
+        "http": "/health"
+      },
+      "quadlet": "",
+      "components": [
+        {
+          "name": "app",
+          "image": "docker.io/twinproduction/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415",
+          "after": [
+            "config"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nVolume={{ .Volumes.config }}:/config:z\nVolume={{ .Volumes.data }}:/data:Z\n"
+        },
+        {
+          "name": "config",
+          "image": "docker.io/library/busybox:1.38.0-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nRunInit=true\nHealthCmd=[\"test\",\"-f\",\"/config/config.yaml\"]\nHealthInterval=30s\nHealthStartupInterval=1s\nVolume={{ .Volumes.config }}:/config:z\nExec=sh -c \"test -f /config/config.yaml || { echo 'storage:'; echo '  type: sqlite'; echo '  path: /data/data.db'; echo 'endpoints:'; echo '  - name: Gatus'; echo '    group: This Service'; echo '    url: http://{{ .Name }}.local:8080/health'; echo '    interval: 1m'; echo '    conditions:'; echo '      - \u003e-'; echo '        [STATUS] == 200'; echo '      - \u003e-'; echo '        [BODY].status == UP'; } \u003e /config/config.yaml; exec sleep 2147483647\"\n"
+        }
+      ],
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/TwiN/gatus/blob/v5.38.0/.examples/docker-compose-sqlite-storage/compose.yaml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/gatus.svg"
+        }
+      },
+      "project": "https://github.com/TwiN/gatus",
+      "stars": 13273
     },
     {
       "id": "ghost",
@@ -1410,7 +1610,7 @@
         }
       },
       "project": "https://github.com/TryGhost/Ghost",
-      "stars": 55657
+      "stars": 56117
     },
     {
       "id": "gitea",
@@ -1453,7 +1653,48 @@
         }
       },
       "project": "https://github.com/go-gitea/gitea",
-      "stars": 58826
+      "stars": 59952
+    },
+    {
+      "id": "glance",
+      "name": "Glance",
+      "summary": "A start page of feeds and widgets, from news and RSS to weather, markets and your own sites, all on one screen.",
+      "description": "Glance is a fast, good-looking start page that gathers what you check\nevery day: RSS feeds, Hacker News and Reddit, YouTube channels, the\nweather, the calendar, stock markets, new releases on GitHub, and\nwhether your own sites are up. Pages, columns and widgets are laid out\nin one YAML file.\n\nIt starts with a simple page. Change it in glance.yml, in this\nService's config folder (Files, then Services); Glance shows the change\nas soon as the file is saved. Its page has no login.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPGcgaWQ9InN1cmZhY2UxIj4KPHBhdGggc3R5bGU9IiBzdHJva2U6bm9uZTtmaWxsLXJ1bGU6bm9uemVybztmaWxsOnJnYigzMi4xNTY4NjQlLDMyLjE1Njg2NCUsMzcuNjQ3MDYlKTtmaWxsLW9wYWNpdHk6MTsiIGQ9Ik0gMzIuNTkzNzUgMCBMIDIwNC40NDUzMTIgMCBDIDIyMi40NDUzMTIgMCAyMzcuMDM1MTU2IDE0LjU5Mzc1IDIzNy4wMzUxNTYgMzIuNTkzNzUgTCAyMzcuMDM1MTU2IDQ3OS40MDYyNSBDIDIzNy4wMzUxNTYgNDk3LjQwNjI1IDIyMi40NDUzMTIgNTEyIDIwNC40NDUzMTIgNTEyIEwgMzIuNTkzNzUgNTEyIEMgMTQuNTkzNzUgNTEyIDAgNDk3LjQwNjI1IDAgNDc5LjQwNjI1IEwgMCAzMi41OTM3NSBDIDAgMTQuNTkzNzUgMTQuNTkzNzUgMCAzMi41OTM3NSAwIFogTSAzMi41OTM3NSAwICIvPgo8cGF0aCBzdHlsZT0iIHN0cm9rZTpub25lO2ZpbGwtcnVsZTpldmVub2RkO2ZpbGw6cmdiKDg1LjA5ODA0JSw3Ni40NzA1OSUsNTQuOTAxOTYzJSk7ZmlsbC1vcGFjaXR5OjE7IiBkPSJNIDMwNy41NTQ2ODggMCBDIDI4OS41NTQ2ODggMCAyNzQuOTY0ODQ0IDE0LjU5Mzc1IDI3NC45NjQ4NDQgMzIuNTkzNzUgTCAyNzQuOTY0ODQ0IDIwNC40NDUzMTIgQyAyNzQuOTY0ODQ0IDIyMi40NDUzMTIgMjg5LjU1NDY4OCAyMzcuMDM1MTU2IDMwNy41NTQ2ODggMjM3LjAzNTE1NiBMIDQ3OS40MDYyNSAyMzcuMDM1MTU2IEMgNDk3LjQwNjI1IDIzNy4wMzUxNTYgNTEyIDIyMi40NDUzMTIgNTEyIDIwNC40NDUzMTIgTCA1MTIgMzIuNTkzNzUgQyA1MTIgMTQuNTkzNzUgNDk3LjQwNjI1IDAgNDc5LjQwNjI1IDAgWiBNIDM1OS4xMzI4MTIgNTIuMTQ4NDM4IEwgMzM4LjA1MDc4MSA3NC4zMzk4NDQgTCA0MDQuMDIzNDM4IDc0LjMzOTg0NCBDIDQwNy4zMjgxMjUgNzQuMzM5ODQ0IDQxMC40Njg3NSA3NC4yNTM5MDYgNDEzLjQ0NTMxMiA3NC4wODIwMzEgQyA0MTYuNDIxODc1IDczLjczODI4MSA0MTguNzM4MjgxIDczLjA1MDc4MSA0MjAuMzkwNjI1IDcyLjAxOTUzMSBMIDMzMS44NTE1NjIgMTYzLjg5MDYyNSBMIDM0Ny45NzI2NTYgMTgwLjE0ODQzOCBMIDQzNS4yNjk1MzEgODkuMDUwNzgxIEMgNDM0LjI3NzM0NCA5MC45NDUzMTIgNDMzLjUzNTE1NiA5My40Mzc1IDQzMy4wMzkwNjIgOTYuNTM1MTU2IEMgNDMyLjcwNzAzMSA5OS40NjA5MzggNDMyLjU0Mjk2OSAxMDIuMzg2NzE5IDQzMi41NDI5NjkgMTA1LjMwODU5NCBMIDQzMi41NDI5NjkgMTc2LjI3NzM0NCBMIDQ1NS4xMDkzNzUgMTUzLjA1MDc4MSBMIDQ1NS4xMDkzNzUgNTIuMTQ4NDM4IFogTSAzNTkuMTMyODEyIDUyLjE0ODQzOCAiLz4KPHBhdGggc3R5bGU9IiBzdHJva2U6bm9uZTtmaWxsLXJ1bGU6bm9uemVybztmaWxsOnJnYig1NC41MDk4MDclLDU0LjUwOTgwNyUsNjEuMTc2NDczJSk7ZmlsbC1vcGFjaXR5OjE7IiBkPSJNIDMwNy41NTQ2ODggMjc0Ljk2NDg0NCBMIDQ3OS40MDYyNSAyNzQuOTY0ODQ0IEMgNDk3LjQwNjI1IDI3NC45NjQ4NDQgNTEyIDI4OS41NTQ2ODggNTEyIDMwNy41NTQ2ODggTCA1MTIgNDc5LjQwNjI1IEMgNTEyIDQ5Ny40MDYyNSA0OTcuNDA2MjUgNTEyIDQ3OS40MDYyNSA1MTIgTCAzMDcuNTU0Njg4IDUxMiBDIDI4OS41NTQ2ODggNTEyIDI3NC45NjQ4NDQgNDk3LjQwNjI1IDI3NC45NjQ4NDQgNDc5LjQwNjI1IEwgMjc0Ljk2NDg0NCAzMDcuNTU0Njg4IEMgMjc0Ljk2NDg0NCAyODkuNTU0Njg4IDI4OS41NTQ2ODggMjc0Ljk2NDg0NCAzMDcuNTU0Njg4IDI3NC45NjQ4NDQgWiBNIDMwNy41NTQ2ODggMjc0Ljk2NDg0NCAiLz4KPC9nPgo8L3N2Zz4=",
+      "category": "tools",
+      "image": "docker.io/glanceapp/glance:v0.8.9@sha256:fc61df09f3fcd996df2a860687af6103556bcf88477c9b6a58b2754ef295a24a",
+      "version": "0.8.9",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/app/config",
+          "size": "small"
+        }
+      ],
+      "health": {
+        "http": "/api/healthz"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.config }}:/app/config:Z\nEntrypoint=/bin/sh\nExec=-c \"test -f /app/config/glance.yml || { echo 'pages:'; echo '  - name: Home'; echo '    columns:'; echo '      - size: small'; echo '        widgets:'; echo '          - type: calendar'; echo '            first-day-of-week: monday'; echo '          - type: rss'; echo '            limit: 10'; echo '            collapse-after: 3'; echo '            cache: 12h'; echo '            feeds:'; echo '              - url: https://selfh.st/rss/'; echo '                title: selfh.st'; echo '      - size: full'; echo '        widgets:'; echo '          - type: search'; echo '            search-engine: duckduckgo'; echo '          - type: group'; echo '            widgets:'; echo '              - type: hacker-news'; echo '              - type: lobsters'; echo '          - type: releases'; echo '            cache: 1d'; echo '            repositories:'; echo '              - glanceapp/glance'; } \u003e /app/config/glance.yml; exec /app/glance --config /app/config/glance.yml\"\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/glanceapp/glance/blob/v0.8.9/README.md#installation",
+        "licence": "AGPL-3.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/glance.svg"
+        }
+      },
+      "project": "https://github.com/glanceapp/glance",
+      "stars": 38884
     },
     {
       "id": "gluetun",
@@ -1549,7 +1790,7 @@
         }
       ],
       "project": "https://github.com/passteque/gluetun",
-      "stars": 15985
+      "stars": 16579
     },
     {
       "id": "gotify",
@@ -1597,7 +1838,7 @@
         }
       },
       "project": "https://github.com/gotify/server",
-      "stars": 16168
+      "stars": 16659
     },
     {
       "id": "grafana",
@@ -1637,7 +1878,7 @@
         }
       },
       "project": "https://github.com/grafana/grafana",
-      "stars": 77645
+      "stars": 78655
     },
     {
       "id": "grocy",
@@ -1697,7 +1938,7 @@
         }
       },
       "project": "https://github.com/grocy/grocy",
-      "stars": 9647
+      "stars": 9837
     },
     {
       "id": "healthchecks",
@@ -1765,7 +2006,7 @@
         }
       },
       "project": "https://github.com/healthchecks/healthchecks",
-      "stars": 10492
+      "stars": 10684
     },
     {
       "id": "hedgedoc",
@@ -1825,7 +2066,7 @@
         }
       },
       "project": "https://github.com/hedgedoc/hedgedoc",
-      "stars": 7502
+      "stars": 7642
     },
     {
       "id": "heimdall",
@@ -1885,7 +2126,7 @@
         }
       },
       "project": "https://github.com/linuxserver/Heimdall",
-      "stars": 9385
+      "stars": 9454
     },
     {
       "id": "homarr",
@@ -1935,7 +2176,7 @@
         }
       },
       "project": "https://github.com/homarr-labs/homarr",
-      "stars": 5278
+      "stars": 5651
     },
     {
       "id": "home-assistant",
@@ -1988,7 +2229,61 @@
         }
       ],
       "project": "https://github.com/home-assistant/core",
-      "stars": 91920
+      "stars": 93477
+    },
+    {
+      "id": "homebridge",
+      "name": "Homebridge",
+      "summary": "Adds smart-home devices that don't support HomeKit to Apple Home.",
+      "description": "Homebridge lets the Home app on your iPhone, iPad and Mac control devices\nthat Apple does not support: thousands of plugins, written by its\ncommunity, bridge Ring, Nest, Tuya, Shelly, Philips Hue, TP-Link and many\nmore brands to HomeKit. Install and set up plugins from its page, then\nadd Homebridge to Apple Home with the code it shows.\n\nMake an account on the first visit. It runs on the Node's own network,\nso its page is also open on your home network at the Node's address,\nport 8581.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyNTYiIHgyPSIyNTYiIHkxPSIyODAiIHkyPSI3OTIiIGdyYWRpZW50VHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAtMjgwKSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3R5bGU9InN0b3AtY29sb3I6IzU3Mjc3YyIvPjxzdG9wIG9mZnNldD0iMSIgc3R5bGU9InN0b3AtY29sb3I6IzQ5MWY1OSIvPjwvbGluZWFyR3JhZGllbnQ+PGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyNTYiIHN0eWxlPSJmaWxsOnVybCgjYSkiLz48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSIyNTYiIGN5PSI1MzYiIHI9IjI1NiIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSgwIC0yODApIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIwIiBzdHlsZT0ic3RvcC1jb2xvcjojMDAwO3N0b3Atb3BhY2l0eTowIi8+PHN0b3Agb2Zmc2V0PSIuODYiIHN0eWxlPSJzdG9wLWNvbG9yOiMwMDA7c3RvcC1vcGFjaXR5OjYuMDAwMDAwZS0wMiIvPjxzdG9wIG9mZnNldD0iMSIgc3R5bGU9InN0b3AtY29sb3I6IzAwMDtzdG9wLW9wYWNpdHk6LjEiLz48L3JhZGlhbEdyYWRpZW50PjxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBzdHlsZT0iZmlsbDp1cmwoI2IpIi8+PHBhdGggZD0iTTQzNC4zIDIyOS45aC0uM2wtMzIuMS0zMi4xYy0xLjItMS4yLTEuOC0yLjctMS44LTQuNHYtNzQuMmMwLTE1LjctMTIuNy0yOC40LTI4LjQtMjguNWgtMjAuMWMtMTUuNyAwLTI4LjQgMTIuNy0yOC41IDI4LjV2LjRsLTQ3LjUtNDZjLTExLjItMTAuNy0yOC45LTEwLjYtMzkuOS4zTDc0LjkgMjM0LjdjLTExLjEgMTEuMS0xMS4xIDI5LjEgMCA0MC4ybDE1LjMgMTUuMmMxMS4xIDExIDI4LjkgMTEuMSA0MC4xLjJsMTIzLjUtMTIxLjdjMi40LTIuNCA2LjMtMi40IDguOCAwbDEyMSAxMjFjMi40IDIuNCAyLjQgNi4zIDAgOC44bC0xNC45IDE0LjljLTIuNCAyLjQtNi4zIDIuNC04LjggMGwtODUtODIuM2MtMTEuMi0xMC44LTI5LTEwLjctNDAgLjNsLTgxLjUgODJjLTExLjEgMTEuMS0xMS4xIDI5LjEgMCA0MC4ybDE1LjEgMTUuMWMxMS4xIDExIDI5IDExLjEgNDAuMS4xbDQ0LTQzLjRjMi40LTIuNCA2LjMtMi40IDguOCAwbDQzLjcgNDNjMi40IDIuNCAyLjUgNi4zLjEgOC43bC0uMS4xLTQzLjMgNDMuNGMtLjIgMC0uMy0uMS0uNi0uMS05IDAtMTYuMiA3LjMtMTYuMiAxNi4zczcuMyAxNi4yIDE2LjMgMTYuMiAxNi4yLTcuMyAxNi4yLTE2LjN2LS4zbDQzLjUtNDMuNWMxMS4xLTExLjEgMTEuMS0yOS4xIDAtNDAuMmwtLjItLjItNDMuOC00Mi45Yy0xMS4xLTEwLjktMjguOS0xMC45LTQwIDBMMTkyLjkgMzUzYy0yLjQgMi40LTYuMyAyLjQtOC44IDBMMTY5IDMzNy45Yy0yLjQtMi40LTIuNC02LjMgMC04LjhsODEuNy04MmMyLjQtMi40IDYuMy0yLjUgOC44LS4xbDg1IDgyLjZjMTEuMiAxMC44IDI4LjkgMTAuNiAzOS45LS4zbDE0LjktMTQuOWMxMS4xLTExLjEgMTEuMS0yOS4xIDAtNDAuMkwyNzguMyAxNTNjLTExLjEtMTEtMjguOS0xMS4xLTQwLjEtLjJMMTE0LjcgMjc0LjVjLTIuNCAyLjQtNi4zIDIuNC04LjggMGwtMTUuMy0xNS4zYy0yLjQtMi40LTIuNC02LjMgMC04LjhMMjUxLjQgODkuN2MyLjQtMi40IDYuMy0yLjUgOC44LS4xbDg1LjIgODIuNHYtNTIuOWMwLTMuNCAyLjgtNi4yIDYuMi02LjJoMjAuMWMzLjQgMCA2LjIgMi44IDYuMiA2LjJ2NzQuM2MwIDcuNSAzIDE0LjggOC4zIDIwLjFsMzIgMzJjMCAuMi0uMS40LS4xLjYgMCA5IDcuMyAxNi4yIDE2LjIgMTYuMiA5IDAgMTYuMi03LjMgMTYuMi0xNi4yLjEtOS03LjItMTYuMi0xNi4yLTE2LjIiIHN0eWxlPSJmaWxsOiNmZmYiLz48L3N2Zz4=",
+      "category": "home",
+      "image": "docker.io/homebridge/homebridge:2026-12-22@sha256:3d3a8e879f5ac59800b666a779b24ce5f1fb7cf3a1b418175907a25aaf50bf62",
+      "version": "2026-12-22",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8581,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/homebridge"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork=host\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/homebridge:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Homebridge/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/homebridge.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "Network=host",
+          "why": "Apple Home finds Homebridge, and pairs with it, by its announcements on your home network (mDNS), which only reach a container on the Node's own network. Many plugins also find their devices the same way. Its page is then also open on your home network at the Node's address, port 8581."
+        }
+      ],
+      "project": "https://github.com/homebridge/homebridge",
+      "stars": 25598
     },
     {
       "id": "homepage",
@@ -2028,7 +2323,7 @@
         }
       },
       "project": "https://github.com/gethomepage/homepage",
-      "stars": 33487
+      "stars": 34346
     },
     {
       "id": "immich",
@@ -2122,7 +2417,7 @@
         }
       },
       "project": "https://github.com/immich-app/immich",
-      "stars": 118006
+      "stars": 124904
     },
     {
       "id": "it-tools",
@@ -2157,7 +2452,7 @@
         }
       },
       "project": "https://github.com/CorentinTh/it-tools",
-      "stars": 41100
+      "stars": 41644
     },
     {
       "id": "jellyfin",
@@ -2212,7 +2507,7 @@
         }
       },
       "project": "https://github.com/jellyfin/jellyfin",
-      "stars": 58948
+      "stars": 61171
     },
     {
       "id": "jellyseerr",
@@ -2260,7 +2555,7 @@
         }
       },
       "project": "https://github.com/fallenbagel/jellyseerr",
-      "stars": 13094
+      "stars": 13690
     },
     {
       "id": "jellystat",
@@ -2335,7 +2630,7 @@
         }
       },
       "project": "https://github.com/CyferShepard/Jellystat",
-      "stars": 2503
+      "stars": 2520
     },
     {
       "id": "joplin",
@@ -2400,7 +2695,7 @@
         }
       },
       "project": "https://github.com/laurent22/joplin",
-      "stars": 56997
+      "stars": 57898
     },
     {
       "id": "karakeep",
@@ -2487,7 +2782,7 @@
         }
       },
       "project": "https://github.com/karakeep-app/karakeep",
-      "stars": 30251
+      "stars": 31631
     },
     {
       "id": "kavita",
@@ -2540,7 +2835,7 @@
         }
       },
       "project": "https://github.com/Kareadita/Kavita",
-      "stars": 11998
+      "stars": 12433
     },
     {
       "id": "kitchenowl",
@@ -2588,7 +2883,7 @@
         }
       },
       "project": "https://github.com/TomBursch/kitchenowl",
-      "stars": 3797
+      "stars": 3971
     },
     {
       "id": "komga",
@@ -2641,7 +2936,7 @@
         }
       },
       "project": "https://github.com/gotson/komga",
-      "stars": 6812
+      "stars": 6974
     },
     {
       "id": "librespeed",
@@ -2701,7 +2996,7 @@
         }
       },
       "project": "https://github.com/librespeed/speedtest",
-      "stars": 15283
+      "stars": 15424
     },
     {
       "id": "lidarr",
@@ -2759,7 +3054,7 @@
         }
       },
       "project": "https://github.com/Lidarr/Lidarr",
-      "stars": 5798
+      "stars": 5932
     },
     {
       "id": "linkding",
@@ -2804,7 +3099,7 @@
         }
       },
       "project": "https://github.com/sissbruecker/linkding",
-      "stars": 11377
+      "stars": 11571
     },
     {
       "id": "linkwarden",
@@ -2902,7 +3197,7 @@
         }
       },
       "project": "https://github.com/linkwarden/linkwarden",
-      "stars": 20295
+      "stars": 20903
     },
     {
       "id": "lychee",
@@ -2967,7 +3262,7 @@
         }
       },
       "project": "https://github.com/LycheeOrg/Lychee",
-      "stars": 4326
+      "stars": 4351
     },
     {
       "id": "mealie",
@@ -3007,7 +3302,7 @@
         }
       },
       "project": "https://github.com/mealie-recipes/mealie",
-      "stars": 13781
+      "stars": 14343
     },
     {
       "id": "memos",
@@ -3055,7 +3350,7 @@
         }
       },
       "project": "https://github.com/usememos/memos",
-      "stars": 64237
+      "stars": 65406
     },
     {
       "id": "minecraft",
@@ -3122,7 +3417,84 @@
         }
       },
       "project": "https://github.com/itzg/docker-minecraft-server",
-      "stars": 14507
+      "stars": 14697
+    },
+    {
+      "id": "miniflux",
+      "name": "Miniflux",
+      "summary": "A minimalist reader for RSS and Atom feeds, fast and without distractions.",
+      "description": "Miniflux follows the feeds of the sites, blogs, podcasts and YouTube\nchannels you choose and shows what is new as a plain, quick list. It\ncan fetch the full article when a feed has only a summary, strips\ntrackers, and keeps your place across devices. Many mobile and desktop\nfeed apps can use it as their server through its Fever and Google\nReader APIs.\n\nSign in with the administrator name and password from this Service's\nsettings.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgNzguOSA1MTIgMzU0LjEiPjxwYXRoIGQ9Ik0xNjYuOCA5Ni4yYzE2LjYtOC44IDM1LjItMTMuMiA1NC0xMy4xIDM5LjkgMCA2NS4yIDE3LjMgNzYuMiA1MiAxMi42LTE0LjggMjcuNy0yNy4zIDQ0LjYtMzYuOSAxNy41LTEwLjEgMzctMTUuMSA1OC42LTE1LjEgMjkuOSAwIDUxLjMgOS4xIDY0LjEgMjcuNHMxOS4zIDQ1LjcgMTkuMiA4Mi4zdjIwNi42YzAgNS4yLjcgOC43IDIuMiAxMC41IDEuNCAxLjkgNC42IDMuNiA5LjQgNC45bDE2LjkgNS42VjQzM0g0MTEuN2MtOC43IDAtMTUtMy4zLTE4LjgtOS44LTMuOC02LjYtNS44LTE2LjQtNS44LTI5LjVWMTgwLjFjMC0yMS4xLTIuMy0zNi4xLTctNDVzLTEyLjUtMTMuMy0yMy40LTEzLjRjLTE3LjQgMC0zNS44IDEwLjMtNTUuNCAzMC45IDIuMSAxMy4zIDMgMjYuNyAyLjkgNDAuMXYyMDYuNmMwIDUuMi43IDguNyAyLjIgMTAuNXM0LjYgMy42IDkuNCA0LjlsMTYuOSA1LjZ2MTIuNkgyMzIuNGMtOC43IDAtMTUtMy4zLTE4LjgtOS44cy01LjgtMTYuNC01LjgtMjkuNVYxODAuMWMwLTIxLjEtMi4zLTM2LjEtNy00NXMtMTIuNC0xMy4zLTIzLjQtMTMuNGMtMTcgMC0zNC42IDkuNC01Mi41IDI4LjF2MjQ5LjRjMCA1LjIuNyA4LjggMi4yIDEwLjkgMS40IDIuMSA0LjQgMy45IDguOSA1LjNsMTYuNCA0Ljl2MTIuNkgwdi0xMi42bDE2LjktNS42YzQuOC0xLjQgOC0zIDkuNC00LjlzMi4yLTUuNCAyLjItMTAuNVYxMzMuN2MwLTUuMi0uNy04LjctMi4yLTEwLjUtMS40LTEuOS00LjYtMy41LTkuNC00LjlMMCAxMTIuN1YxMDBsMTE1LjctMjEuMWg4LjJ2NDkuMmMxMi41LTEyLjggMjctMjMuNiA0Mi45LTMxLjkiLz48L3N2Zz4=",
+      "category": "tools",
+      "image": "",
+      "version": "2.3.7",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/",
+        "component": "app"
+      },
+      "volumes": [
+        {
+          "name": "postgres",
+          "path": "/var/lib/postgresql"
+        }
+      ],
+      "settings": [
+        {
+          "key": "ADMIN_USERNAME",
+          "label": "Administrator name",
+          "type": "text",
+          "default": "admin"
+        },
+        {
+          "key": "ADMIN_PASSWORD",
+          "label": "Administrator password",
+          "type": "password",
+          "default": "generate"
+        },
+        {
+          "key": "DB_PASSWORD",
+          "label": "Database password",
+          "type": "password",
+          "default": "generate"
+        }
+      ],
+      "health": {
+        "http": "/healthcheck"
+      },
+      "quadlet": "",
+      "components": [
+        {
+          "name": "app",
+          "image": "docker.io/miniflux/miniflux:2.3.7@sha256:7dee4a95e5b8a954f95568d5ac9dac4571e7ff41a4432cbe9d59d5f8e4b0a58a",
+          "after": [
+            "db"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=\"DATABASE_URL=postgres://miniflux:{{ .Settings.DB_PASSWORD }}@db/miniflux?sslmode=disable\"\nEnvironment=RUN_MIGRATIONS=1\nEnvironment=CREATE_ADMIN=1\nEnvironment=\"ADMIN_USERNAME={{ .Settings.ADMIN_USERNAME }}\"\nEnvironment=\"ADMIN_PASSWORD={{ .Settings.ADMIN_PASSWORD }}\"\nEnvironment=\"BASE_URL=http://{{ .Name }}.local\"\n"
+        },
+        {
+          "name": "db",
+          "image": "docker.io/library/postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=[\"pg_isready\",\"-U\",\"miniflux\"]\nHealthInterval=10s\nHealthStartPeriod=30s\nEnvironment=POSTGRES_DB=miniflux\nEnvironment=\"POSTGRES_PASSWORD={{ .Settings.DB_PASSWORD }}\"\nEnvironment=POSTGRES_USER=miniflux\nVolume={{ .Volumes.postgres }}:/var/lib/postgresql:Z\n"
+        }
+      ],
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/miniflux/v2/blob/2.3.7/contrib/docker-compose/basic.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/miniflux.svg"
+        }
+      },
+      "project": "https://github.com/miniflux/v2",
+      "stars": 10100
     },
     {
       "id": "monica",
@@ -3197,7 +3569,7 @@
         }
       },
       "project": "https://github.com/monicahq/monica",
-      "stars": 25585
+      "stars": 26181
     },
     {
       "id": "mosquitto",
@@ -3241,7 +3613,7 @@
         }
       },
       "project": "https://github.com/eclipse-mosquitto/mosquitto",
-      "stars": 11324
+      "stars": 11620
     },
     {
       "id": "n8n",
@@ -3289,7 +3661,7 @@
         }
       },
       "project": "https://github.com/n8n-io/n8n",
-      "stars": 209381
+      "stars": 216112
     },
     {
       "id": "navidrome",
@@ -3339,7 +3711,7 @@
         }
       },
       "project": "https://github.com/navidrome/navidrome",
-      "stars": 24492
+      "stars": 25685
     },
     {
       "id": "nextcloud",
@@ -3376,7 +3748,7 @@
         }
       },
       "project": "https://github.com/nextcloud/server",
-      "stars": 37398
+      "stars": 38118
     },
     {
       "id": "nocodb",
@@ -3468,7 +3840,7 @@
         }
       },
       "project": "https://github.com/nocodb/nocodb",
-      "stars": 65407
+      "stars": 65868
     },
     {
       "id": "node-red",
@@ -3508,7 +3880,7 @@
         }
       },
       "project": "https://github.com/node-red/node-red",
-      "stars": 23806
+      "stars": 24060
     },
     {
       "id": "ntfy",
@@ -3560,7 +3932,7 @@
         }
       },
       "project": "https://github.com/binwiederhier/ntfy",
-      "stars": 35245
+      "stars": 36479
     },
     {
       "id": "ollama",
@@ -3600,7 +3972,7 @@
         }
       },
       "project": "https://github.com/ollama/ollama",
-      "stars": 185710
+      "stars": 192019
     },
     {
       "id": "open-webui",
@@ -3648,7 +4020,7 @@
         }
       },
       "project": "https://github.com/open-webui/open-webui",
-      "stars": 157581
+      "stars": 162581
     },
     {
       "id": "overseerr",
@@ -3708,7 +4080,7 @@
         }
       },
       "project": "https://github.com/sct/overseerr",
-      "stars": 4963
+      "stars": 4940
     },
     {
       "id": "pairdrop",
@@ -3768,7 +4140,7 @@
         }
       },
       "project": "https://github.com/schlagmichdoch/PairDrop",
-      "stars": 11740
+      "stars": 12139
     },
     {
       "id": "paperless-ngx",
@@ -3891,7 +4263,7 @@
         }
       },
       "project": "https://github.com/paperless-ngx/paperless-ngx",
-      "stars": 47600
+      "stars": 50151
     },
     {
       "id": "photoprism",
@@ -3950,7 +4322,7 @@
         }
       },
       "project": "https://github.com/photoprism/photoprism",
-      "stars": 40395
+      "stars": 40604
     },
     {
       "id": "pihole",
@@ -4013,7 +4385,7 @@
         }
       ],
       "project": "https://github.com/pi-hole/pi-hole",
-      "stars": 61642
+      "stars": 63189
     },
     {
       "id": "pinchflat",
@@ -4079,7 +4451,7 @@
         }
       },
       "project": "https://github.com/kieraneglin/pinchflat",
-      "stars": 5439
+      "stars": 5522
     },
     {
       "id": "planka",
@@ -4196,7 +4568,7 @@
         }
       },
       "project": "https://github.com/plankanban/planka",
-      "stars": 12665
+      "stars": 12771
     },
     {
       "id": "plex",
@@ -4328,7 +4700,7 @@
         }
       },
       "project": "https://github.com/PrivateBin/PrivateBin",
-      "stars": 8726
+      "stars": 8825
     },
     {
       "id": "prowlarr",
@@ -4376,7 +4748,7 @@
         }
       },
       "project": "https://github.com/Prowlarr/Prowlarr",
-      "stars": 7488
+      "stars": 7853
     },
     {
       "id": "qbittorrent",
@@ -4441,7 +4813,7 @@
         }
       },
       "project": "https://github.com/qbittorrent/qBittorrent",
-      "stars": 41314
+      "stars": 43306
     },
     {
       "id": "radarr",
@@ -4511,7 +4883,7 @@
         }
       },
       "project": "https://github.com/Radarr/Radarr",
-      "stars": 14702
+      "stars": 15108
     },
     {
       "id": "readeck",
@@ -4608,7 +4980,143 @@
         }
       },
       "project": "https://github.com/sabnzbd/sabnzbd",
-      "stars": 3161
+      "stars": 3258
+    },
+    {
+      "id": "searxng",
+      "name": "SearXNG",
+      "summary": "A private search engine that asks Google, Bing, DuckDuckGo and many others for you, without tracking or ads.",
+      "description": "SearXNG sends your searches to dozens of search engines at once and\nshows their results together, without ads. The engines see the Node\nask, not you: SearXNG keeps no record of what you search, sends no\ncookies of yours, and can open result images through itself. It\nsearches the web, images, videos, news, maps, music, science and more,\nwith the engines and preferences you choose.\n\nSet it as your browser's search engine from its page. It has no\naccounts; its preferences are kept in your browser.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCAyNjUgMjY1Ij48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtNDAuOTIxIC0xNy40MTcpIj48Y2lyY2xlIGN4PSIxNDIuMiIgY3k9IjEyMi45IiByPSI4NSIgc3R5bGU9ImZpbGw6bm9uZTtzdHJva2U6IzMwNTBmZjtzdHJva2Utd2lkdGg6MjguMzQ2NTtzdHJva2UtbWl0ZXJsaW1pdDoxMS4zMzg2Ii8+PHBhdGggZD0iTTExOC40IDc3LjZjMTkuOC0xMC4yIDQ0LTYuNCA1OS43IDkuNHMxOS4zIDQwIDguOSA1OS43IiBzdHlsZT0iZmlsbDpub25lO3N0cm9rZTojMzA1MGZmO3N0cm9rZS13aWR0aDoxNC4xNzMyO3N0cm9rZS1taXRlcmxpbWl0OjExLjMzODYiLz48cGF0aCBkPSJtMTg0LjIgMjAyIDM3LTM4LjYgODEuOCA3OC4zLTM3IDM4LjZ6IiBzdHlsZT0iZmlsbDojMzA1MGZmIi8+PC9nPjwvc3ZnPg==",
+      "category": "tools",
+      "image": "",
+      "version": "2026.12.29-66aa12c6f",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/",
+        "component": "app"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/etc/searxng",
+          "size": "small"
+        },
+        {
+          "name": "cache",
+          "path": "/var/cache/searxng",
+          "scratch": "cache"
+        },
+        {
+          "name": "valkey",
+          "path": "/data",
+          "scratch": "cache"
+        }
+      ],
+      "settings": [
+        {
+          "key": "SEARXNG_SECRET",
+          "label": "Secret key",
+          "type": "password",
+          "default": "generate"
+        }
+      ],
+      "health": {
+        "http": "/healthz"
+      },
+      "quadlet": "",
+      "components": [
+        {
+          "name": "app",
+          "image": "docker.io/searxng/searxng:2026.12.29-66aa12c6f@sha256:98cd9865379b7e9140baffe5f2f6682a707ace5360c1f8dc4b47ae94f3790fa8",
+          "after": [
+            "valkey"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=\"SEARXNG_SECRET={{ .Settings.SEARXNG_SECRET }}\"\nEnvironment=\"SEARXNG_BASE_URL=http://{{ .Name }}.local/\"\nEnvironment=SEARXNG_VALKEY_URL=valkey://valkey:6379/0\nVolume={{ .Volumes.config }}:/etc/searxng:Z\nVolume={{ .Volumes.cache }}:/var/cache/searxng:Z\n"
+        },
+        {
+          "name": "valkey",
+          "image": "docker.io/valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nExec='valkey-server' '--save' '300' '1' '--save' '60' '1000' '--loglevel' 'warning'\nHealthCmd=[\"valkey-cli\",\"ping\"]\nHealthInterval=5s\nHealthTimeout=3s\nHealthRetries=10\nHealthStartupInterval=1s\nVolume={{ .Volumes.valkey }}:/data:Z\n"
+        }
+      ],
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/searxng/searxng/blob/66aa12c6f5fa1a76d4be1918c6c1cd296f18a749/container/docker-compose.yml",
+        "licence": "AGPL-3.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/searxng.svg"
+        }
+      },
+      "project": "https://github.com/searxng/searxng",
+      "stars": 41004
+    },
+    {
+      "id": "smokeping",
+      "name": "SmokePing",
+      "summary": "Graphs the latency and packet loss to the hosts you choose, around the clock, so a flaky connection shows itself.",
+      "description": "SmokePing pings a list of hosts every few minutes and keeps the results\nfor months, drawn as its well-known \"smoke\" graphs: the median latency,\nhow much it varied, and the packets lost. Use it to see when your\ninternet connection, your Wi-Fi or a device at home misbehaves, and to\nshow your provider.\n\nIt starts with a list of well-known sites. Change it in the Targets file\nof this Service's config folder (Files, then Services), then restart\nthe Service. Its page has no login.\n",
+      "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAMAAACwUBm+AAADAFBMVEVHcExLS0tLS0tMTExLS0tMTExMTExLS0tMTExLS0tLS0tLS0tOTk5MTExLS0sAAABNTU1MTExKSkpLS0tVVVVMTExLS0tMTExLS0tLS0tMTExMTExNTU1MTExLS0tLS0tOTk5QUFBRUVFSUlJPT09WVlZZWVldXV1eXl5aWlpXV1dTU1NlZWVsbGxubm5wcHBvb29nZ2dgYGBUVFRpaWlzc3N8fHyDg4OHh4d+fn51dXViYmJNTU1oaGiBgYGPj4+ZmZmhoaGcnJyRkZGFhYV4eHhqampxcXGjo6O1tbXBwcG3t7eoqKiWlpZmZmaKioqioqK5ubnQ0NDf39/U1NS/v7+QkJBbW1uUlJSwsLDMzMzp6en5+fnr6+vT09OCgoKXl5e0tLTx8fH////09PTa2tq7u7udnZ1tbW1YWFhVVVVkZGRfX19hYWFcXFx0dHR6enp9fX17e3t3d3d2dnZycnJ5eXl/f3+GhoaOjo6JiYmIiIiNjY2goKCMjIyqqqqtra2srKympqalpaWrq6uzs7PJycnNzc3FxcWnp6fExMS+vr6Tk5Pd3d3q6urw8O/t7e3k5OTX19fi4uLm5ubGxsb+/v7Y2Njy8vL9/f339/f8/Pz19fX7+/upZyfvewf/fwDjeA6JXTO/cyeOe2n9fgHedQ2beVjneArTdxyhZCdtZFvRchWxaSJOTUtnVEBwVj1dUUWTioGzmYCghm2Ic16lmIuXgWzLfjLHeCmwbzB5b2bCfTj4gQv4ix/7sGb+7+C3ax6ZYi2IbFHQhjzhlEjuoVX/xIrtsHXWdBKUYC77yJXylzyjajJdVU2AWzaQYC/wfw/5fQP/hAn1fATKcBaUbkj/njz/jyDbdQ/8lC3AbRvErZash2LdyrbYv6Z8XT/tjjDyfAbp1L3mgh79hQ6+k2f54crvv4/z28LjhCXLcx3hpGaPZ0DOlVzreQi3oIrbfB2DZkmFXzmBdWl3YEq8bB1hUkNxWkR2WDpXT0dsVT/FbhhzVzt8WjdLS0uZx60/AAABAHRSTlMAG1R/pczi8v8zjNcOdO4BYOojxAa3hmHcOpAdVq3l+f////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+A6fJkowAAGHZJREFUeAHs0NVh7TAARME1r0kKM/XfZOAyw8+D6EwJo32yvCiruvGv1dRVWeSZztJ2vRPRd61ONIy9k9KPwyktRXByQnGsJl5cOkmXF1EHXF07WddX2isPTljItVvsnLguaoeb0skrb3a83Bq+3ZqJpfGtjFp3Z0zcaU1uzORacRWMmXClhXhtLFxHzV0YK+41M1waKy4HTRXGmkITQzDWhEE/RmPDqG+xNzY8REmPxpZHSU/GlidJvbGll56NHZ6VGzu86M7Y4U6vxg6vqowdKr0ZO9RqjB2CjF3eZewkgxhiiCGGGGKIIYYYYogBMcQQQwwxxBBDDDHEEANiiCGGGGKIIYYYYoghBsQQQwwxxBBDDDHEEEMMiCGGGGKIIYYYYoghhhhiQAwxxBBDDDHEEEPMX/bxxR5dJbgOglEA3gqUWGlSgVT566UZd3d3d1v8DTO54y5vnDf0kC84RqJgQ8PcxyCmZTsqdpwmsIa5d7Ec10umUqm0l2FxHsloGEKZn83lC4VCvljyRJyAhlFB3C6XKtVavV5vNFuyzUxDw6gYVASVZkdnV1dXd09vvuRaWMOoGFaf7B8YHBoeHh4Z7RnLtcc1TARTzk1MTk3PzMzMznXW5r17GA1TXFgcWVpeXl5ZXVvPb2gYDaNhNIyG0TAaRsP8OBpGwwAAQgDwlSsBvbofXpl/NXeVfwzzynd9GgbhBKebVphNanISQ/CJPky2aBhO0NP5GDfv5989Hu7bjBox/AkMGPcldIvH0NdgAHM67gi3L6Piboudccrxk/fFCN+6DSdGNIe55Yht191m45TA/VYg5jgTrpq36ds0OBFW7m67qrHPFY5qhC/BIBy9KXrVK0HEtGx2X7KzZ3ECn4fBPM76vGBfHuQOi7mjg+P9wBfjj2UMQsfZtoqwrWiB0J1MMnssZSloh7vh/1Y+LvxUSR7Ik1PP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",
+      "category": "network",
+      "image": "docker.io/linuxserver/smokeping:2.9.0@sha256:c5f23a8d4ae609b02180a25d6b76f5667064f084ffdabb6aa98c06fd66d811a0",
+      "version": "2.9.0",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 80,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config",
+          "size": "small"
+        },
+        {
+          "name": "data",
+          "path": "/data",
+          "size": "small"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nAddCapability=NET_RAW\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.data }}:/data:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Smokeping/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/png/smokeping.png"
+        }
+      },
+      "grants": [
+        {
+          "option": "AddCapability=NET_RAW",
+          "why": "Sends the pings it measures with. Its ping program (fping) needs raw network sockets, which Podman leaves out of a container unless it is allowed; without it no measurement runs."
+        }
+      ],
+      "project": "https://github.com/oetiker/SmokePing",
+      "stars": 2011
     },
     {
       "id": "sonarr",
@@ -4678,7 +5186,7 @@
         }
       },
       "project": "https://github.com/Sonarr/Sonarr",
-      "stars": 17533
+      "stars": 18311
     },
     {
       "id": "speedtest-tracker",
@@ -4744,7 +5252,7 @@
         }
       },
       "project": "https://github.com/alexjustesen/speedtest-tracker",
-      "stars": 6053
+      "stars": 6171
     },
     {
       "id": "stash",
@@ -4816,7 +5324,7 @@
         }
       },
       "project": "https://github.com/stashapp/stash",
-      "stars": 13362
+      "stars": 13689
     },
     {
       "id": "stirling-pdf",
@@ -4868,7 +5376,7 @@
         }
       },
       "project": "https://github.com/Stirling-Tools/Stirling-PDF",
-      "stars": 95608
+      "stars": 100373
     },
     {
       "id": "syncthing",
@@ -4936,7 +5444,7 @@
         }
       },
       "project": "https://github.com/syncthing/syncthing",
-      "stars": 90019
+      "stars": 92372
     },
     {
       "id": "t3-code",
@@ -5033,7 +5541,7 @@
         }
       ],
       "project": "https://github.com/pingdotgg/t3code",
-      "stars": 49229
+      "stars": 118859
     },
     {
       "id": "tandoor",
@@ -5112,7 +5620,7 @@
         }
       },
       "project": "https://github.com/TandoorRecipes/recipes",
-      "stars": 8711
+      "stars": 8808
     },
     {
       "id": "tautulli",
@@ -5160,7 +5668,7 @@
         }
       },
       "project": "https://github.com/Tautulli/Tautulli",
-      "stars": 6626
+      "stars": 6671
     },
     {
       "id": "transmission",
@@ -5228,7 +5736,7 @@
         }
       },
       "project": "https://github.com/transmission/transmission",
-      "stars": 15372
+      "stars": 15648
     },
     {
       "id": "trilium",
@@ -5268,7 +5776,7 @@
         }
       },
       "project": "https://github.com/TriliumNext/Trilium",
-      "stars": 38672
+      "stars": 39784
     },
     {
       "id": "umami",
@@ -5339,7 +5847,7 @@
         }
       },
       "project": "https://github.com/umami-software/umami",
-      "stars": 39880
+      "stars": 41155
     },
     {
       "id": "uptime-kuma",
@@ -5376,7 +5884,7 @@
         }
       },
       "project": "https://github.com/louislam/uptime-kuma",
-      "stars": 93195
+      "stars": 96123
     },
     {
       "id": "vaultwarden",
@@ -5413,7 +5921,7 @@
         }
       },
       "project": "https://github.com/dani-garcia/vaultwarden",
-      "stars": 70132
+      "stars": 73606
     },
     {
       "id": "vikunja",
@@ -5488,7 +5996,7 @@
         }
       },
       "project": "https://github.com/go-vikunja/vikunja",
-      "stars": 5942
+      "stars": 6517
     },
     {
       "id": "wallabag",
@@ -5532,7 +6040,7 @@
         }
       },
       "project": "https://github.com/wallabag/wallabag",
-      "stars": 13040
+      "stars": 13124
     },
     {
       "id": "wallos",
@@ -5584,7 +6092,105 @@
         }
       },
       "project": "https://github.com/ellite/Wallos",
-      "stars": 8780
+      "stars": 9075
+    },
+    {
+      "id": "web-check",
+      "name": "Web Check",
+      "summary": "Everything public about a website in one report, from its DNS and certificate to its headers and open ports.",
+      "description": "Web Check looks a website up from the outside and puts what anyone can\nlearn about it on one page: its addresses and DNS records, TLS\ncertificate, HTTP headers and cookies, security settings, open ports,\nredirects, the server's location, what it is built with, and more.\nUse it to check your own sites, or ones you are unsure of.\n\nA few checks need keys for outside services (Google, Shodan and others);\nwithout them those checks are skipped and the rest still run. It keeps\nnothing and has no accounts.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzOC44NDQiIGhlaWdodD0iMzcuOTI2IiBmaWxsPSJub25lIiBzdHlsZT0ibWF4LWhlaWdodDo1MDBweCIgdmlld0JveD0iOC40MjQgMTUuNjg2IDM4Ljg0NCAzNy45MjYiPjxwYXRoIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjIuOCIgZD0iTTQzLjMgMzAuMXYtOS44YTEuNCAxLjQgMCAwIDAtMS40LTEuNGgtMjhhMS40IDEuNCAwIDAgMC0xLjQgMS40djkuOGMwIDE2LjggMTUuNCAyMSAxNS40IDIxczE1LjQtNC4yIDE1LjQtMjEiLz48cGF0aCBmaWxsPSIjZmZmIiBzdHJva2U9IiNENkZCNDEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyLjgiIGQ9Im0yMC45IDM0LjMgNC4yIDQuMiA5LjgtOS44Ii8+PHBhdGggZmlsbD0iIzAwMCIgZD0ibTYwLjA3IDQ1LjUtNC4yOS0yMS44N2g1LjgybDIuMTYgMTQuMTkuMzYgMi40NmguMjRsMy4zLTE2LjY1aDYuMTJsMy4zIDE2LjY1aC4yN2wuMjctMi4wNyAyLjE2LTE0LjU4aDUuODVMODEuNCA0NS41aC03LjY4bC0yLjU1LTEyLjQ1LS4zMy0xLjgzaC0uMjFsLS4zMyAxLjgzLTIuNTggMTIuNDV6bTM0LjM1LjNxLTIuNzYgMC00LjU5LTEuMDUtMS44LTEuMDUtMi43My0yLjkxLS45LTEuODktLjktNC4zOHYtLjMzcTAtMi42MS45OS00LjQ0dDIuNzMtMi43OXExLjc3LS45NiA0LjA1LS45NiAyLjU1IDAgNC4zMi45NiAxLjguOTMgMi43MyAyLjY0dC45MyAzLjk2djIuMjJIOTEuNTd2Ljc1cTAgMS4wNS43NSAxLjcxLjc1LjYzIDEuOTIuNjMgMS4wNSAwIDEuNzEtLjQyLjY2LS40NS43OC0xLjE3aDUuMDRxLS4wOSAxLjY4LTEuMDUgMi45NC0uOTYgMS4yMy0yLjU4IDEuOTUtMS42Mi42OS0zLjcyLjY5bS0yLjg1LTEwLjQ0di4xNWg1LjE2di0uMTVxMC0xLjI5LS43Mi0xLjg5LS42OS0uNjMtMS44Ni0uNjMtMS4xNCAwLTEuODYuNjYtLjcyLjYzLS43MiAxLjg2bTIzLjMwOSAxMC40NHEtMS41MyAwLTIuNzktLjY2LTEuMjMtLjY2LTEuODMtMS44NmgtLjI0bC0uMyAyLjIyaC01LjAxVjIzLjYzaDUuMzF2Ny44NmguMjRxLjYtMS4yIDEuODMtMS44NiAxLjI2LS42OSAyLjc5LS42OSAyLjIyIDAgMy41NyAxLjAyIDEuMzUuOTkgMS45OCAyLjc5dC42MyA0LjIzdi43OHEwIDQuMjktMS42OCA2LjE4LTEuNjggMS44Ni00LjUgMS44Nm0tMi4xNi00LjI5cTEuMjkgMCAxLjk4LS43Mi43Mi0uNzUuNzItMi4wN3YtMi42N3EwLTEuMzItLjcyLTIuMDctLjY5LS43NS0xLjk4LS43NS0xLjIzIDAtMS45NS43NS0uNzIuNzItLjcyIDIuMDd2Mi42NHEwIDEuMzguNzIgMi4xdDEuOTUuNzIiLz48cGF0aCBmaWxsPSIjRDZGQjQxIiBkPSJNMTMzLjc3IDQ1LjhxLTMuMjQgMC01LjUyLTEuMTctMi4yOC0xLjItMy41MS0zLjM2LTEuMi0yLjE2LTEuMi01LjA0di0uMjdxMC0zLjg3IDEuMzUtNi42OSAxLjM1LTIuODUgMy45My00LjM4IDIuNTgtMS41NiA2LjIxLTEuNTYgMi45NCAwIDUuMTYgMS4wMiAyLjIyLjk5IDMuNDggMi43OXQxLjM1IDQuMjNoLTUuODVxLS4xOC0xLjQ0LTEuMzgtMi4zMS0xLjE3LS44Ny0yLjk3LS44Ny0yLjEzIDAtMy4zOS45OS0xLjI2Ljk2LTEuNjIgMy4wM2wtLjU3IDMuMTVxLS40NSAyLjYxLjgxIDQuMTEgMS4yNiAxLjQ3IDMuNzIgMS40NyAxLjgzIDAgMi45NC0uNzVhMy42MyAzLjYzIDAgMCAwIDEuNS0yLjFIMTQ0cS0uNDUgMi40Ni0xLjg2IDQuMi0xLjQxIDEuNzEtMy41NyAyLjYxdC00LjguOW0xMS44NjMtLjMgMy44Ny0yMS44N2g1LjM3bC0xLjMyIDcuNTZoLjMzcS42OS0xLjA1IDEuODktMS42MiAxLjIzLS42IDIuNjEtLjYgMi44NSAwIDQuMjMgMS45NSAxLjQxIDEuOTIuNzggNS40NmwtMS42MiA5LjEyaC01LjRsMS41OS05LjAzcS4zLTEuNTktLjMtMi40M3QtMS45OC0uODRxLTEuMjYgMC0yLjAxLjgxLS43NS43OC0uOTkgMi4wN2wtMS42MiA5LjQyem0yNy45NjYuM3EtMy41NyAwLTUuNjQtMS45OC0yLjA0LTEuOTgtMi4wNC01LjQ5di0uMjRxMC0yLjc2Ljk5LTQuOC45OS0yLjA3IDIuOTEtMy4xOCAxLjkyLTEuMTQgNC42Mi0xLjE0IDIuNjEgMCA0LjQxIDEuMDUgMS44MyAxLjAyIDIuNjQgMi45MS44NCAxLjg2LjQ4IDQuMzhsLS4yMSAxLjQxaC0xMC43MXEwIC4wOS0uMDMuMjF2LjIxcS0uMTggMS4yLjYgMS45NS43OC43MiAyLjEzLjcyIDEuMDIgMCAxLjcxLS4zOS43Mi0uMzkuOTYtMS4xNGg1LjA3cS0uNDIgMi41NS0yLjQ5IDQuMDUtMi4wNyAxLjQ3LTUuNCAxLjQ3bS0xLjkyLTEwLjU5LS4wNi4zaDUuMzdxLjA5LTEuMzItLjYtMS45OC0uNjYtLjY5LTEuOTUtLjY5dC0xLjk1LjY5cS0uNjYuNjYtLjgxIDEuNjhtMTkuODE5IDEwLjU5cS0zLjYgMC01LjY0LTEuOTgtMi4wMS0xLjk4LTIuMDEtNS4yNXYtLjI0cTAtMi44NS45OS00Ljk1IDEuMDItMi4xIDIuOTEtMy4yNCAxLjkyLTEuMTcgNC42Mi0xLjE3IDMuNDIgMCA1LjQ5IDEuNzQgMi4xIDEuNzQgMi4xOSA0LjcxaC01LjEzcS0uMDYtMS4xMS0uNzgtMS42Mi0uNjktLjUxLTEuNzctLjUxLTEuMjYgMC0xLjk1LjY2LS42OS42My0uODcgMS44bC0uMzkgMi40cS0uMjcgMS41OS40MiAyLjQ2dDIuMS44N3ExLjA1IDAgMS43NC0uNTR0LjktMS40NGg1LjE2cS0uMTIgMS44OS0xLjE3IDMuMy0xLjAyIDEuNDEtMi43NiAyLjIyLTEuNzQuNzgtNC4wNS43OG05LjU5NC0uMyAzLjg0LTIxLjg3aDUuNGwtMi4xIDExLjc5IDYuMzktNi4xNWg2LjZsLTcuMTcgNi40MiA0LjM1IDkuODFoLTUuODVsLTIuNy02LjU0LTIuNjQgMi4zMS0uNzUgNC4yM3oiLz48L3N2Zz4=",
+      "category": "network",
+      "image": "docker.io/lissy93/web-check:2.4.12@sha256:8c9696c079661baa5bcd20b7594012779102b6ec8cdfed956fd159d58597345a",
+      "version": "2.4.12",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 3000,
+        "path": "/"
+      },
+      "volumes": null,
+      "health": {
+        "http": "/healthz"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nEnvironment=TRUST_PROXY=1\nNetwork={{ .Network }}\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/Lissy93/web-check/blob/2.4.12/docker-compose.yml",
+        "licence": "MIT",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/web-check.svg"
+        }
+      },
+      "project": "https://github.com/Lissy93/web-check",
+      "stars": 35983
+    },
+    {
+      "id": "wg-easy",
+      "name": "wg-easy",
+      "summary": "Your own WireGuard VPN, to reach your home network from anywhere, with a page to add devices by QR code.",
+      "description": "wg-easy runs a WireGuard VPN server on the Node and gives it a simple\npage: add a phone or laptop, scan its QR code with the WireGuard app (or\ndownload its file), and that device can reach your home network, and\nbrowse through your home's connection, from anywhere. The page shows\nwho is connected and how much each has sent, and can turn a device off\nor set when it expires.\n\nThe first visit makes the administrator and asks for the address\ndevices connect to: your home's public address, or a domain pointed at\nit. Keep the port at 51820. For devices away from home to reach it,\nturn on \"Reachable from the internet\" for this Service, and the Node\nasks your router to forward UDP port 51820; if your router does not\nallow that, forward the port to the Node yourself.\n",
+      "icon": "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgdmVyc2lvbj0iMS4xIgogICB2aWV3Qm94PSIwIDAgMzAwLjAwMzc4IDI5OS45OTk5OSIKICAgaWQ9InN2ZzM5IgogICB3aWR0aD0iMzAwLjAwMzc4IgogICBoZWlnaHQ9IjMwMCIKICAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogICB4bWxuczpzdmc9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZGVmcwogICAgIGlkPSJkZWZzMSI+CiAgICA8c3R5bGUKICAgICAgIGlkPSJzdHlsZTEiPi5he2ZpbGw6Izg4MTcxYTt9LmJ7ZmlsbDojMjMxZjIwO308L3N0eWxlPgogIDwvZGVmcz4KICA8dGl0bGUKICAgICBpZD0idGl0bGUxIj53aXJlZ3VhcmQ8L3RpdGxlPgogIDxwYXRoCiAgICAgZD0ibSAyOTkuNzQ1MjYsMTQ1LjU2IGMgMCwwIDYuOTM5NiwtMTQ1LjU2IC0xNTMuMDQsLTE0NS41NiBDIDUuMjI1MjYwMiwwIDAuODA1MjYwMjIsMTM5LjYzIDAuODA1MjYwMjIsMTM5LjYzIGMgMCwwIC0yMC44MTEwMDAyMiwxNjAuMzcgMTQ5LjE1OTk5OTc4LDE2MC4zNyAxNjMuMDIsMCAxNDkuNzgsLTE1NC40NCAxNDkuNzgsLTE1NC40NCB6IgogICAgIGlkPSJwYXRoMzciCiAgICAgc3R5bGU9ImZpbGw6Izg4MTcxYTtmaWxsLW9wYWNpdHk6MSIgLz4KICA8cGF0aAogICAgIGlkPSJwYXRoMSIKICAgICBzdHlsZT0iZmlsbDojZmZmZmZmO2ZpbGwtb3BhY2l0eToxIgogICAgIGQ9Im0gMTAxLjk0NTI2LDk0LjY5NyBjIDMwLjAxNywtMTguMzY0IDY4LjM2NiwtNy4xNDAxIDgyLjczNSwyMC40NzYgMi43MjMzLDUuMjMzOCAzLjA2OTQsMTMuMjkxIDEuMzQ0NywxOC43ODIgLTUuOTU0NiwxOC45NTYgLTIwLjAxNCwyOS41ODcgLTM5LjMxMiwzNC4xMDMgNS42ODkyLC00Ljg3MDcgMTAuMjE4LC0xMC4zOTQgMTEuNjU5LC0xOC4wMjUgYSAyNi40MDIsMjYuNDAyIDAgMCAwIC00LjU0MjUsLTIwLjk1NiAyNi43NiwyNi43NiAwIDAgMCAtMzAuODExLC05LjM4OTIgYyAtMTEuODgxLDQuNTExMSAtMTguMzg5LDE1LjM1NCAtMTcuMjE2LDI4LjY4MyAxLjA4OTgsMTIuMzgxIDEwLjQ4NCwyMC40MDUgMjguMDYxLDIzLjQ1MyAtMi42MjcsMS4zOTA0IC00LjY1MDMsMi40MTQ0IC02LjYyOTksMy41MTcyIGEgNjMuOTE4LDYzLjkxOCAwIDAgMCAtMjAuNTQ0LDE3Ljg2OCBjIC0xLjc4MzksMi40MDg0IC0zLjAxMDQsMi42MDI0IC01LjcyNywwLjk0MTE2IC0zNS4zMzgsLTIxLjYxIC0zNy42MDksLTc1Ljg0NCAwLjk4MjI2LC05OS40NTMgeiBtIC0yNi40NDksMTMzLjUzIGMgLTUuNjc2OSwxLjQ0MSAtMTEuMTc4LDMuNTc0MiAtMTYuOTgxLDUuNDc3NSAyLjgzODUsLTE5LjE1MSAyNS4yNjUsLTM2Ljc4OCA0NC4yMywtMzQuNzc2IGEgNDguODgxLDQ4Ljg4MSAwIDAgMCAtOS4yNDIsMjUuODkzIGMgLTYuMzAyLDEuMTYwNiAtMTIuMjQxLDEuOTQxNCAtMTguMDA3LDMuNDA1IHogbSAxMjAuNzksLTE4Ni45OCBjIDUuNjA5OSwwLjIwNjEyIDExLjIzLDAuMTIwOTEgMTYuODQ0LDAuMjUzNzggYSAyOS4wNTIsMjkuMDUyIDAgMCAxIDQuMTY3NCwwLjU4MDY5IDQwLjYwNyw0MC42MDcgMCAwIDEgLTQuMjM1Nyw1LjQzMzIgYyAtMi4wMDcsMS44NzAxIC00LjI3NDUsMy42OTg2IC03LjE2NjEsMC44NTYgLTAuNjk1NSwtMC42ODM3MiAtMi4zMzg2LC0wLjUyNjc5IC0zLjU0ODcsLTAuNTQyNzIgLTUuNTgyMywtMC4wNzMzNiAtMTEuMTcyLC0wLjI1MTc3IC0xNi43NDYsLTAuMDQxMzIgYSAxMDQuMDQsMTA0LjA0IDAgMCAwIC0xNC40MjUsMS40NzMgYyAtMC44OTM2OCwwLjE2MDQ2IC0yLjIyOTksMy4xMzE1IC0xLjgxOTEsNC4yMjcgMC45NjkzLDIuNTg1MyAyLjM4MzMsNS40MzYzIDQuNDc3OSw3LjA4OTggNy43NDAzLDYuMTEgMTUuOTcyLDExLjU5NiAyMy43NDgsMTcuNjY0IDcuNTU2LDUuODk2NiAxNC41ODksMTIuMzU4IDE4Ljg3NSwyMS4yNTMgNS41ODQzLDExLjU5IDUuNzQ3LDIzLjc0MyAzLjMzODgsMzUuOTUgLTQuMDIwMywyMC4zNzggLTE0LjMzMywzNy4yNjEgLTMxLjAzMiw0OS41MjQgLTYuNzI4OCw0Ljk0MSAtMTUuMDYsNy43NDUxIC0yMi43NjcsMTEuMjk1IC02Ljc3OCwzLjEyMjUgLTEzLjc1NSw1LjgxMTUgLTIwLjU0OSw4LjkwMDggLTEyLjI0OSw1LjU2OTUgLTE5LjEzMywxOC44NjUgLTE3LjEwOCwzMi42ODggMS44NTg1LDEyLjY4NSAxMi45ODcsMjMuMjcxIDI1LjczNSwyNS40NTYgMTUuMjkyLDIuNjIxNiAzMS4wNzEsLTcuMzE2MyAzNC44MTIsLTIyLjg2IDQuMjA2NywtMTcuNDc4IC01LjI4OTgsLTMzLjA4MyAtMjMuMDY1LC0zNy44MTMgLTAuNzgyNzEsLTAuMjA4MzEgLTEuNTY4NCwtMC40MDU1MiAtMy4yMDEyLC0wLjgyNjkgNC43NTQ5LC0yLjEyNDUgOC44NjE0LC0zLjYzODEgMTIuNjUzLC01LjcyNDQgcSA5LjkyMTMsLTUuNDU5NCAxOS40ODEsLTExLjU2MiBjIDEuODc0MiwtMS4xOTkgMi44ODY4LC0xLjE5OTYgNC40ODUyLDAuMTgyMjUgMTIuMjI1LDEwLjU3IDE5LjUxOCwyMy43MTggMjEuNTYzLDM5LjgzOSAzLjM4NDUsMjYuNjg0IC05LjI0NzEsNTEuMTk4IC0zMy4wNzIsNjMuNzYyIC0zNi44NiwxOS40MzkgLTgxLjk2NSwtMi42ODY0IC05MC4xMDYsLTQzLjU1MiAtNi45NzM4LC0zNS4wMDMgMTcuNzMsLTY2Ljc1NCA0Ny40NjIsLTcyLjg4NCAxMi43ODcsLTIuNjM2NCAyNC40OCwtNy45NTk2IDMzLjU3LC0xNy44MDcgNS44NjUyLC02LjM1NDEgOC43MDg0LC0xMS44MDYgOS42NzcyLC0xNC4yNjYgYSAzOS41NjUsMzkuNTY1IDAgMCAwIDIuNzIxMSwtMTQuNDY5IDMzLjg2NywzMy44NjcgMCAwIDAgLTIuOTY1NCwtMTIuMzk4IGMgLTMuMTA0LC03LjA3NSAtMTQuOTk1LC0xOC4zMyAtMTcuOTM5LC0yMC43MDQgbCAtMjgsLTIxLjkyMSBjIC0wLjk4NzYxLC0wLjgxMjU2IC0yLjA5OTQsLTAuNzUzNjYgLTQuNTA3OSwtMC41OTA0NSAtMi44NjExLDAuMTkzOTEgLTEwLjE3NSwwLjU5ODg4IC0xMy4zMzEsLTAuMjI4MTUgMi41NTMsLTEuOTMyMSA5LjUxMzIsLTQuNzQ1MSAxMi41MDIsLTcuMDA3IC05LjA3MzQsLTYuMTI5NyAtMTkuNDMsLTMuOTE1OCAtMjguOTQxLC01Ljc0NjEgMi4xOTkyLC00LjA5NTkgMTMuMDgxLC0xMC4zOSAxOS4yNywtMTEuMDkxIGEgOTEuNTMzLDkxLjUzMyAwIDAgMCAtMS42ODc2LC0xMC4yODEgYyAtMC4zNzc4MSwtMS4zOTE3IC0xLjkzMTIsLTIuNzQwOCAtMy4yODY0LC0zLjUzNTUgLTMuMjg2LC0xLjkyNjcgLTYuNzY5NCwtMy41MTY3IC0xMC41NDksLTUuNDMyNyBhIDIxLjkzNiwyMS45MzYgMCAwIDEgMTEuMzMyLC0zLjUwNTUgNDIuMzE2LDQyLjMxNiAwIDAgMSAxMS4zNDgsMS4xMDU2IGMgNi43NDIyLDEuNTQwNSAxMi4xMjQsMC41MzQ5MSAxNy40ODgsLTQuMDQ4IC00LjIyMiwtMS43MDAyIC04LjQ0MzUsLTMuMjUzNSAtMTIuNTM4LC01LjA5MDcgYSAxMjMuMDQsMTIzLjA0IDAgMCAxIC0xMS43NzksLTYuMTU4MyBjIDEwLjYyMiwxLjQ3NTUgMjAuODk2LDUuNDU4NSAzMS43NTcsNC4wMDM0IHEgMC4xMzg3LC0wLjc0MDQ4IDAuMjc3MjgsLTEuNDgwOSBjIC04LjExOTQsLTEuODg5OSAtMTYuMjM5LC0zLjc3OTggLTI1LjIyOSwtNS44NzI0IDE1LjA0LC0xLjM3NjkgMjkuMDQyLC0xLjYwNCA0Mi4zMDEsNC44NTQxIDMuNzMxLDEuODE3MyA3LjYzNDgsMy4zMjE1IDExLjIxMSw1LjM5NzIgMS43NDQzLDEuMDEyNCAyLjkxODYsMy4wMDc4IDQuMzQ5Niw0LjU1OTQgMS4xMzY2LDEuMjMyNSAyLjA0OTUsMi44ODM3IDMuNDQ2LDMuNjI2NCA1LjMsMi44MTg0IDExLjEzNCwyLjkyOTEgMTcuMDc4LDIuNzg3OSAwLjA0NDQsLTAuNjc2OTQgMC4wODYxLC0xLjMxMTQgMC4xMzA4LC0xLjk5MzMgNS45ODIxLDEuODY5MyAxMi43MTUsOC43Njc5IDEyLjcwNCwxMy44MDYgLTkuNjkxMSwwIC0xOS4zNzQsLTAuMDM3IC0yOS4wNTYsMC4wNTM4OSAtMS4wMzQ4LDAuMDA5NyAtMi4wNjI2LDAuNzY1NjMgLTMuMDkzNiwxLjE3NTQgMC45Nzk4NiwwLjU3MDY3IDEuOTQyOCwxLjU5OTQgMi45NDIzLDEuNjM2MiB6IiAvPgogIDxwYXRoCiAgICAgY2xhc3M9ImEiCiAgICAgZD0ibSAxODMuNzg1MjYsMjYuOTA2IGEgMS40ODA2LDEuNDgwNiAwIDAgMCAtMC4xODkyNywyLjM2ODYgMi4yMzI2LDIuMjMyNiAwIDAgMCAzLjA3MjQsMC44MjE5IGMgMC45MzI4LC0wLjQ3MDUyIDEuODQ3OCwtMC45NzEzNyAyLjk3NSwtMS41NjY1IC0wLjkwNzksLTAuNzc1IC0xLjYzNjIsLTEuNDE0OCAtMi4zODU3LC0yLjAzMjQgLTEuMzE4LC0xLjA4NiAtMi40MTEsLTAuNDAzODYgLTMuNDcyNCwwLjQwODMzIHoiCiAgICAgaWQ9InBhdGgzOCIKICAgICBzdHlsZT0iZGlzcGxheTppbmxpbmUiIC8+Cjwvc3ZnPgo=",
+      "category": "network",
+      "image": "ghcr.io/wg-easy/wg-easy:15.5.0@sha256:071f79a639e9361123a5e57733107320207b844ddbbd92dfa6962f541fe8aac8",
+      "version": "15.5.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "host_ports": [
+        "51820/udp"
+      ],
+      "port_forward": true,
+      "web": {
+        "port": 51821,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/etc/wireguard",
+          "size": "small"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nAddCapability=NET_ADMIN\nAddCapability=NET_RAW\nSysctl=net.ipv4.ip_forward=1\nSysctl=net.ipv4.conf.all.src_valid_mark=1\nEnvironment=INSECURE=true\nEnvironment=DISABLE_IPV6=true\nVolume={{ .Volumes.config }}:/etc/wireguard:Z\nPublishPort=51820:51820/udp\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/wg-easy/wg-easy/blob/v15.5.0/docker-compose.yml",
+        "licence": "AGPL-3.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/wireguard.svg"
+        }
+      },
+      "grants": [
+        {
+          "option": "AddCapability=NET_ADMIN",
+          "why": "Makes the WireGuard network interface and sets its addresses and routes, inside its own container."
+        },
+        {
+          "option": "AddCapability=NET_RAW",
+          "why": "Sets the firewall rules, inside its own container, that let VPN devices out through the Node; its firewall tool (iptables) needs raw sockets for that, as wg-easy's own guide to Podman says."
+        },
+        {
+          "option": "Sysctl=net.ipv4.ip_forward=1",
+          "why": "Lets its container pass traffic between the VPN and the network, which is what a VPN server does. It changes only the container's own network, not the Node's."
+        },
+        {
+          "option": "Sysctl=net.ipv4.conf.all.src_valid_mark=1",
+          "why": "WireGuard marks its own packets to route them; this lets the container's network honour those marks. It changes only the container's own network."
+        }
+      ],
+      "project": "https://github.com/wg-easy/wg-easy",
+      "stars": 27881
     },
     {
       "id": "wikijs",
@@ -5648,7 +6254,7 @@
         }
       },
       "project": "https://github.com/requarks/wiki",
-      "stars": 29132
+      "stars": 29572
     },
     {
       "id": "wordpress",
@@ -5723,7 +6329,7 @@
         }
       },
       "project": "https://github.com/WordPress/WordPress",
-      "stars": 21523
+      "stars": 21616
     }
   ]
 }
