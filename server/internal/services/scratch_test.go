@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/quadlet"
@@ -244,5 +245,40 @@ func TestRemoveCanDeleteOnlyScratchVolumes(t *testing.T) {
 	}
 	if !exists(filepath.Join(folder(dir, "scratch", "store"), "file")) || !exists(filepath.Join(folder(dir, "general", "home"), "file")) {
 		t.Error("removal that keeps data deleted a volume")
+	}
+}
+
+// A unit from before decision 339 is written again when the agent starts,
+// with no restart, and only once.
+func TestRepairUnitsTakesOverVolumeOwners(t *testing.T) {
+	ctx := context.Background()
+	m, dir := newScratchManager(t, "")
+	spec := scratchSpec()
+	spec.Quadlet = strings.Replace(spec.Quadlet, ":/home:Z", ":/home:Z,U", 1)
+	if _, err := m.Install(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "units", "forge.container")
+	good, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(good), "ExecStartPre=/usr/bin/maitre volume-owner -image ") || strings.Contains(string(good), "Z,U") {
+		t.Fatalf("unit:\n%s", good)
+	}
+	old := strings.Replace(string(good), ":/home:Z", ":/home:Z,U", 1)
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.RepairUnits(ctx)
+	if got, _ := os.ReadFile(path); string(got) != string(good) {
+		t.Errorf("not repaired:\n%s", got)
+	}
+	if err := os.Chtimes(path, time.Unix(1, 0), time.Unix(1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	m.RepairUnits(ctx)
+	if fi, _ := os.Stat(path); fi.ModTime().Unix() != 1 {
+		t.Error("written again when nothing was wrong")
 	}
 }
