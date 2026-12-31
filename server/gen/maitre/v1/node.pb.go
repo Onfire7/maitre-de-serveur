@@ -1440,6 +1440,10 @@ type UpdateStatus struct {
 	// median of its last 5 updated runs that recorded the restart. 0 when
 	// fewer than 3 did.
 	TypicalDowntimeMs int64 `protobuf:"varint,16,opt,name=typical_downtime_ms,json=typicalDowntimeMs,proto3" json:"typical_downtime_ms,omitempty"`
+	// How long its Services usually take to start once it is back up, back
+	// up to all running or failed: the median of its last 5 updated runs that
+	// recorded it. 0 when fewer than 3 did.
+	TypicalServicesMs int64 `protobuf:"varint,17,opt,name=typical_services_ms,json=typicalServicesMs,proto3" json:"typical_services_ms,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1582,6 +1586,13 @@ func (x *UpdateStatus) GetTypicalUpdateMs() int64 {
 func (x *UpdateStatus) GetTypicalDowntimeMs() int64 {
 	if x != nil {
 		return x.TypicalDowntimeMs
+	}
+	return 0
+}
+
+func (x *UpdateStatus) GetTypicalServicesMs() int64 {
+	if x != nil {
+		return x.TypicalServicesMs
 	}
 	return 0
 }
@@ -3205,7 +3216,7 @@ const file_maitre_v1_node_proto_rawDesc = "" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x16\n" +
 	"\x06digest\x18\x02 \x01(\tR\x06digest\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1c\n" +
-	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\"\x80\x06\n" +
+	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\"\xb0\x06\n" +
 	"\fUpdateStatus\x122\n" +
 	"\x06booted\x18\x01 \x01(\v2\x1a.maitre.v1.ImageDeploymentR\x06booted\x122\n" +
 	"\x06staged\x18\x02 \x01(\v2\x1a.maitre.v1.ImageDeploymentR\x06staged\x126\n" +
@@ -3223,7 +3234,8 @@ const file_maitre_v1_node_proto_rawDesc = "" +
 	"\tavailable\x18\f \x01(\tR\tavailable\x128\n" +
 	"\fdepot_images\x18\r \x03(\v2\x15.maitre.v1.DepotImageR\vdepotImages\x12*\n" +
 	"\x11typical_update_ms\x18\x0f \x01(\x03R\x0ftypicalUpdateMs\x12.\n" +
-	"\x13typical_downtime_ms\x18\x10 \x01(\x03R\x11typicalDowntimeMs\"i\n" +
+	"\x13typical_downtime_ms\x18\x10 \x01(\x03R\x11typicalDowntimeMs\x12.\n" +
+	"\x13typical_services_ms\x18\x11 \x01(\x03R\x11typicalServicesMs\"i\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +

@@ -205,8 +205,10 @@ export function ServerImage({ node, target, snap, askUpdate, onAsked, title = "M
     if (!client) return;
     const wait = busy(snap);
     // The Node's typical times, kept on the job: it cannot be asked while it is down.
-    const typical = { updateMs: Number(st?.typicalUpdateMs ?? 0n), downtimeMs: Number(st?.typicalDowntimeMs ?? 0n) };
-    enqueue(node.nodeId, node.name, m, { start: fn, status: async () => (await client.getUpdateStatus({})).status }, typical);
+    const typical = { updateMs: Number(st?.typicalUpdateMs ?? 0n), downtimeMs: Number(st?.typicalDowntimeMs ?? 0n), servicesMs: Number(st?.typicalServicesMs ?? 0n) };
+    // Its last run so far, so the queue knows the next one in its record as this one's.
+    const after = Number(st?.runs[st.runs.length - 1]?.endedUnixMs ?? 0n);
+    enqueue(node.nodeId, node.name, m, { start: fn, status: async () => (await client.getUpdateStatus({})).status }, typical, after);
     if (wait) toast(`${node.name}: ${describe(m)} queued`, { description: "It starts once no Node is updating." });
   }
 
@@ -488,7 +490,7 @@ function UpdateDialog({ open, onClose, status, target, queue, onRun }: { open: b
 function QueuedLine({ job, queue }: { job: Job; queue: Job[] }) {
   if (job.phase !== "waiting") return null;
   const ahead = queue.filter((j) => j.id < job.id);
-  const running = queue.find((j) => j.phase === "working" || j.phase === "down");
+  const running = queue.find((j) => j.phase === "working" || j.phase === "down" || j.phase === "services");
   const failed = queue.find((j) => j.phase === "failed");
   return (
     <p className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-2 py-1.5 text-xs">
@@ -527,7 +529,7 @@ function MaintenanceCard({ job }: { job: Job }) {
           <p className="text-sm text-muted-foreground">{phase === "down" ? "The Node is restarting. Its monitor shows the Maître banner when it is back." : "Asking the Node to restart."}</p>
         </>
       )}
-      {m.kind === "update" && (phase === "working" || phase === "down") && <UpdateProgress job={job} />}
+      {m.kind === "update" && (phase === "working" || phase === "down" || phase === "services") && <UpdateProgress job={job} />}
       {m.kind === "rollback" && !m.reboot && phase === "working" && (
         <>
           <div className="h-1.5 overflow-hidden rounded bg-muted">

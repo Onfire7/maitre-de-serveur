@@ -68,9 +68,47 @@ func TestTypical(t *testing.T) {
 			total: 9 * time.Minute, down: 2 * time.Minute},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			total, down := Typical(tc.runs)
+			total, down, _ := Typical(tc.runs)
 			if total != tc.total || down != tc.down {
 				t.Errorf("Typical = %v, %v; want %v, %v", total, down, tc.total, tc.down)
+			}
+		})
+	}
+}
+
+// up is r with its Services all up the given minutes after it was back.
+func up(r *maitrev1.UpdateRun, minutes float64) *maitrev1.UpdateRun {
+	r.ServicesUpUnixMs = r.GetEndedUnixMs() + int64(minutes*60_000)
+	return r
+}
+
+// Services started is a median of its own: back up to Services up, over
+// the last five updated runs that recorded it.
+func TestTypicalServicesStarted(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		runs []*maitrev1.UpdateRun // oldest first
+		want time.Duration         // 0: no figure
+	}{
+		{name: "runs from before it was kept",
+			runs: []*maitrev1.UpdateRun{run(updated, 6, 2), run(updated, 6, 2), run(updated, 6, 2)}},
+		{name: "two that recorded it are too few",
+			runs: []*maitrev1.UpdateRun{run(updated, 6, 2), up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 1)}},
+		{name: "three: their median",
+			runs: []*maitrev1.UpdateRun{up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 3), up(run(updated, 6, 2), 2)},
+			want: 2 * time.Minute},
+		{name: "rolled-back runs do not count",
+			runs: []*maitrev1.UpdateRun{up(run(updated, 6, 2), 1), up(run(rolledBack, 6, 2), 9), up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 1)},
+			want: time.Minute},
+		{name: "only the last five that recorded it",
+			runs: []*maitrev1.UpdateRun{
+				up(run(updated, 6, 2), 9), up(run(updated, 6, 2), 9), up(run(updated, 6, 2), 9),
+				up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 1), run(updated, 6, 2), up(run(updated, 6, 2), 1), up(run(updated, 6, 2), 9)},
+			want: time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, _, got := Typical(tc.runs); got != tc.want {
+				t.Errorf("services started %v, want %v", got, tc.want)
 			}
 		})
 	}

@@ -4,13 +4,18 @@
 // and a failure holds the rest until it is dismissed. The queue lives here,
 // not in a card, so it carries on whichever tab is open.
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
+import { ServiceStatus_State, type ServiceStatus } from "@/gen/maitre/v1/service_pb";
 import type { FleetSnapshot } from "./useFleet";
 import { nodeWord } from "./useFleet";
 
 export type Maintenance = { kind: "update"; target: string; reboot: boolean } | { kind: "rollback"; reboot: boolean } | { kind: "reboot" };
 
-/** waiting in the queue, working (downloading, staging), down (restarting), back, failed. */
-export type Phase = "waiting" | "working" | "down" | "back" | "failed";
+/**
+ * waiting in the queue, working (downloading, staging), down (restarting),
+ * services (an update back from its restart, its Services starting), back,
+ * failed.
+ */
+export type Phase = "waiting" | "working" | "down" | "services" | "back" | "failed";
 
 export interface Job {
   id: number;
@@ -23,15 +28,24 @@ export interface Job {
   started: number;
   /** When the Node began restarting (ms), null until then: the first time it said so or stopped answering. */
   restarted: number | null;
-  /** The Node's typical update and downtime (ms, 0 without a figure), from before it went down. */
+  /** When the Console reached the Node again after its restart (ms), null until then: Restarting ends there. */
+  back: number | null;
+  /** Its Services after the restart, from a Fleet snapshot newer than its return; null until one is. */
+  services: { running: number; total: number } | null;
+  /** When the Node's last update run before this one ended, on its own clock (ms, 0 for none): its record's newer run is this one. */
+  after: number;
+  /** The Node's typical update, downtime and Services start (ms, 0 without a figure), from before it went down. */
   typical: Typical;
 }
 
-/** How long the Node's updates usually take and how long it is down, in ms; 0 is no figure. */
+/** How long the Node's updates usually take, how long it is down, and how long its Services then take to start, in ms; 0 is no figure. */
 export interface Typical {
   updateMs: number;
   downtimeMs: number;
+  servicesMs: number;
 }
+
+const noFigures: Typical = { updateMs: 0, downtimeMs: 0, servicesMs: 0 };
 
 interface Calls {
   /** Asks the Node to update, roll back or restart. */
@@ -46,7 +60,7 @@ const listeners = new Set<() => void>();
 let nextId = 1;
 let lastSnap: FleetSnapshot | undefined;
 /** How often a running job asks its Node; tests make it short. */
-export const timing = { tick: 1500, settle: 1500 };
+export const timing = { tick: 1500, settle: 1500, servicesCap: 15 * 60_000 };
 
 function set(next: Job[]) {
   // A new array each time: cards read it with useSyncExternalStore.
@@ -71,19 +85,23 @@ export function describe(m: Maintenance) {
   return m.kind === "update" ? `update to ${m.target}` : m.kind === "rollback" ? "roll back" : "restart";
 }
 
-/** Adds a job for a Node at the back of the queue; it starts at once when nothing is updating. */
-export function enqueue(nodeId: string, name: string, m: Maintenance, c: Calls, typical: Typical = { updateMs: 0, downtimeMs: 0 }) {
+/**
+ * Adds a job for a Node at the back of the queue; it starts at once when
+ * nothing is updating. after is when the Node's last update run ended, as
+ * its status said before this one (Job.after).
+ */
+export function enqueue(nodeId: string, name: string, m: Maintenance, c: Calls, typical: Typical = noFigures, after = 0) {
   if (jobs.some((j) => j.nodeId === nodeId && j.phase !== "failed")) return;
   const id = nextId++;
   calls.set(id, c);
-  set([...jobs, { id, nodeId, name, m, phase: "waiting", progress: 0, message: "", started: 0, restarted: null, typical }]);
+  set([...jobs, { id, nodeId, name, m, phase: "waiting", progress: 0, message: "", started: 0, restarted: null, back: null, services: null, after, typical }]);
   pump(lastSnap);
 }
 
 /** Takes a job off: a waiting one is cancelled, a failed one dismissed. */
 export function remove(id: number) {
   const j = jobs.find((x) => x.id === id);
-  if (!j || j.phase === "working" || j.phase === "down") return;
+  if (!j || j.phase === "working" || j.phase === "down" || j.phase === "services") return;
   calls.delete(id);
   set(jobs.filter((x) => x.id !== id));
   pump(lastSnap);
@@ -100,6 +118,7 @@ export function busy(snap: FleetSnapshot | undefined, now = Date.now()) {
 /** Starts the next waiting job when no Node is updating. Called on every Fleet snapshot. */
 export function pump(snap: FleetSnapshot | undefined) {
   lastSnap = snap;
+  for (const j of jobs) if (j.phase === "services") servicesFrom(j, snap);
   if (busy(snap)) return;
   const next = jobs.find((j) => j.phase === "waiting");
   if (next) run(next);
@@ -118,20 +137,56 @@ async function run(j: Job) {
   watch(j.id, j.m, c);
 }
 
+/** The job is over: shown as back for a moment, then off the queue. */
+function finish(id: number) {
+  const j = jobs.find((x) => x.id === id);
+  if (!j || j.phase === "back") return;
+  patch(id, { phase: "back" });
+  setTimeout(() => {
+    calls.delete(id);
+    set(jobs.filter((x) => x.id !== id));
+    pump(lastSnap);
+  }, timing.settle);
+}
+
+/** Running or failed: done starting, as the Node counts it (update.Settled). */
+const settled = (s: ServiceStatus) => s.state === ServiceStatus_State.RUNNING || s.state === ServiceStatus_State.FAILED;
+
+/**
+ * Issue #86: an update back from its restart waits for its Node's Services
+ * in the Fleet snapshot. Its run in the Node's record is the one that ended
+ * after `after`; the job is over once that run says its Services were up,
+ * or once a status of the Node's Services newer than the run's end (the
+ * Node's own clock both) has them all running or failed. Older statuses,
+ * from before the restart, count for nothing.
+ */
+function servicesFrom(j: Job, snap: FleetSnapshot | undefined) {
+  const runs = snap?.nodes.find((n) => n.nodeId === j.nodeId)?.updates ?? [];
+  const run = runs[runs.length - 1];
+  if (!run || Number(run.endedUnixMs) <= j.after) return;
+  if (run.servicesUpUnixMs) return finish(j.id);
+  const st = snap?.status.get(j.nodeId);
+  if (!st || Number(st.servicesUnixMs) < Number(run.endedUnixMs)) return;
+  const services = { running: st.services.filter((s) => s.state === ServiceStatus_State.RUNNING).length, total: st.services.length };
+  if (j.services?.running !== services.running || j.services?.total !== services.total) patch(j.id, { services });
+  if (st.services.every(settled)) finish(j.id);
+}
+
 // Polls the Node, treats connection failures as "restarting", and finishes
-// once the Node answers again (or the update failed without a restart).
+// once the Node answers again (or the update failed without a restart). An
+// update that restarted then waits for its Services (servicesFrom), for at
+// most timing.servicesCap, as long as the Node itself waits.
 function watch(id: number, m: Maintenance, c: Calls) {
   const expectReboot = m.kind === "reboot" || m.reboot;
   let wentDown = false;
   // The restart begins the first time the Node says so or stops answering.
   const down = () => patch(id, jobs.find((x) => x.id === id)?.restarted == null ? { phase: "down", restarted: Date.now() } : { phase: "down" });
   const done = () => {
-    patch(id, { phase: "back" });
-    setTimeout(() => {
-      calls.delete(id);
-      set(jobs.filter((x) => x.id !== id));
-      pump(lastSnap);
-    }, timing.settle);
+    if (m.kind !== "update" || !wentDown) return finish(id);
+    patch(id, { phase: "services", back: Date.now() });
+    setTimeout(() => finish(id), timing.servicesCap);
+    const j = jobs.find((x) => x.id === id);
+    if (j) servicesFrom(j, lastSnap);
   };
   const tick = async () => {
     if (!jobs.some((x) => x.id === id)) return;

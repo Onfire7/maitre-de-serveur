@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UpdateStatus_State, type UpdateStatus } from "@/gen/maitre/v1/node_pb";
+import { ServiceStatus_State } from "@/gen/maitre/v1/service_pb";
 import type { FleetSnapshot } from "./useFleet";
 import { enqueue, pump, queued, remove, resetQueue, timing } from "./updateQueue";
 
@@ -8,7 +9,7 @@ const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 function snapWith(updating: string[]): FleetSnapshot {
   const status = new Map(["a", "b", "c"].map((id) => [id, { nodeId: id, reachable: true, lastSeenUnixMs: BigInt(Date.now()), updateState: updating.includes(id) ? 2 : 0, problems: [] }]));
-  return { status } as unknown as FleetSnapshot;
+  return { status, nodes: [] } as unknown as FleetSnapshot;
 }
 
 /** A Node that stages an update without restarting: idle again when its update is done. */
@@ -29,6 +30,8 @@ const update = { kind: "update" as const, target: "img", reboot: false };
 beforeEach(() => {
   timing.tick = 5;
   timing.settle = 5;
+  // A Fleet that never says the Services are up: the wait gives up soon.
+  timing.servicesCap = 5;
   resetQueue();
 });
 afterEach(() => resetQueue());
@@ -72,9 +75,12 @@ describe("the update queue", () => {
 
   it("keeps the Node's typical times, asked before it goes down, on its job", () => {
     pump(snapWith(["c"]));
-    enqueue("a", "A", { kind: "reboot" }, node([], "a"), { updateMs: 262_000, downtimeMs: 95_000 });
+    enqueue("a", "A", { kind: "reboot" }, node([], "a"), { updateMs: 262_000, downtimeMs: 95_000, servicesMs: 40_000 });
     enqueue("b", "B", update, node([], "b"));
-    expect(queued().map((j) => j.typical)).toEqual([{ updateMs: 262_000, downtimeMs: 95_000 }, { updateMs: 0, downtimeMs: 0 }]);
+    expect(queued().map((j) => j.typical)).toEqual([
+      { updateMs: 262_000, downtimeMs: 95_000, servicesMs: 40_000 },
+      { updateMs: 0, downtimeMs: 0, servicesMs: 0 },
+    ]);
   });
 
   it("cancels a waiting job and asks a Node only once", async () => {
@@ -153,5 +159,88 @@ describe("the restart's start", () => {
     while (calls < 1) await wait(2);
     await wait(2);
     expect(queued()[0].restarted).toEqual(expect.any(Number));
+  });
+});
+
+/** A Node that restarts for its update: down for two polls, then idle. */
+function restarting() {
+  let calls = 0;
+  return {
+    start: async () => {},
+    status: async () => {
+      if (calls++ < 2) throw new Error("connection refused");
+      return idle;
+    },
+  };
+}
+
+const run = { kind: "update" as const, target: "img", reboot: true };
+const svc = (state: ServiceStatus_State) => ({ state });
+
+/** A snapshot of Node a: its record's runs (ended, Services up; its own clock) and its Services as of servicesAt. */
+function snapOf(runs: { ended: number; up?: number }[], services: ServiceStatus_State[] = [], servicesAt = 0): FleetSnapshot {
+  const status = new Map([["a", { nodeId: "a", reachable: true, lastSeenUnixMs: BigInt(Date.now()), updateState: 0, problems: [], services: services.map(svc), servicesUnixMs: BigInt(servicesAt) }]]);
+  const nodes = [{ nodeId: "a", updates: runs.map((r) => ({ endedUnixMs: BigInt(r.ended), servicesUpUnixMs: BigInt(r.up ?? 0) })) }];
+  return { status, nodes } as unknown as FleetSnapshot;
+}
+
+describe("an update back from its restart (issue #86)", () => {
+  beforeEach(() => {
+    timing.servicesCap = 60_000;
+  });
+
+  async function backFromRestart() {
+    pump(snapOf([{ ended: 100 }], [ServiceStatus_State.RUNNING], 50));
+    const before = Date.now();
+    enqueue("a", "A", run, restarting(), undefined, 100);
+    while (queued()[0].phase !== "services") await wait(2);
+    return before;
+  }
+
+  it("ends Restarting when the Node answers again, then waits for its Services", async () => {
+    const before = await backFromRestart();
+    const j = queued()[0];
+    expect(j.back).toBeGreaterThanOrEqual(before);
+    expect(j.back).toBeGreaterThanOrEqual(j.restarted!);
+    // Only the run from before this one, and Services from before the restart: nothing to go by.
+    pump(snapOf([{ ended: 100 }], [ServiceStatus_State.RUNNING], 50));
+    expect(queued()[0]).toMatchObject({ phase: "services", services: null });
+  });
+
+  it("counts the Services running from a status newer than its run, and is done once each is running or failed", async () => {
+    await backFromRestart();
+    // The new run is in the record, but the Services status is older than it.
+    pump(snapOf([{ ended: 100 }, { ended: 500 }], [ServiceStatus_State.RUNNING, ServiceStatus_State.RUNNING], 400));
+    expect(queued()[0].services).toBeNull();
+    pump(snapOf([{ ended: 100 }, { ended: 500 }], [ServiceStatus_State.RUNNING, ServiceStatus_State.STOPPED, ServiceStatus_State.STARTING], 600));
+    expect(queued()[0]).toMatchObject({ phase: "services", services: { running: 1, total: 3 } });
+    pump(snapOf([{ ended: 100 }, { ended: 500 }], [ServiceStatus_State.RUNNING, ServiceStatus_State.RUNNING, ServiceStatus_State.FAILED], 700));
+    expect(queued()[0]).toMatchObject({ phase: "back", services: { running: 2, total: 3 } });
+    await wait(20);
+    expect(queued()).toEqual([]);
+  });
+
+  it("is done once its run in the Node's record says its Services were up", async () => {
+    await backFromRestart();
+    pump(snapOf([{ ended: 100 }, { ended: 500, up: 560 }]));
+    expect(queued()[0].phase).toBe("back");
+  });
+
+  it("holds the queue while it waits, and gives up after the cap", async () => {
+    timing.servicesCap = 40;
+    await backFromRestart();
+    const log: string[] = [];
+    enqueue("b", "B", update, node(log, "b"));
+    pump(snapOf([{ ended: 100 }]));
+    expect(log).toEqual([]);
+    await wait(60);
+    expect(log).toEqual(["start b"]);
+  });
+
+  it("is not waited for by a Restart, or an update staged without one", async () => {
+    pump(snapOf([{ ended: 100 }]));
+    enqueue("a", "A", { kind: "reboot" }, restarting());
+    while (queued()[0]?.phase !== "back") await wait(2);
+    expect(queued()[0].back).toBeNull();
   });
 });

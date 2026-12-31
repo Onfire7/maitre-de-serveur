@@ -82,7 +82,7 @@ func Decide(policy *maitrev1.UpdatePolicy, nodes []*maitrev1.Node, self, booted,
 // below one) are the Console's for the same figure, minutes() and
 // updateTimesLine in desktop/src/app/updateTimes.ts: change both together.
 func usually(n *maitrev1.Node) string {
-	total, _ := update.Typical(n.GetUpdates())
+	total, _, _ := update.Typical(n.GetUpdates())
 	switch m := int(total.Round(time.Minute) / time.Minute); {
 	case total == 0:
 		return ""

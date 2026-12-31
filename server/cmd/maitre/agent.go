@@ -493,10 +493,18 @@ func runAgent(args []string) error {
 	svc.Updates.OnRestart = func() {
 		editSelf(func(n *maitrev1.Node) bool { return update.Restarting(n, time.Now()) })
 	}
-	// Back up: close the update this Node was in, if any.
+	// Back up: close the update this Node was in, if any, and remember
+	// which run that was if it restarted, for its Services (issue #86).
 	_, booted := current()
+	var backEnded int64
 	editSelf(func(n *maitrev1.Node) bool {
-		return update.Back(n, update.BootID(), booted, update.RolledBackAt(), time.Now())
+		if !update.Back(n, update.BootID(), booted, update.RolledBackAt(), time.Now()) {
+			return false
+		}
+		if r := n.GetUpdates()[len(n.GetUpdates())-1]; r.GetOutcome() != maitrev1.UpdateRun_OUTCOME_FAILED {
+			backEnded = r.GetEndedUnixMs()
+		}
+		return true
 	})
 	// ADR 0011: Terminals, on the Service tunnel, each held by a transient
 	// systemd unit of its own running `maitre terminal-hold`.
@@ -598,6 +606,18 @@ func runAgent(args []string) error {
 			}
 			return "", false
 		}}, st, nil)
+	// Issue #86: back from an update, watch this Node's Services until each
+	// is running or failed, and record when on the run, for how long they
+	// usually take to start.
+	if backEnded != 0 {
+		go func() {
+			if at, ok := update.WaitServices(ctx, mgr.List, update.ServicesEvery, update.ServicesCap); ok {
+				editSelf(func(n *maitrev1.Node) bool { return update.ServicesUp(n, backEnded, at) })
+			} else if ctx.Err() == nil {
+				log.Warn("update: Services did not all start", "within", update.ServicesCap)
+			}
+		}()
+	}
 	ssvc := serviceservice.New(mgr, cat)
 	// ADR 0010: the Fleet's Services reach each other by name through
 	// the agents; the shared network gets the Fleet's subnet first.
