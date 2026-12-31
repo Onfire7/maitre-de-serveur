@@ -39,7 +39,7 @@
         }
       },
       "project": "https://github.com/actualbudget/actual",
-      "stars": 29928
+      "stars": 31143
     },
     {
       "id": "adguard-home",
@@ -94,7 +94,7 @@
         }
       ],
       "project": "https://github.com/AdguardTeam/AdGuardHome",
-      "stars": 38077
+      "stars": 39683
     },
     {
       "id": "audiobookshelf",
@@ -148,7 +148,55 @@
         }
       },
       "project": "https://github.com/advplyr/audiobookshelf",
-      "stars": 14893
+      "stars": 15527
+    },
+    {
+      "id": "autobrr",
+      "name": "autobrr",
+      "summary": "Watches trackers' IRC announce channels and sends matching torrents to your client the moment they appear.",
+      "description": "autobrr follows the announce channels that torrent trackers run on IRC, and\nRSS feeds, and when a release matches one of your filters it sends it straight\nto qBittorrent, Deluge, Transmission, Sonarr or Radarr, usually seconds after\nupload. Make your account on the first visit, then add your trackers, an IRC\nnetwork and a download client.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjEuNTIgNDUuMTkgMTAyMC45NiA5MzMuNjMiPjxwYXRoIGZpbGw9IiNERkYwRkUiIHN0cm9rZT0iIzQ3ODhDNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIzMCIgZD0iTTIzMS4zOTIgMjk3LjU3OGM2Mi45ODgtNTAuMjAyIDMwMi41MTEtMjguODEgNDE0LjQtMTEuODQgNi45MjUtMjQuNzA1IDE0LjMyOC0zOC42ODUgMzYuMTExLTYzLjkzNi00Ni4yNzMtMTMuNzUtOTkuNjA1LTE2LjAyLTI0My45MDQtMTAuMDY0LTY4LjY3MS0xMC42NTYtNjguNjcxLTEzOS43MTIgMC0xNTEuNTUyIDMxNy4zMTIgMCA1MzguNzIgMTQ4IDU1OC4yNTYgMjM3LjM5MnM5LjU5IDYyLjg3MyAwIDEwMC4wNDhjLTIzLjAwNiA1Ny4zMDctODUuODQgMTA0LjE5Mi0xMDQuNzg0IDExMC43MDRzLTEwMS44MjQgMC0xMDEuODI0IDBjLTMyLjA5MiAxNDMuODc1LTcxLjU3NCAyMDUuNDE4LTE3Ny4wMDggMjc5LjQyNC01OS40NDcgMjMuMTM2LTk3LjY4IDIwLjEyOC0xMDcuNzQ0LTUzLjg3MmwyMS45MDQtMzcuODg4IDMxLjk2OC0xNC44YzE1Ljg3LTI4LjYwNCAxNC43MjItNDMuMzY1IDAtNjguMDgtMjIuOTk5LTUuODc0LTM0Ljc1Mi01Ljc0LTUzLjg3MiAwLTM0Ljc4NCA2OC43NjUtNjIuODcgOTMuNDkyLTEyOS42NDcgMTEwLjcwNHYyNC4yNzJsOTIuOTQzIDUwLjkxMiA3NS43NzYgNzUuNzc2YzIuMzY4IDc2LjcyMy02MC45NzYgOTEuMTY4LTkyLjk0NCA4OC44QzM2MS4yMiA4NzYuODkgMzAxLjYgODM4LjQ0IDE2OC42NCA3OTkuMDAyYy0yNi40ODYtNS43MzItMzAuMDU3LTE1LjM5NS0yMy4wODgtNDAuMjU2IDU4Ljc3NS0xMTUuMSA0MC42NS0xODMuMzIyIDIzLjA4OC0yMTMuNzEyLTI5LjU1OCAzMC40MTQtOTkuNjAyIDgzLjY5NC0xNDAuODk2IDAtNDYuMi05My42MzYgNjEuNTY4LTExMy44NjIgMTE3LjgwOC0xMTAuNzA0IDIuMzY4LTI0LjY2NiAyMi44NS04Ni41NSA4NS44NC0xMzYuNzUyeiIvPjxwYXRoIHN0cm9rZT0iIzQ3ODhDNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9Ijg0IiBkPSJNNTkuNzM2IDI1OC41MDZoODEuNjk2bS03LjEwNC0xMjAuNzY4aDEzMS40MjQiLz48Y2lyY2xlIGN4PSI4NzUuNTEyIiBjeT0iMzA1Ljg2NiIgcj0iNDUuNTg0IiBmaWxsPSIjNDc4OEM3Ii8+PC9zdmc+",
+      "category": "media",
+      "image": "ghcr.io/autobrr/autobrr:v1.94.0@sha256:f2349a4f6065a77123495195e1b6f4055817488f846b0515a749c5d2d5ead0a4",
+      "version": "1.94.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 7474,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/api/healthz/liveness"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Autobrr/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/autobrr.svg"
+        }
+      },
+      "project": "https://github.com/autobrr/autobrr",
+      "stars": 3299
     },
     {
       "id": "bazarr",
@@ -206,7 +254,7 @@
         }
       },
       "project": "https://github.com/morpheus65535/bazarr",
-      "stars": 4399
+      "stars": 4541
     },
     {
       "id": "bookstack",
@@ -289,7 +337,7 @@
         }
       },
       "project": "https://github.com/BookStackApp/BookStack",
-      "stars": 19122
+      "stars": 19197
     },
     {
       "id": "calibre-web",
@@ -354,7 +402,7 @@
         }
       },
       "project": "https://github.com/janeczku/calibre-web",
-      "stars": 18525
+      "stars": 18783
     },
     {
       "id": "changedetection",
@@ -414,7 +462,7 @@
         }
       },
       "project": "https://github.com/dgtlmoon/changedetection.io",
-      "stars": 35465
+      "stars": 36781
     },
     {
       "id": "code-server",
@@ -478,7 +526,7 @@
         }
       },
       "project": "https://github.com/coder/code-server",
-      "stars": 79758
+      "stars": 80154
     },
     {
       "id": "convertx",
@@ -526,7 +574,7 @@
         }
       },
       "project": "https://github.com/C4illin/ConvertX",
-      "stars": 19358
+      "stars": 19958
     },
     {
       "id": "dashy",
@@ -566,7 +614,7 @@
         }
       },
       "project": "https://github.com/lissy93/dashy",
-      "stars": 26899
+      "stars": 27335
     },
     {
       "id": "deluge",
@@ -635,7 +683,7 @@
         }
       },
       "project": "https://github.com/deluge-torrent/deluge",
-      "stars": 1798
+      "stars": 1828
     },
     {
       "id": "docmost",
@@ -721,7 +769,7 @@
         }
       },
       "project": "https://github.com/docmost/docmost",
-      "stars": 22206
+      "stars": 22788
     },
     {
       "id": "dokuwiki",
@@ -781,7 +829,7 @@
         }
       },
       "project": "https://github.com/dokuwiki/dokuwiki",
-      "stars": 4734
+      "stars": 4779
     },
     {
       "id": "drawio",
@@ -816,7 +864,7 @@
         }
       },
       "project": "https://github.com/jgraph/drawio",
-      "stars": 9139
+      "stars": 10135
     },
     {
       "id": "duplicati",
@@ -874,7 +922,7 @@
         }
       },
       "project": "https://github.com/duplicati/duplicati",
-      "stars": 15177
+      "stars": 15384
     },
     {
       "id": "emby",
@@ -946,7 +994,7 @@
         }
       ],
       "project": "https://github.com/MediaBrowser/Emby",
-      "stars": 5008
+      "stars": 5058
     },
     {
       "id": "esphome",
@@ -1002,7 +1050,7 @@
         }
       ],
       "project": "https://github.com/esphome/esphome",
-      "stars": 12006
+      "stars": 12405
     },
     {
       "id": "etherpad",
@@ -1050,7 +1098,7 @@
         }
       },
       "project": "https://github.com/ether/etherpad",
-      "stars": 18617
+      "stars": 18683
     },
     {
       "id": "excalidraw",
@@ -1085,7 +1133,7 @@
         }
       },
       "project": "https://github.com/excalidraw/excalidraw",
-      "stars": 135053
+      "stars": 138379
     },
     {
       "id": "filebrowser",
@@ -1154,7 +1202,7 @@
         }
       },
       "project": "https://github.com/filebrowser/filebrowser",
-      "stars": 35878
+      "stars": 35792
     },
     {
       "id": "flaresolverr",
@@ -1197,7 +1245,7 @@
         }
       },
       "project": "https://github.com/FlareSolverr/FlareSolverr",
-      "stars": 16122
+      "stars": 16653
     },
     {
       "id": "focalboard",
@@ -1237,7 +1285,7 @@
         }
       },
       "project": "https://github.com/mattermost-community/focalboard",
-      "stars": 26539
+      "stars": 26589
     },
     {
       "id": "forgejo",
@@ -1335,7 +1383,7 @@
         }
       },
       "project": "https://github.com/FreshRSS/FreshRSS",
-      "stars": 16494
+      "stars": 16919
     },
     {
       "id": "ghost",
@@ -1410,7 +1458,7 @@
         }
       },
       "project": "https://github.com/TryGhost/Ghost",
-      "stars": 55657
+      "stars": 56114
     },
     {
       "id": "gitea",
@@ -1453,7 +1501,7 @@
         }
       },
       "project": "https://github.com/go-gitea/gitea",
-      "stars": 58826
+      "stars": 59948
     },
     {
       "id": "gluetun",
@@ -1549,7 +1597,7 @@
         }
       ],
       "project": "https://github.com/passteque/gluetun",
-      "stars": 15985
+      "stars": 16579
     },
     {
       "id": "gotify",
@@ -1597,7 +1645,7 @@
         }
       },
       "project": "https://github.com/gotify/server",
-      "stars": 16168
+      "stars": 16658
     },
     {
       "id": "grafana",
@@ -1637,7 +1685,7 @@
         }
       },
       "project": "https://github.com/grafana/grafana",
-      "stars": 77645
+      "stars": 78654
     },
     {
       "id": "grocy",
@@ -1697,7 +1745,7 @@
         }
       },
       "project": "https://github.com/grocy/grocy",
-      "stars": 9647
+      "stars": 9837
     },
     {
       "id": "healthchecks",
@@ -1765,7 +1813,7 @@
         }
       },
       "project": "https://github.com/healthchecks/healthchecks",
-      "stars": 10492
+      "stars": 10684
     },
     {
       "id": "hedgedoc",
@@ -1825,7 +1873,7 @@
         }
       },
       "project": "https://github.com/hedgedoc/hedgedoc",
-      "stars": 7502
+      "stars": 7641
     },
     {
       "id": "heimdall",
@@ -1885,7 +1933,7 @@
         }
       },
       "project": "https://github.com/linuxserver/Heimdall",
-      "stars": 9385
+      "stars": 9454
     },
     {
       "id": "homarr",
@@ -1935,7 +1983,7 @@
         }
       },
       "project": "https://github.com/homarr-labs/homarr",
-      "stars": 5278
+      "stars": 5651
     },
     {
       "id": "home-assistant",
@@ -1988,7 +2036,7 @@
         }
       ],
       "project": "https://github.com/home-assistant/core",
-      "stars": 91920
+      "stars": 93475
     },
     {
       "id": "homepage",
@@ -2028,7 +2076,7 @@
         }
       },
       "project": "https://github.com/gethomepage/homepage",
-      "stars": 33487
+      "stars": 34346
     },
     {
       "id": "immich",
@@ -2122,7 +2170,7 @@
         }
       },
       "project": "https://github.com/immich-app/immich",
-      "stars": 118006
+      "stars": 124902
     },
     {
       "id": "it-tools",
@@ -2157,7 +2205,123 @@
         }
       },
       "project": "https://github.com/CorentinTh/it-tools",
-      "stars": 41100
+      "stars": 41642
+    },
+    {
+      "id": "jackett",
+      "name": "Jackett",
+      "summary": "Searches torrent trackers for Sonarr, Radarr and Lidarr: one indexer address for hundreds of sites.",
+      "description": "Jackett turns the search pages of hundreds of public and private torrent\ntrackers into one Torznab address that Sonarr, Radarr, Lidarr and the torrent\nclients can ask. Add your trackers in its page, then copy each one's Torznab\naddress and the API key into the app that should search it. Prowlarr, also in\nthe Catalog, does the same job and fills the apps in for you.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjI3LjYgMC4xOCA0NTYuOCA1MTEuODIiPjxwYXRoIGQ9Im00MTYuNCA1MTIgNjgtLjgtMjMuNS00MTRzLTQ1LjctMzcuNy0xMjYuOC00NS4zYy0uNC41IDIuOC0yOC45LjgtMzMuNi0xLjctNC0zMi42LTIwLjItODIuMy0xNy45djEwLjVjMjIuOC0uNiA0Ni4zIDIuNCA1Ni4zIDcuNCA0LjcgMi40IDUuMyAxMi44LjkgMTYtNC42IDMuMy00MC4zIDEuNy00MC4zIDEuN2wtNC4yIDQ0NC4zczc5LjMtNS44IDExMS43LTI2LjljLS42LjMgMC03MC41IDAtNzAuNWwtNDQuNSA5LjItLjgtMTYuOCA0Ni4yLTcuNiAyLjUtOTMuMnM4LTYuNyAxNi44LS44Yy0uMy44IDE5LjIgMjM4LjMgMTkuMiAyMzguMyIvPjxwYXRoIGQ9Im05NS42IDUxMi02OC0uOCAyMy41LTQxNHM0NS43LTM3LjcgMTI2LjgtNDUuM2MuNC41LTIuOC0yOC45LS45LTMzLjYgMS43LTQgMzIuNi0yMC4yIDgyLjMtMTcuOXYxMC41Yy0yMi44LS42LTQ2LjMgMi40LTU2LjMgNy40LTQuNyAyLjQtNS4zIDEyLjgtLjggMTYgNC42IDMuMyA0MC4zIDEuNyA0MC4zIDEuN2w0LjIgNDQ0LjNzLTc5LjMtNS44LTExMS43LTI2LjljLjYuMyAwLTcwLjUgMC03MC41bDQ0LjUgOS4yLjgtMTYuOC00Ni4yLTcuNi0yLjUtOTMuMnMtOC02LjctMTYuOC0uOGMuMy44LTE5LjIgMjM4LjMtMTkuMiAyMzguMyIvPjwvc3ZnPg==",
+      "category": "media",
+      "image": "docker.io/linuxserver/jackett:0.25.360@sha256:298f143e1bc6e16153e662a63ef91ed72d9f033140afe9b123188af24517b0d3",
+      "version": "0.25.360",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 9117,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "downloads",
+          "path": "/downloads",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.downloads }}:/downloads:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Jackett/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/jackett.svg"
+        }
+      },
+      "project": "https://github.com/Jackett/Jackett",
+      "stars": 16563
+    },
+    {
+      "id": "jdownloader",
+      "name": "JDownloader 2",
+      "summary": "The JDownloader 2 download manager, used in the browser: its own window, shown through a web VNC page.",
+      "description": "JDownloader 2 downloads from file hosts, video sites and link lists, with\nlink grabbing, captcha help, premium accounts and unpacking. This Service runs\nits desktop window in a browser page through VNC; finished downloads go to the\nshared Downloads folder.\n\nTo control it from the MyJDownloader site or apps too, sign in to your\nMyJDownloader account in its Settings, or give the account at install.\n\nJDownloader itself is freeware, not open source. The image that runs it,\nby jlesage, is MIT licensed.\n",
+      "icon": "data:image/png;base64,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",
+      "category": "media",
+      "image": "docker.io/jlesage/jdownloader-2:v26.12.2@sha256:77052c3f0523ca7f2401ba63761cb7cc12f4a9816a75af543f0f967af36523d2",
+      "version": "26.12.2",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 5800,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "downloads",
+          "path": "/output",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "MYJDOWNLOADER_EMAIL",
+          "label": "MyJDownloader account email (optional)",
+          "type": "text"
+        },
+        {
+          "key": "MYJDOWNLOADER_PASSWORD",
+          "label": "MyJDownloader account password (optional)",
+          "type": "password"
+        },
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=GROUP_ID=1000\nEnvironment=\"MYJDOWNLOADER_EMAIL={{ .Settings.MYJDOWNLOADER_EMAIL }}\"\nEnvironment=\"MYJDOWNLOADER_PASSWORD={{ .Settings.MYJDOWNLOADER_PASSWORD }}\"\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nEnvironment=USER_ID=1000\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.downloads }}:/output:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/JDownloader2/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/png/jdownloader.png"
+        }
+      },
+      "project": "https://github.com/jlesage/docker-jdownloader-2",
+      "stars": 1582
     },
     {
       "id": "jellyfin",
@@ -2212,7 +2376,7 @@
         }
       },
       "project": "https://github.com/jellyfin/jellyfin",
-      "stars": 58948
+      "stars": 61169
     },
     {
       "id": "jellyseerr",
@@ -2260,7 +2424,7 @@
         }
       },
       "project": "https://github.com/fallenbagel/jellyseerr",
-      "stars": 13094
+      "stars": 13689
     },
     {
       "id": "jellystat",
@@ -2335,7 +2499,7 @@
         }
       },
       "project": "https://github.com/CyferShepard/Jellystat",
-      "stars": 2503
+      "stars": 2520
     },
     {
       "id": "joplin",
@@ -2400,7 +2564,7 @@
         }
       },
       "project": "https://github.com/laurent22/joplin",
-      "stars": 56997
+      "stars": 57895
     },
     {
       "id": "karakeep",
@@ -2487,7 +2651,7 @@
         }
       },
       "project": "https://github.com/karakeep-app/karakeep",
-      "stars": 30251
+      "stars": 31631
     },
     {
       "id": "kavita",
@@ -2540,7 +2704,7 @@
         }
       },
       "project": "https://github.com/Kareadita/Kavita",
-      "stars": 11998
+      "stars": 12433
     },
     {
       "id": "kitchenowl",
@@ -2588,7 +2752,7 @@
         }
       },
       "project": "https://github.com/TomBursch/kitchenowl",
-      "stars": 3797
+      "stars": 3971
     },
     {
       "id": "komga",
@@ -2641,7 +2805,7 @@
         }
       },
       "project": "https://github.com/gotson/komga",
-      "stars": 6812
+      "stars": 6974
     },
     {
       "id": "librespeed",
@@ -2701,7 +2865,7 @@
         }
       },
       "project": "https://github.com/librespeed/speedtest",
-      "stars": 15283
+      "stars": 15424
     },
     {
       "id": "lidarr",
@@ -2759,7 +2923,7 @@
         }
       },
       "project": "https://github.com/Lidarr/Lidarr",
-      "stars": 5798
+      "stars": 5932
     },
     {
       "id": "linkding",
@@ -2804,7 +2968,7 @@
         }
       },
       "project": "https://github.com/sissbruecker/linkding",
-      "stars": 11377
+      "stars": 11571
     },
     {
       "id": "linkwarden",
@@ -2902,7 +3066,7 @@
         }
       },
       "project": "https://github.com/linkwarden/linkwarden",
-      "stars": 20295
+      "stars": 20903
     },
     {
       "id": "lychee",
@@ -2967,7 +3131,7 @@
         }
       },
       "project": "https://github.com/LycheeOrg/Lychee",
-      "stars": 4326
+      "stars": 4351
     },
     {
       "id": "mealie",
@@ -3007,7 +3171,7 @@
         }
       },
       "project": "https://github.com/mealie-recipes/mealie",
-      "stars": 13781
+      "stars": 14343
     },
     {
       "id": "memos",
@@ -3055,7 +3219,48 @@
         }
       },
       "project": "https://github.com/usememos/memos",
-      "stars": 64237
+      "stars": 65404
+    },
+    {
+      "id": "metube",
+      "name": "MeTube",
+      "summary": "A web page for yt-dlp: paste a link from YouTube or a thousand other sites and get the video or its audio.",
+      "description": "MeTube downloads videos and their audio with yt-dlp from YouTube and the\nmany other sites it knows, a single video or a whole playlist or channel, in\nthe quality and format you choose. Downloads go to the shared Downloads\nfolder, where Files and Jellyfin can see them. MeTube has no login.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgNzQuOTYgNTEyIDM2Mi4wOCI+PHBhdGggZD0iTTE5OTEuMyA0MjQ1LjFjLTcxNC45LTE3LjQtMTEyMy42LTQxLTEzMDMuOC03Ny44LTQxNS44LTgzLTU5NC0yOTAuOS02NjQuNy03NzIuM0MxLjIgMzI0OS41LTggMjI2Ni4zIDguNCAxODc1YzE3LjQtNDAxLjUgNDUuMS01ODMuOCAxMTMuNy03NDUuNiAxMDUuNS0yNDYuOCAyODQuNy0zNjguNyA2MzUtNDMyLjIgMjI5LjQtNDIgNzU3LjktNjYuNiAxNDMzLjktNjcuNiA0MTQuOCAwIDE2NTYuMiAyNy43IDE4NDMuNiA0MSAyOTAuOSAyMS41IDU0NC45IDczLjcgNjg2LjIgMTQwLjMgMjMyLjUgMTEwLjYgMzQ5LjMgMzgxIDM4OS4yIDkwNC40IDEzLjMgMTcxIDEzLjMgMTIyOCAwIDE0MjUuNy0yMi41IDMzOS01NS4zIDQ5OS44LTEzNC4yIDY2Mi43LTg5LjEgMTgyLjMtMjE4LjIgMjg1LjgtNDIxIDMzOC0xMzEuMSAzMy44LTQ0NS41IDY3LjYtODY4LjUgOTMuMi0yNDAuNiAxNS4zLTEyMzcuMiAyMC40LTE2OTUgMTAuMm0xMzQ2LjgtOTc5LjJjMC0zLjEtMTczLjEtMzAwLjEtMzg0LjEtNjU5LjZzLTM4NC4xLTY1Ni41LTM4NC4xLTY1OS42IDE3My4xLTYuMSAzODQuMS02LjFoMzg0LjF2LTMyNy44SDE3ODEuM3YzMjcuOGgzODUuMWMzMTYuNSAwIDM4NC4xIDIgMzgwIDEzLjMtMy4xIDguMi0xNzYuMiAzMDUuMi0zODUuMSA2NjAuNnMtMzgwIDY0OC4zLTM4MCA2NTEuNCAzNTAuMyA2LjEgNzc4LjQgNi4xIDc3OC40LTMgNzc4LjQtNi4xIiBzdHlsZT0iZmlsbDojZjU1ODQ4IiB0cmFuc2Zvcm09Im1hdHJpeCguMSAwIDAgLS4xIDAgNTAwKSIvPjwvc3ZnPg==",
+      "category": "media",
+      "image": "ghcr.io/alexta69/metube:2026.12.25@sha256:15d846d0d1f1aefc49f8b8e1f975023bd5701a1c9d3e2c45c6005f26196232df",
+      "version": "2026.12.25",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 8081,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "downloads",
+          "path": "/downloads",
+          "shared": true
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.downloads }}:/downloads:z\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/alexta69/metube/blob/2026.12.25/README.md",
+        "licence": "AGPL-3.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/metube.svg"
+        }
+      },
+      "project": "https://github.com/alexta69/metube",
+      "stars": 15574
     },
     {
       "id": "minecraft",
@@ -3122,7 +3327,7 @@
         }
       },
       "project": "https://github.com/itzg/docker-minecraft-server",
-      "stars": 14507
+      "stars": 14697
     },
     {
       "id": "monica",
@@ -3197,7 +3402,7 @@
         }
       },
       "project": "https://github.com/monicahq/monica",
-      "stars": 25585
+      "stars": 26180
     },
     {
       "id": "mosquitto",
@@ -3241,7 +3446,7 @@
         }
       },
       "project": "https://github.com/eclipse-mosquitto/mosquitto",
-      "stars": 11324
+      "stars": 11620
     },
     {
       "id": "n8n",
@@ -3289,7 +3494,7 @@
         }
       },
       "project": "https://github.com/n8n-io/n8n",
-      "stars": 209381
+      "stars": 216111
     },
     {
       "id": "navidrome",
@@ -3339,7 +3544,7 @@
         }
       },
       "project": "https://github.com/navidrome/navidrome",
-      "stars": 24492
+      "stars": 25685
     },
     {
       "id": "nextcloud",
@@ -3376,7 +3581,7 @@
         }
       },
       "project": "https://github.com/nextcloud/server",
-      "stars": 37398
+      "stars": 38118
     },
     {
       "id": "nocodb",
@@ -3468,7 +3673,7 @@
         }
       },
       "project": "https://github.com/nocodb/nocodb",
-      "stars": 65407
+      "stars": 65868
     },
     {
       "id": "node-red",
@@ -3508,7 +3713,7 @@
         }
       },
       "project": "https://github.com/node-red/node-red",
-      "stars": 23806
+      "stars": 24060
     },
     {
       "id": "ntfy",
@@ -3560,7 +3765,60 @@
         }
       },
       "project": "https://github.com/binwiederhier/ntfy",
-      "stars": 35245
+      "stars": 36477
+    },
+    {
+      "id": "nzbget",
+      "name": "NZBGet",
+      "summary": "Downloads from Usenet: a fast, light NZB downloader that repairs and unpacks what it fetches.",
+      "description": "NZBGet downloads from Usenet servers. Give it an NZB file, or let Sonarr and\nRadarr send them, and it downloads, checks, repairs and unpacks the result into\nthe shared Downloads folder. It is lighter than SABnzbd, also in the Catalog.\n\nIts login is nzbget, password tegbzn6789, until you change them under\nSettings, Security. Add your Usenet provider under Settings, News-Servers.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiB2aWV3Qm94PSIxODIuNDcgNDAuMzMgNTI4IDUyOCI+CiA8ZGVmcyBzdHlsZT0idmVjdG9yLWVmZmVjdDogbm9uLXNjYWxpbmctc3Ryb2tlOyI+CiAgPGxpbmVhckdyYWRpZW50IHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiB5Mj0iMCIgeDI9IjEiIHkxPSIwIiB4MT0iMCIgaWQ9InN2Z18xMSI+CiAgIDxzdG9wIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBvZmZzZXQ9IjAiIHN0b3Atb3BhY2l0eT0iMC45ODgyOCIgc3RvcC1jb2xvcj0iI2ZhZmFmYSIvPgogICA8c3RvcCBzdHlsZT0idmVjdG9yLWVmZmVjdDogbm9uLXNjYWxpbmctc3Ryb2tlOyIgb2Zmc2V0PSIxIiBzdG9wLW9wYWNpdHk9IjAuOTg4MjgiIHN0b3AtY29sb3I9IiMzMzM3MzMiLz4KICA8L2xpbmVhckdyYWRpZW50PgogPC9kZWZzPgogPGc+CiAgPGVsbGlwc2UgdHJhbnNmb3JtPSJyb3RhdGUoOTAgNDQ2LjQ3NCAzMDQuMzMzKSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjAiIHJ5PSIyNjMuOTk5OTkiIHJ4PSIyNjQiIGlkPSJzdmdfMTIiIGN5PSIzMDQuMzMzMTIiIGN4PSI0NDYuNDc0MTciIGZpbGw9InVybCgjc3ZnXzExKSIvPgogIDxlbGxpcHNlIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBzdHJva2U9IiMwMDAiIHRyYW5zZm9ybT0icm90YXRlKC05MCA0NDUuNDc0IDMwNSkiIHN0cm9rZS13aWR0aD0iMCIgcnk9IjIzOS42NjY2NiIgcng9IjIzOS44NTg5IiBpZD0ic3ZnXzkiIGN5PSIzMDQuOTk5NzciIGN4PSI0NDUuNDc0MTgiIGZpbGw9InVybCgjc3ZnXzExKSIvPgogIDxlbGxpcHNlIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMCIgcnk9IjIyNiIgcng9IjIyNiIgaWQ9InN2Z182IiBjeT0iMzAzLjMzMzExIiBjeD0iNDQ1LjMzMzExIiBmaWxsPSIjMzdkMTM0Ii8+CiAgPHBhdGggc3R5bGU9InZlY3Rvci1lZmZlY3Q6IG5vbi1zY2FsaW5nLXN0cm9rZTsiIHN0cm9rZT0iIzAwMCIgdHJhbnNmb3JtPSJyb3RhdGUoLTE4MCA0NDYuODQzIDM3Ni40ODUpIiBpZD0ic3ZnXzIiIGQ9Im0zMzAuMzQzMjMsNDM0LjgxODA0bDExNi40OTk5OCwtMTE2LjY2NjYybDExNi40OTk5OCwxMTYuNjY2NjJsLTIzMi45OTk5NiwweiIgZmlsbD0iIzAwMDAwMCIvPgogIDxyZWN0IHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBzdHJva2U9IiMwMDAiIGlkPSJzdmdfMyIgaGVpZ2h0PSI1MS4zMzMzMiIgd2lkdGg9Ijk0LjY2NjY0IiB5PSIyNjYuNjY2NDciIHg9IjM5OC42NjY0MSIgZmlsbD0iIzAwMDAwMCIvPgogIDxwYXRoIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBzdHJva2U9IiMwMDAiIGlkPSJzdmdfNCIgZD0ibTM5OS4zMzMwOSwyMTUuMzMzMTZsOTIuNjY2NjUsMGwwLDMzLjMzMzMybC05Mi42NjY2NSwwbDAsLTMzLjMzMzMyeiIgZmlsbD0iIzAwMDAwMCIvPgogIDxwYXRoIHN0eWxlPSJ2ZWN0b3ItZWZmZWN0OiBub24tc2NhbGluZy1zdHJva2U7IiBzdHJva2U9IiMwMDAiIGlkPSJzdmdfNSIgZD0ibTM5OS4zMzMwOSwxNjMuOTk5ODRsOTIuNjY2NjQsMGwwLDMzLjMzMzMybC05Mi42NjY2NCwwbDAsLTMzLjMzMzMyeiIgZmlsbD0iIzAwMDAwMCIvPgogPC9nPgo8L3N2Zz4=",
+      "category": "media",
+      "image": "docker.io/linuxserver/nzbget:26.3.20261225@sha256:481dd915f49ab3f83cc3b139d3b5f9e2464fcac0f20f82fe947263b73b0e9c97",
+      "version": "26.3.20261225",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 6789,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "downloads",
+          "path": "/downloads",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.downloads }}:/downloads:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Nzbget/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/nzbget.svg"
+        }
+      },
+      "project": "https://github.com/nzbgetcom/nzbget",
+      "stars": 811
     },
     {
       "id": "ollama",
@@ -3600,7 +3858,55 @@
         }
       },
       "project": "https://github.com/ollama/ollama",
-      "stars": 185710
+      "stars": 192013
+    },
+    {
+      "id": "ombi",
+      "name": "Ombi",
+      "summary": "Lets the people you share Plex, Emby or Jellyfin with ask for films and shows, and sends the requests to Sonarr and Radarr.",
+      "description": "Ombi gives the people you share a media server with a page to ask for films\nand TV shows. It signs them in with their Plex, Emby or Jellyfin account, and\npasses approved requests to Sonarr and Radarr. The first visit runs its setup\nwizard, which makes the administrator. Jellyseerr and Overseerr, also in the\nCatalog, do the same; Ombi is for those who prefer it.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIGlkPSJMYXllcl8xIiB4PSIwIiB5PSIwIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48c3R5bGU+LnN0M3tmaWxsOiNmZmZ9PC9zdHlsZT48bGluZWFyR3JhZGllbnQgaWQ9IlNWR0lEXzFfIiB4MT0iLTYxLjU2NCIgeDI9Ii01MC44OTYiIHkxPSI2NDcuMTQ1IiB5Mj0iNjQ3LjE0NSIgZ3JhZGllbnRUcmFuc2Zvcm09Im1hdHJpeCgwIC00Ny45OTQ2IC00Ny45OTQ2IDAgMzEzMTUuNDg0IC0yNDQyLjc0KSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3R5bGU9InN0b3AtY29sb3I6I2UzNzIwMCIvPjxzdG9wIG9mZnNldD0iMSIgc3R5bGU9InN0b3AtY29sb3I6I2UzOTEzZSIvPjwvbGluZWFyR3JhZGllbnQ+PHBhdGggZD0iTTAgMjU2YzAgMTQxLjQgMTE0LjYgMjU2IDI1NiAyNTZzMjU2LTExNC42IDI1Ni0yNTZTMzk3LjQgMCAyNTYgMCAwIDExNC42IDAgMjU2IiBzdHlsZT0iZmlsbDp1cmwoI1NWR0lEXzFfKSIvPjxwYXRoIGQ9Ik00OTc1LjUtMzY0MmM0Ni4zIDIxLjggOTEuNiA0NS44IDEzOSA2NC45IDg2LjQgMzQuOSAxNzcuMiA1MiAyNjkuOSA1OC42IDE5OC4zIDE0LjEgMzgyLjMtMzMuMiA1NTIuMS0xMzQuNSA0My41LTI1LjkgODYuNS01NCAxMjMuMS05MC44IDMxOC4yLTMxOS4yIDYzNy44LTYzNy4yIDk1NS42LTk1Ni45IDU5LjctNjAgMTA0LjUtMTMyLjMgMTQxLjgtMjA4LjMgOTIuOS0xODkgMTExLjgtMzg4LjggNzMuOC01OTMuMy0yMy4xLTEyMy45LTcxLjctMjM4LjktMTQ2LjQtMzQyLjktNjItODYuNC0xMzUuNy0xNTguMi0yMjAtMjIyLjktMTE3LjItODkuOS0yNDguNi0xNDEuNS0zOTEuNC0xNjYuMy0xMjcuNy0yMi4yLTI1NC45LTE1LjUtMzgxLjggMTUuMi0xMTkgMjguOS0yMjMuMiA4Ny4xLTMyNS42IDE1MC4yLTEyLjkgOC0yMy41IDIwLTM0LjcgMzAuNi0yMi41IDIxLjMtNDUgNDIuNC02Ni44IDY0LjMtMjkxLjUgMjkxLjMtNTgyLjcgNTgzLTg3NC41IDg3NC01Ni42IDU2LjUtMTAzLjIgMTE5LjgtMTQ1IDE4Ny42LTcwLjIgMTEzLjktMTA2LjcgMjM5LjEtMTIwLjQgMzY5LjktMTUuNSAxNDcuNC43IDI5Mi45IDU2LjEgNDMxLjggMTguOSA0Ny40IDQzLjIgOTIuNSA2NS4xIDEzOC43bDM2My4xLTM2Mi44Yy0yNi44LTQwLjktMjctODguNi0yMy40LTEzMyA5LjgtMTIxIDU1LjEtMjI2LjQgMTQzLjYtMzE0LjEgMjg3LjQtMjg0LjggNTcyLjktNTcxLjQgODU4LjQtODU4IDM4LjUtMzguNyA4Mi4xLTY3IDEzMC41LTkyLjcgMjEyLjEtMTEyLjcgNDg1LTEwLjcgNTk0LjEgMTY3LjggMTA1LjIgMTcyLjIgOTcuOCA0MTQuNS02Ni44IDU3OS4yLTI4Ny44IDI4OC01NzYuMSA1NzUuNS04NjMuNSA4NjMuOS0xMTguOCAxMTkuMi0yNjMuMiAxNTEuNS00MjQuNCAxMjkuOS02LjUtLjktMTIuMi04LjYtMTguMi0xMy4yem0tNDE1LjQtMjQ1LjFjLTU3LjItMjguNC0xMTMuNi01OC40LTE3NC45LTc4LjItMTk2LjktNjMuNS0zOTMuMy02My42LTU5MC43LTEtMTM3LjIgNDMuNS0yNTUuMiAxMTctMzU2LjUgMjE4LjItMjk3IDI5Ni43LTU5MyA1OTQuMy04OTAuOCA4OTAuMi0xNDEuOCAxNDEtMjIxLjggMzEzLjEtMjUyIDUwNi45LTM1LjIgMjI2IDkuMyA0NDEgMTMyLjMgNjMzLjQgMTEzIDE3Ni42IDI2Ny42IDMwNi42IDQ2OS4zIDM3OC42IDE2Ny4zIDU5LjggMzM3LjUgNjkuNiA1MDguNSAzNi4xIDEyNS43LTI0LjYgMjQ0LjItNzIuNSAzNDguOC0xNTMgNDcuMS0zNi4yIDkxLjItNzQuNCAxMzIuOC0xMTYgMjg5LjctMjg5LjQgNTc4LjQtNTc5LjggODY5LjEtODY4LjIgMTE2LjMtMTE1LjQgMTg5LjUtMjU0LjYgMjMwLjQtNDEwLjEgNDYuOC0xNzcuOCA0MS44LTM1Ni43LTE4LjktNTMxLjQtMjAuOS02MC4xLTUxLjMtMTE3LTc3LjQtMTc1LjNMNDUyNy0zMTk0LjFjMjguMSAzMi4xIDI0IDc0LjIgMjIuOSAxMDkuOC0zLjkgMTI2LjUtNDQuOSAyMzkuNC0xMzcuNiAzMzEuNS0yODguNSAyODYuOC01NzUuNiA1NzQuOC04NjMgODYyLjctMjcuMyAyNy40LTU3LjkgNDkuNC05MC4zIDcwLjYtMjI2LjcgMTQ4LjItNTM5LjggNTEuNS02NTcuNC0xODIuNi05NC4xLTE4Ny40LTQxLjYtNDEzLjYgODYuMS01MzkuNyAyOTEuMy0yODcuNiA1NzkuOS01NzcuOCA4NjguNi04NjggODkuOC05MC4zIDE5OS43LTEzMSAzMjMuNy0xMzguOCA0MC40LTIuNiA4MS44LTEuMyAxMTcgMjQuN3oiIHN0eWxlPSJmaWxsOiMzMzMiIHRyYW5zZm9ybT0ibWF0cml4KC4wNTQxNyAwIDAgLS4wNTQxNyAtMy45IDUxLjY4KSIvPjxwYXRoIGQ9Im00NTI3LjItMzE5NCAzNjMuMS0zNjIuOCA4NS4yLTg1LjMgMzYzLjItMzYzYzE5LjYtMjAuNCAzOC45LTQxIDU4LjktNjEgMTcyLjctMTcyLjkgMzQ1LjgtMzQ1LjQgNTE4LTUxOC43IDIxLjUtMjEuNiA0My41LTQ0LjggNTcuNS03MS4zIDUxLjgtOTguMiAzMy4xLTE5My4yLTQ1LjctMjczLjgtNjkuNi03MS4zLTE1MC4zLTgxLjEtMjQwLjktNTMuNC0zOC42IDExLjgtNjYuMSAzOC05My42IDY1LjUtMTk0LjcgMTk0LjUtMzg5LjcgMzg4LjctNTg0LjYgNTgzTDQ2NDUuMi0zOTcyYy0yOC40IDI4LjMtNTYuNyA1Ni42LTg1LjEgODQuOWwtMzYyLjggMzYzLjRjLTIxLjUgMjIuMS00Mi44IDQ0LjUtNjQuNiA2Ni4zLTEyNS40IDEyNS42LTI1MS4yIDI1MC43LTM3Ni4xIDM3Ni44LTE5LjYgMTkuOC0zOS4zIDQxLjQtNTIuMSA2NS44LTQ4LjUgOTEuOC0yMy45IDIwNS42IDQ0LjIgMjY5LjEgODIuOCA3Ny4zIDE5NC42IDkzLjYgMjg5LjEgMzIuOCAyMS4zLTEzLjcgMzkuMi0zMyA1Ny40LTUxIDE0NC4yLTE0My4zIDI4OC4xLTI4Ni43IDQzMi00MzAuMSIgc3R5bGU9ImZpbGw6IzIzMjMyMyIgdHJhbnNmb3JtPSJtYXRyaXgoLjA1NDE3IDAgMCAtLjA1NDE3IC0zLjkgNTEuNjgpIi8+PHBhdGggZD0iTTI2NS42MjMgMjQ4Ljk2N2MyLjUwOC0xLjE4IDQuOTYyLTIuNDggNy41My0zLjUxNSA0LjY4LTEuODkxIDkuNTk4LTIuODE3IDE0LjYyLTMuMTc1IDEwLjc0Mi0uNzY0IDIwLjcxIDEuNzk5IDI5LjkwNyA3LjI4NiAyLjM1NyAxLjQwMyA0LjY4NiAyLjkyNSA2LjY2OSA0LjkxOSAxNy4yMzYgMTcuMjkgMzQuNTUgMzQuNTE3IDUxLjc2NCA1MS44MzUgMy4yMzQgMy4yNSA1LjY2MSA3LjE2NyA3LjY4MiAxMS4yODQgNS4wMzIgMTAuMjM4IDYuMDU2IDIxLjA2IDMuOTk3IDMyLjEzOWE0NiA0NiAwIDAgMS03LjkzIDE4LjU3NGMtMy4zNTkgNC42OC03LjM1IDguNTctMTEuOTE3IDEyLjA3NS02LjM1IDQuODctMTMuNDY3IDcuNjY1LTIxLjIwMyA5LjAwOC02LjkxNyAxLjIwMy0xMy44MDguODQtMjAuNjgyLS44MjMtNi40NDYtMS41NjUtMTIuMDktNC43MTgtMTcuNjM3LTguMTM2LS43LS40MzQtMS4yNzMtMS4wODQtMS44OC0xLjY1OC0xLjIxOS0xLjE1NC0yLjQzOC0yLjI5Ny0zLjYxOS0zLjQ4My0xNS43OS0xNS43OC0zMS41NjUtMzEuNTgxLTQ3LjM3MS00Ny4zNDUtMy4wNjYtMy4wNi01LjU5LTYuNDktNy44NTUtMTAuMTYyLTMuODAzLTYuMTctNS43OC0xMi45NTItNi41MjItMjAuMDM3LS44NC03Ljk4NS4wMzgtMTUuODY3IDMuMDM5LTIzLjM5MSAxLjAyNC0yLjU2OCAyLjM0LTUuMDEgMy41MjYtNy41MTNsMTkuNjcgMTkuNjUzYy0xLjQ1MiAyLjIxNS0xLjQ2MyA0Ljc5OS0xLjI2OCA3LjIwNC41MyA2LjU1NSAyLjk4NSAxMi4yNjQgNy43NzkgMTcuMDE1IDE1LjU2OCAxNS40MjggMzEuMDM0IDMwLjk1MyA0Ni41IDQ2LjQ3OCAyLjA4NSAyLjA5NiA0LjQ0NyAzLjYzIDcuMDY4IDUuMDIxIDExLjQ5IDYuMTA1IDI2LjI3My41OCAzMi4xODMtOS4wOSA1LjY5OC05LjMyNyA1LjI5OC0yMi40NTMtMy42MTktMzEuMzc1LTE1LjU5LTE1LjYtMzEuMjA3LTMxLjE3NC00Ni43NzYtNDYuNzk3LTYuNDM1LTYuNDU3LTE0LjI1Ny04LjIwNy0yMi45OS03LjAzNy0uMzUxLjA0OS0uNjYuNDY2LS45ODUuNzE1em0tMjIuNTAyIDEzLjI3N2MtMy4wOTkgMS41MzktNi4xNTQgMy4xNjQtOS40NzUgNC4yMzYtMTAuNjY2IDMuNDQtMjEuMzA1IDMuNDQ2LTMxLjk5OC4wNTQtNy40MzItMi4zNTYtMTMuODI0LTYuMzM3LTE5LjMxMi0xMS44Mi0xNi4wODgtMTYuMDcyLTMyLjEyMi0zMi4xOTMtNDguMjU0LTQ4LjIyMi03LjY4MS03LjYzOC0xMi4wMTUtMTYuOTYtMTMuNjUxLTI3LjQ1OC0xLjkwNy0xMi4yNDMuNTA0LTIzLjg5IDcuMTY3LTM0LjMxMiA2LjEyLTkuNTY2IDE0LjQ5Ni0xNi42MDggMjUuNDIyLTIwLjUwOCA5LjA2Mi0zLjI0IDE4LjI4Mi0zLjc3IDI3LjU0NS0xLjk1NiA2LjgxIDEuMzMzIDEzLjIyOCAzLjkyNyAxOC44OTUgOC4yODhhNzMgNzMgMCAwIDEgNy4xOTMgNi4yODRjMTUuNjkzIDE1LjY3NyAzMS4zMzIgMzEuNDA4IDQ3LjA4IDQ3LjAzIDYuMyA2LjI1MSAxMC4yNjUgMTMuNzkyIDEyLjQ4IDIyLjIxNSAyLjUzNSA5LjYzMiAyLjI2NSAxOS4zMjMtMS4wMjQgMjguNzg2LTEuMTMyIDMuMjU2LTIuNzc4IDYuMzM4LTQuMTkyIDkuNDk2bC0xOS42Ny0xOS42NTNjMS41MjMtMS43MzggMS4zLTQuMDE5IDEuMjQxLTUuOTQ3LS4yMTEtNi44NTMtMi40MzItMTIuOTY5LTcuNDU0LTE3Ljk1OC0xNS42MjgtMTUuNTM2LTMxLjE4LTMxLjEzNy00Ni43NDgtNDYuNzMyLTEuNDgtMS40ODUtMy4xMzctMi42NzYtNC44OTItMy44MjUtMTIuMjgtOC4wMjgtMjkuMjQtMi43OS0zNS42MTEgOS44OTItNS4wOTggMTAuMTUxLTIuMjU0IDIyLjQwNCA0LjY2NCAyOS4yMzUgMTUuNzggMTUuNTggMzEuNDEzIDMxLjMgNDcuMDUyIDQ3LjAyIDQuODY0IDQuODkxIDEwLjgxOCA3LjA5NiAxNy41MzUgNy41MTkgMi4xODguMTQgNC40My4wNyA2LjMzNy0xLjMzOHoiIGNsYXNzPSJzdDMiLz48cGF0aCBkPSJtNDUyNy4yLTMxOTQgMzYzLjEtMzYyLjggODUuMi04NS4zIDM2My4yLTM2M2MxOS42LTIwLjQgMzguOS00MSA1OC45LTYxIDE3Mi43LTE3Mi45IDM0NS44LTM0NS40IDUxOC01MTguNyAyMS41LTIxLjYgNDMuNS00NC44IDU3LjUtNzEuMyA1MS44LTk4LjIgMzMuMS0xOTMuMi00NS43LTI3My44LTY5LjYtNzEuMy0xNTAuMy04MS4xLTI0MC45LTUzLjQtMzguNiAxMS44LTY2LjEgMzgtOTMuNiA2NS41LTE5NC43IDE5NC41LTM4OS43IDM4OC43LTU4NC42IDU4M0w0NjQ1LjItMzk3MmMtMjguNCAyOC4zLTU2LjcgNTYuNi04NS4xIDg0LjlsLTM2Mi44IDM2My40Yy0yMS41IDIyLjEtNDIuOCA0NC41LTY0LjYgNjYuMy0xMjUuNCAxMjUuNi0yNTEuMiAyNTAuNy0zNzYuMSAzNzYuOC0xOS42IDE5LjgtMzkuMyA0MS40LTUyLjEgNjUuOC00OC41IDkxLjgtMjMuOSAyMDUuNiA0NC4yIDI2OS4xIDgyLjggNzcuMyAxOTQuNiA5My42IDI4OS4xIDMyLjggMjEuMy0xMy43IDM5LjItMzMgNTcuNC01MSAxNDQuMi0xNDMuMyAyODguMS0yODYuNyA0MzItNDMwLjEiIHN0eWxlPSJmaWxsOiNiZmJmYmYiIHRyYW5zZm9ybT0ibWF0cml4KC4wNTQxNyAwIDAgLS4wNTQxNyAtMy45IDUxLjY4KSIvPjxwYXRoIGQ9Im0zMzEuODI0IDE4My45OTYtMjYuOTMzIDI2LjkzMy0zLjA0NS4yOTItMy4xNjMtMy4xNjNjLjAyNy0xLjAxMy4wNi0yLjE1LjA5Mi0zLjIzNGwyNi4zNy0yNi4zN2MxLjgwNC0uOTIgMy40ODgtLjk3IDUuMDMyLjIyOCAxLjY1OCAxLjI4OSAyLjE2NyAzLjAyOCAxLjY0NyA1LjMxNG0xNy4zODkgMzguNTI1IDEuMDUgMy44Mi0yLjY2NSAzLjEyYy0zLjYxMy41NTItMzEuOTMzLjcxLTM4LjM1Mi4yNDNsLTMuMTEtMy4xMS43NjQtMy43MzdjMS42NjMtMS42MzYgMy4zMzctMS45NiA1LjE1Mi0xLjk2cTE2LjA0LjAxNyAzMi4wOC0uMDA2YzEuNjQ2IDAgMy4xNzQuMzQxIDUuMDggMS42M20tNjkuMzQ4LTU5LjczMyAyLjUxOS0yLjUxOWMyLjE3OC0uNTc0IDQuMjc0LS42NDQgNi4wNzggMS44NTMuMDg3Ljc5LjMxNCAxLjk0LjMxNCAzLjA4Ny4wMjcgMTEuMTMyLjAxNiAyMi4yNTkuMDA2IDMzLjM5IDAgLjcyNy0uMTE0IDEuNDUzLS4xNzQgMi4xMy0xLjI0IDIuMjkxLTMuMTI1IDMuMDE3LTUuNzM2IDIuNjMybC0yLjk2NC0yLjk2M2MtLjA4LTEyLjI3NS0uMDIxLTI0Ljg0Ny0uMDQzLTM3LjYxIiBjbGFzcz0ic3QzIi8+PC9zdmc+",
+      "category": "media",
+      "image": "docker.io/linuxserver/ombi:4.53.10@sha256:d493ea6aeeb50f92e22c6c0c9ef70b630b0b2cc7446aa999b056631bb3c115cc",
+      "version": "4.53.10",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 3579,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/Ombi/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/ombi.svg"
+        }
+      },
+      "project": "https://github.com/Ombi-app/Ombi",
+      "stars": 4111
     },
     {
       "id": "open-webui",
@@ -3648,7 +3954,7 @@
         }
       },
       "project": "https://github.com/open-webui/open-webui",
-      "stars": 157581
+      "stars": 162572
     },
     {
       "id": "overseerr",
@@ -3708,7 +4014,7 @@
         }
       },
       "project": "https://github.com/sct/overseerr",
-      "stars": 4963
+      "stars": 4940
     },
     {
       "id": "pairdrop",
@@ -3768,7 +4074,7 @@
         }
       },
       "project": "https://github.com/schlagmichdoch/PairDrop",
-      "stars": 11740
+      "stars": 12139
     },
     {
       "id": "paperless-ngx",
@@ -3891,7 +4197,7 @@
         }
       },
       "project": "https://github.com/paperless-ngx/paperless-ngx",
-      "stars": 47600
+      "stars": 50150
     },
     {
       "id": "photoprism",
@@ -3950,7 +4256,7 @@
         }
       },
       "project": "https://github.com/photoprism/photoprism",
-      "stars": 40395
+      "stars": 40602
     },
     {
       "id": "pihole",
@@ -4013,7 +4319,7 @@
         }
       ],
       "project": "https://github.com/pi-hole/pi-hole",
-      "stars": 61642
+      "stars": 63188
     },
     {
       "id": "pinchflat",
@@ -4079,7 +4385,7 @@
         }
       },
       "project": "https://github.com/kieraneglin/pinchflat",
-      "stars": 5439
+      "stars": 5522
     },
     {
       "id": "planka",
@@ -4196,7 +4502,7 @@
         }
       },
       "project": "https://github.com/plankanban/planka",
-      "stars": 12665
+      "stars": 12771
     },
     {
       "id": "plex",
@@ -4328,7 +4634,7 @@
         }
       },
       "project": "https://github.com/PrivateBin/PrivateBin",
-      "stars": 8726
+      "stars": 8825
     },
     {
       "id": "prowlarr",
@@ -4376,7 +4682,60 @@
         }
       },
       "project": "https://github.com/Prowlarr/Prowlarr",
-      "stars": 7488
+      "stars": 7853
+    },
+    {
+      "id": "pyload",
+      "name": "pyLoad",
+      "summary": "Downloads from file hosts and links you paste: queues, retries, captchas and unpacking in one place.",
+      "description": "pyLoad downloads from one-click file hosts, plain links and container files,\nwith a queue, retries, premium accounts, captcha help and unpacking of what\nit fetches. Finished downloads go to the shared Downloads folder.\n\nIts login is pyload, password pyload, until you change it under Settings,\nUsers. Do that on the first visit.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cGF0aCBkPSJNODguOSAyLjFjNS44LS4xIDExLjcuMyAxNy41LS4zaDgzLjljMTIuMy0uNCAyNC43LS4xIDM3LS4ySDMyMmMxNi4zLjYgMzIuNi0uMyA0OC45LjYgMi4yLjQgNC41LjggNi42IDEuOCAxLjEuOCAyLjIgMS43IDMuNCAyLjMuOS4zIDEuNi0uNiAyLjMtMSAuOC0uNSAxLjUtMS4xIDIuMy0xLjYgMy4zLTEuMiA2LjctMS45IDEwLjItMS43IDcuMi0uNiAxNC40LS4yIDIxLjYtLjMgMy41LjEgNy4xLS4yIDEwLjYuMiAzLjkuNCA3LjktLjMgMTEuOS41IDYgLjUgMTEuOSAyIDE3LjUgNC4xLjguMyAxLjcuNyAyLjUgMSAuNy4zIDEuNC43IDIuMSAxLjEuMy4xLjguNCAxLjEuNSAzLjEgMS40IDUuNyAzLjcgOC43IDUuMyAxLjIgMS4yIDIuNSAyLjQgMy44IDMuNCAxLjYgMS41IDMuMiAzIDQuNiA0LjdsLjguOCAxLjggMi40aC4yYy40LjcuOCAxLjQgMS4zIDIuMWwuMy0uMWMuOSAxLjYgMiAzLjEgMyA0LjYuNC41LjggMSAxLjIgMS42LjIuNS40IDEuMS43IDEuNi40LjEuNy4zIDEuMS40LS4zIDAtLjguMS0xIC4xLjUuNiAxIDEuMiAxLjUgMS45LjEuMy4zLjguNCAxLjFzLjQuOC41IDFjLjUgMSAxLjEgMi4xIDEuNiAzLjFsMS41IDMuNmMuOCAxLjYgMS4zIDMuNCAyIDUuMSAxIDIuNSAxLjggNS4xIDIuNiA3LjYgMi44IDguNiA0LjYgMTcuNCA2LjYgMjYuMSAyLjEgMTAuOCA0LjEgMjEuNyA0LjggMzIuNy42IDIuNC4zIDUgLjUgNy40LjggNC42LjMgOS4zLjQgMTQtLjMgMy4yLjIgNi40IDAgOS42LS4xLTIuMi4xLTQuNS0uNC02LjctLjEgMTAuMy0xLjggMjAuNi0zLjggMzAuNy0xLjQgNi4zLTMuMyAxMi42LTUuMiAxOC44LTIgNS4zLTMuNyAxMC43LTUuOSAxNnEtLjYgMS44LTEuNSAzLjZjLS4zLjktLjcgMS43LTEgMi42LS4zLjctLjcgMS40LTEgMi0uMy45LS43IDEuNy0xIDIuNi0uNC44LS45IDEuNi0xLjMgMi41bC0uNiAxLjJjLS43IDEtMS4yIDItMS44IDMtMS4xIDIuMi0yLjQgNC4yLTMuOSA2LjItMS4xIDEuNy0yLjMgMy40LTMuNSA1LTEuMSAxLjMtMi4yIDIuNy0zLjMgNC0yIDIuNS00LjcgNC4yLTcgNi40LS42LjQtMS4zLjgtMS45IDEuMnYuM2MtLjYuMy0xLjEuNy0xLjcgMS0xLjYgMS0zLjIgMi01IDIuOS0uMy4xLS44LjQtMSAuNS0xLjEuNi0yLjMgMS4yLTMuNSAxLjYtMS4zLjYtMi43IDEuMS00LjEgMS41LTUuMyAxLjYtMTAuOCAyLjUtMTYuNCAyLjlxLTMuOS0uMTUtNy44LjNoLTQyLjhjLTEuOC4xLTMuNyAwLTUuMi45LS40IDEuNCAwIDIuOS42IDQuMy41IDEuOC45IDMuNy45IDUuNXYzNi42Yy0uMiA3LjYtMi4xIDE1LTUgMjItLjIuNS0uMyAxLjEtLjUgMS42LS42IDEuNi0xLjMgMy4xLTIuMSA0LjYtLjIuNi0uNCAxLjMtLjYgMS45LS4zLjYtLjYgMS4xLS45IDEuNy0uOCAxLjktMS42IDMuOC0yLjYgNS43LS40LjctLjcgMS40LTEuMSAyLjEtLjMuNy0uNyAxLjQtMSAyLjEtLjUgMS0xIDIuMS0xLjYgMy4xLS40LjgtLjggMS43LTEuMiAyLjUtLjYuOS0xLjEgMS44LTEuNiAyLjctLjIuNS0uNSAxLS43IDEuNS0uMS4zLS40LjgtLjUgMS0uMS4zLS40LjgtLjUgMS4xbC0yLjEgMy42cS0uOSAxLjgtMi4xIDMuNmMtLjEuMy0uMy44LS40IDEuMS0uNyAxLjItMS40IDIuMy0yLjEgMy41LS4yLjUtLjQgMS4xLS43IDEuNi0yLjUgMy45LTQuNiA4LTcuMSAxMS45LS41LjktMSAxLjctMS41IDIuNi0uNS44LTEgMS43LTEuNSAyLjUtMy44IDYuMi03LjUgMTIuNC0xMS4zIDE4LjYtMS45IDIuOS0zLjYgNS45LTUuNiA4LjctMS4zIDIuNS0zIDQuOC00LjQgNy4zLTIgMi44LTMuOCA1LjgtNS45IDguNy0xIDItMi4zIDMuOC0zLjYgNS42LS4yLjctLjQgMS41LS43IDIuMy0uMS0uMi0uMi0uNy0uMi0uOS0uNiAxLTEuMiAyLTEuNyAzLS40LjYtLjggMS4zLTEuMiAxLjlzLS44IDEuMS0xLjEgMS43Yy0uNyAxLTEuNCAyLTIgMy4xbC03LjIgMTAuOGMtMi4xIDMtNCA2LjEtNi4yIDkuMS0zLjkgNS45LTggMTEuNy0xMS44IDE3LjdoLS4yYy0xLjEgMS43LTIuMyAzLjQtMy40IDUuMWgtLjNjLS41LjctLjkgMS41LTEuNCAyLjItMi41IDMtNC4zIDYuNi02LjggOS42LTEuNSAyLjUtNC4zIDMuNy02LjggNS0uMi4xLS43LjEtMSAuMi0yLjQuNy01LjEuNS03LjYuMi0uNS0uMy0xLS42LTEuNi0uOC0uMi4xLS43LjItLjkuMmwuMS0uNmMtMi44LS43LTQuNy0zLjEtNi40LTUuMmgtLjJjLS43LTEuMi0xLjUtMi40LTIuNC0zLjUtLjUtLjgtMS4xLTEuNS0xLjctMi4zLTEuMS0xLjUtMi4yLTMtMy41LTQuNGwtMS41LTIuMWMtLjUtLjgtMS4xLTEuNS0xLjctMi4yLTEuNS0yLjEtMy4xLTQuMS00LjYtNi4yLTEtMS4zLTItMi43LTIuOS00bC0uMi0uMWMtLjQtLjctLjgtMS40LTEuMy0yLjFoLS4zYy0uNC0uNy0uOS0xLjQtMS4zLTIuMWgtLjNjLS44LTEuMi0xLjUtMi40LTIuMy0zLjVsLS4yLS4xYy0uNS0uNy0xLjEtMS41LTEuNi0yLjItLjgtMS4xLTEuNi0yLjMtMi4zLTMuNGgtLjNjLS40LS43LS44LTEuNC0xLjMtMmgtLjNjLTEuNi0yLjctMy45LTQuOS01LjQtNy43aC0uM2MtLjQtLjctLjktMS40LTEuMy0yLjFoLS4zYy0uOC0xLjItMS42LTIuNC0yLjMtMy42aC0uMmMtLjYtLjktMS4zLTEuNy0xLjktMi42LS4zLS41LS43LTEtMS0xLjUtLjUtLjctMS4xLTEuMy0xLjYtMi0uMi0uNC0uNS0uOC0uNy0xLjMtMy00LjEtNS44LTguMy04LjgtMTIuMy0uNS0uNy0uOS0xLjQtMS4zLTIuMS0uNC0uNC0uNy0uOC0xLjEtMS4yLS41LS44LTEuMS0xLjYtMS43LTIuNC0xLjEtMS43LTIuMi0zLjMtMy4zLTVoLS4yYy0xLjUtMi40LTMuMS00LjgtNC45LTcuMS0uMy0uNC0uNi0uOC0uOC0xLjItMy4xLTQuNi02LjEtOS4yLTkuMi0xMy43LTIuNC0zLjEtNC41LTYuNS02LjctOS44LS40LS41LS43LTEtMS4xLTEuNi0uNC0uNy0uOS0xLjQtMS4zLTIuMS0xLjgtMy0zLjgtNS44LTUuNi04LjctLjQtLjctLjgtMS4zLTEuMi0yLTEtMS42LTItMy4yLTIuOS00LjgtMS43LTIuNy0zLjQtNS41LTUuMS04LjEtLjYtMS4xLTEuMy0yLjItMS45LTMuMi0uNS0xLTEuMS0yLTEuNy0zLS42LTEuMS0xLjMtMi4xLTEuOS0zLjItLjYtMS4yLTEuMy0yLjQtMi4xLTMuNS0uMi0uNS0uNC0xLS42LTEuNi0uNi0xLTEuMy0yLTEuOS0zLjEtLjQtLjgtLjgtMS43LTEuMi0yLjUtLjYtMS4yLTEuMy0yLjUtMS45LTMuNy0uMy0uNy0uNy0xLjQtMS0yLS41LTEtMS0yLjEtMS42LTMuMS0uMi0uNS0uNS0xLS43LTEuNS0uMy0uOS0uNy0xLjctMS0yLjYtLjQtLjgtLjgtMS42LTEuMS0yLjUtLjQtMS4xLS44LTIuMS0xLjItMy4xLTIuMi02LjgtMy4yLTEzLjktMy0yMXYtNDMuN2MtMy42IDEuMi03LjQgMS41LTExLjIgMS44SDg2Yy0zLjMuMS02LjUtLjYtOS43LS41LTcuNS0uNy0xNS4xLTIuMy0yMi01LjUtMS0uNC0yLS44LTMuMS0xLjItMS4xLS43LTIuMy0xLjQtMy40LTItMi0xLjEtNC0yLjMtNS44LTMuN3EtMS4wNS0uOS0yLjEtMS41Yy0uOC0uOC0xLjYtMS41LTIuNi0yLTIuMi0yLTQuMy00LjItNi4zLTYuMy0yLTIuNC0zLjktNC45LTUuOC03LjMtMS4yLTItMi43LTMuOS0zLjgtNS45LS40LS42LS44LTEuMi0xLjItMS45LS41LTEtMS0yLTEuNS0zLjEtLjQtLjctLjctMS40LTEuMS0yLjEtLjYtMS4yLTEuMS0yLjQtMS42LTMuNi02LjgtMTYuMS0xMC4xLTMzLjMtMTMtNTAuNC0uNy00LjgtMS4zLTkuNS0xLjgtMTQuMy4xLTIuOS0uNy01LjgtLjUtOC43LjEtNi41LS4xLTEzIC4xLTE5LjUtLjYuNC0uNiAxLjMtLjYgMS45LjEgNi44LjEgMTMuNyAwIDIwLjUtLjEtNy41IDAtMTUtLjEtMjIuNCAxLjMtMi4xLjMtNC41LjYtNi44IDAgMS44IDAgMy43LjQgNS41IDAtNC45LjgtOS44IDEuMy0xNC42IDEuNC0xMC40IDMuNC0yMC44IDYtMzEgMS41LTYuMiAzLjQtMTIuNCA1LjktMTguMy42LTEuNCAxLjItMi43IDEuOC00LjEuNC0uOC44LTEuNyAxLjMtMi41bDEuNS0zYy4zLS40LjYtLjcuOS0xLjEuMi0uNS40LTEuMS43LTEuNiAxLjUtMiAyLjgtNC4xIDQuMi02LjJoLjJjLjYtLjggMS4zLTEuNyAxLjktMi41bC4xLS4xYy44LS45IDEuNi0xLjkgMi40LTIuOS42LS42IDEuMi0xLjIgMS43LTEuOCAxLjMtMS41IDIuOC0zIDQuMy00LjMgMS4xLS42IDItMS41IDIuOS0yLjUgMS0uNiAxLjktMS4yIDIuNy0ybC4xLS4yYzEuMi0uNyAyLjQtMS41IDMuNC0yLjUgMS42LTEgMy4yLTEuOSA0LjctMi45LjMtLjEuOC0uNCAxLjEtLjUgMi0xLjEgNC0yLjMgNi4yLTMuMS45LS40IDEuNy0uOSAyLjUtMS40LjMgMCAuOC0uMSAxLjEtLjEuMy0uMi44LS41IDEtLjcgMi41LS44IDUtMS44IDcuNi0yLjZDNzUuMSAzLjYgODIgMi42IDg4LjkgMi4xTTM3IDM2LjVjLTkuOCAxMC44LTE1LjkgMjQuNi0xOC45IDM4LjgtNS43IDIyLjctOC44IDQ2LjMtNi45IDY5LjcuOSAxMi4yIDMuMyAyNC4yIDUuNyAzNi4xIDEuNCA1LjggMi43IDExLjcgNC44IDE3LjQgNC41IDE0LjkgMTIuNyAyOSAyNS4xIDM4LjYgOS43IDcuNyAyMi4xIDExLjUgMzQuNCAxMS42aDQwYzAtMTYuMiAwLTMyLjQuMi00OC42LjEtNS0uMi0xMCAuNy0xNC45IDIuNi0xNS43IDExLjYtMjkuOCAyMy4zLTQwLjMgMTItMTAuNyAyNy4yLTE4LjIgNDMuMi0yMC4xIDguOS0xLjEgMTcuOS0uNCAyNi45LS42IDM0LjMgMCA2OC43IDAgMTAzLS4xIDIzLjctLjkgNDUuOC0xNy42IDUzLjMtNDAgMy40LTkuMyAzLjUtMTkuNCAzLjItMjkuMlYxMi4yYy0xNy0uMi0zNC0uMS01MC45LS4yLTc3LjEtLjItMTU0LjEuMS0yMzEuMi4xLTIwLjguMS00MS44IDguOC01NS45IDI0LjRtMzUwLjYtMjQuNHYzOS4xYzAgNi40LjEgMTIuNy0uNCAxOS4xLS45IDktMy40IDE3LjktNy43IDI1LjktMTEuNiAyMi45LTM1LjMgMzkuMy02MSA0MS40LTcuOS41LTE1LjguMi0yMy43LjNoLTkxLjZjLTUuMyAwLTEwLjYtLjEtMTYgLjMtOS4xLjktMTggMy45LTI1LjcgOC44LTE2LjkgMTAuNC0yOC4zIDI5LjUtMjguNSA0OS41LS4xIDM2LjUgMCA3My4xLS4xIDEwOS42IDAgMi41LjEgNSAuOCA3LjQgMi4yIDguNCA2LjUgMTYgMTAuNCAyMy43IDEwLjYgMTkuMyAyMi42IDM3LjkgMzUgNTYuMiAxMC41IDE1LjggMjEuNiAzMS4yIDMyLjYgNDYuNiA4LjYgMTIuMSAxNy41IDI0IDI2LjMgMzYgNi44IDkuMSAxMy43IDE4LjEgMjAuNSAyNy4yIDE0LjktMjEuNCAyOS43LTQzIDQ0LTY0LjkgMTguNS0yOC4yIDM2LjYtNTYuNyA1Mi43LTg2LjMgMy4yLTYuNCA2LjctMTIuNyA5LjUtMTkuMyAzLjktOC43IDguMi0xNy45IDcuOC0yNy43di00MS4ySDI1Mi44VjI0OWgxNzMuOGM1LjIgMCAxMC40LjEgMTUuNS0uNyA4LjQtMS4yIDE2LjYtNC42IDIzLjItMTAuMSA3LjYtNi4zIDEyLjktMTQuOCAxNy4yLTIzLjYgMy02LjYgNS44LTEzLjIgOC4xLTIwIDcuNS0xOS45IDExLjMtNDEuMyAxMC45LTYyLjYtLjMtMjAuOS00LjQtNDEuNS05LjQtNjEuOC0yLjktMTAuOC02LjYtMjEuNC0xMi4zLTMxLTQuNi03LjctMTAuNi0xNC42LTE4LjItMTkuMy04LjUtNS41LTE4LjctNy44LTI4LjctNy44LTE1LjEgMC0zMC4yLjEtNDUuMyAwIi8+PHBhdGggZD0iTTMxNS4yIDI5NC4yYzUuMS0xLjEgMTAuNy0uNSAxNS40IDIgNS40IDIuNyA5LjYgNy44IDExLjIgMTMuNyAxLjcgNS45LjcgMTIuNC0yLjUgMTcuNi0yLjkgNC41LTcuMyA4LjEtMTIuNSA5LjYtNS45IDEuOC0xMi42IDEuMS0xNy45LTIuMS01LTIuOS04LjgtNy44LTEwLjMtMTMuNS0xLjUtNS40LS44LTExLjQgMi0xNi4zIDMtNS42IDguNS05LjYgMTQuNi0xMW0uOSAxMXEtMi4xIDEuMDUtMy45IDIuNGwtLjEuMWMtLjYuMy0xIC43LTEuMyAxLjMtLjQuOC0uOCAxLjctMS4yIDIuNS0uOSAyLjItLjUgNC43LS41IDcgLjIuNS40IDEuMS42IDEuNiAxLjEgMyAzLjYgNS4xIDYuNiA2LjEgMyAuNyA2LjIuNyA5LjEtLjUgMi4xLTEgMy42LTIuOSA1LTQuNi41LTEuOCAxLjEtMy41IDEuMy01LjMtLjEtMS44LS42LTMuNS0xLjEtNS4xLS40LS42LS44LTEuMi0xLjEtMS44LTEtMS40LTIuNC0yLjQtMy45LTMuMy0zLS44LTYuMS4xLTkuMS0uMyAyLjUtLjEgNSAuMSA3LjQtLjQtMi42LjEtNS4yLS4zLTcuOC4zIi8+PHBhdGggZD0iTTM3IDM2LjVjMTQuMS0xNS42IDM1LjEtMjQuMyA1Ni0yNC4zIDc3LjEgMCAxNTQuMS0uMyAyMzEuMi0uMSAxNyAuMSAzNC0uMSA1MC45LjJWNTVjLjMgOS44LjEgMTkuOC0zLjIgMjkuMi03LjYgMjIuNS0yOS43IDM5LjEtNTMuMyA0MC0zNC4zLjItNjguNy4xLTEwMyAuMS05IC4xLTE3LjktLjUtMjYuOS42LTE2LjEgMS45LTMxLjIgOS40LTQzLjIgMjAuMS0xMS43IDEwLjUtMjAuNyAyNC42LTIzLjMgNDAuMy0uOSA0LjktLjYgOS45LS43IDE0LjktLjIgMTYuMi0uMiAzMi40LS4yIDQ4LjZoLTQwYy0xMi4zLS4xLTI0LjctMy45LTM0LjQtMTEuNi0xMi40LTkuNi0yMC43LTIzLjctMjUuMS0zOC42LTItNS43LTMuMy0xMS42LTQuOC0xNy40LTIuNS0xMS45LTQuOC0yMy45LTUuNy0zNi4xLTEuOS0yMy40IDEuMy00NyA2LjktNjkuNyAyLjktMTQuMyA5LTI4LjEgMTguOC0zOC45IiBzdHlsZT0iZmlsbDojMzY3M2E1Ii8+PHBhdGggZD0iTTM4Ny42IDEyLjFoNDUuM2MxMCAuMSAyMC4yIDIuNCAyOC43IDcuOCA3LjYgNC44IDEzLjcgMTEuNyAxOC4yIDE5LjMgNS44IDkuNiA5LjUgMjAuMiAxMi4zIDMxIDUgMjAuMiA5LjEgNDAuOSA5LjQgNjEuOC41IDIxLjMtMy40IDQyLjYtMTAuOSA2Mi42LTIuMyA2LjgtNS4yIDEzLjQtOC4xIDIwLTQuMyA4LjgtOS42IDE3LjMtMTcuMiAyMy42LTYuNSA1LjUtMTQuNyA4LjktMjMuMiAxMC4xLTUuMS44LTEwLjMuNy0xNS41LjdIMjUyLjh2MTQuOGgxMTkuN1YzMDVjLjQgOS44LTMuOSAxOS03LjggMjcuNy0yLjggNi42LTYuMyAxMi45LTkuNSAxOS4zLTE2LjEgMjkuNi0zNC4yIDU4LjItNTIuNyA4Ni4zLTE0LjIgMjEuOS0yOSA0My40LTQ0IDY0LjktNi44LTkuMS0xMy43LTE4LjEtMjAuNS0yNy4yLTguOC0xMi0xNy43LTIzLjktMjYuMy0zNi0xMS0xNS40LTIyLjEtMzAuOC0zMi42LTQ2LjYtMTIuMy0xOC4zLTI0LjMtMzYuOC0zNS01Ni4yLTMuOS03LjctOC4yLTE1LjMtMTAuNC0yMy43LS43LTIuNC0uOS00LjktLjgtNy40IDAtMzYuNS0uMS03My4xLjEtMTA5LjYuMS0yMCAxMS42LTM5LjEgMjguNS00OS41IDcuNy00LjkgMTYuNi03LjkgMjUuNy04LjggNS4zLS40IDEwLjYtLjMgMTYtLjNoOTEuNmM3LjktLjEgMTUuOC4yIDIzLjctLjMgMjUuNy0yLjEgNDkuNC0xOC41IDYxLTQxLjQgNC4yLTggNi44LTE2LjkgNy43LTI1LjkuNS02LjQuMy0xMi43LjQtMTkuMXptLTcyLjQgMjgyLjFjLTYuMSAxLjQtMTEuNiA1LjQtMTQuNyAxMS0yLjggNC45LTMuNCAxMC45LTIgMTYuMyAxLjUgNS42IDUuMyAxMC41IDEwLjMgMTMuNSA1LjMgMy4xIDEyIDMuOSAxNy45IDIuMSA1LjItMS41IDkuNy01IDEyLjUtOS42IDMuMi01LjIgNC4yLTExLjcgMi41LTE3LjYtMS42LTUuOS01LjgtMTAuOS0xMS4yLTEzLjctNC42LTIuNS0xMC4xLTMuMS0xNS4zLTIiIHN0eWxlPSJmaWxsOiNmZmQxNDciLz48L3N2Zz4=",
+      "category": "media",
+      "image": "docker.io/linuxserver/pyload-ng:0.5.0@sha256:c8b5e908760d0b596049cfa426fd3e161e6b8a4248d9bc6b7bb6109cda06f896",
+      "version": "0.5.0",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8000,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "downloads",
+          "path": "/downloads",
+          "shared": true
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=PGID=1000\nEnvironment=PUID=1000\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.downloads }}:/downloads:z\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/PyLoad/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/pyload.svg"
+        }
+      },
+      "project": "https://github.com/pyload/pyload",
+      "stars": 3927
     },
     {
       "id": "qbittorrent",
@@ -4441,7 +4800,7 @@
         }
       },
       "project": "https://github.com/qbittorrent/qBittorrent",
-      "stars": 41314
+      "stars": 43305
     },
     {
       "id": "radarr",
@@ -4511,7 +4870,7 @@
         }
       },
       "project": "https://github.com/Radarr/Radarr",
-      "stars": 14702
+      "stars": 15108
     },
     {
       "id": "readeck",
@@ -4552,6 +4911,132 @@
       },
       "project": "https://codeberg.org/readeck/readeck",
       "stars": 1184
+    },
+    {
+      "id": "romm",
+      "name": "RomM",
+      "summary": "Organize a collection of retro game ROMs, with covers and details filled in, and play them in the browser.",
+      "description": "RomM scans a library of game ROMs for over 400 platforms, fills in covers,\nscreenshots and details, and plays many of them in the browser through\nEmulatorJS and Ruffle. It keeps saves and states, handles multi-disc games,\npatches and manuals, and has accounts for each person you share it with.\n\nFor its library, pick the shared folder that holds your ROMs, one folder per\nplatform (roms/gba, roms/snes, ...), so you can add games from Files. Make\nthe administrator on the first visit.\n\nMetadata comes from Hasheous with no key. IGDB, ScreenScraper, SteamGridDB\nand RetroAchievements fill in more once you give their keys, all optional.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiIHZpZXdCb3g9IjAgMCAyNzAuOTMzIDI3MC45MzMiPjxkZWZzPjxjbGlwUGF0aCBpZD0iYSIgY2xpcFBhdGhVbml0cz0idXNlclNwYWNlT25Vc2UiPjxlbGxpcHNlIGN4PSI1MTEuODc1IiBjeT0iNTEyLjU1MSIgcng9IjI1NS45NDYiIHJ5PSIyNTUuOTg0IiBzdHlsZT0iZmlsbDpub25lIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImIiIGNsaXBQYXRoVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48ZWxsaXBzZSBjeD0iMTM1LjQ1NyIgY3k9IjEzNS40NzEiIHJ4PSIxMzUuNDM2IiByeT0iMTM1LjQ1NiIgc3R5bGU9ImZpbGw6bm9uZSIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJjIiBjbGlwUGF0aFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PGVsbGlwc2UgY3g9IjUxMS44NzUiIGN5PSI1MTIuNTUxIiByeD0iMjU1Ljk0NiIgcnk9IjI1NS45ODQiIHN0eWxlPSJmaWxsOm5vbmUiLz48L2NsaXBQYXRoPjwvZGVmcz48cGF0aCBkPSJNMjU1LjkyOCAyNTYuNTY0SDc2Ny44MlY3NjguNTRIMjU1LjkyOFoiIGNsYXNzPSJiYWNrZ3JvdW5kLWxpZ2h0IiBjbGlwLXBhdGg9InVybCgjYSkiIHN0eWxlPSJmaWxsOiNlZGU1Zjg7ZmlsbC1vcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xMzUuNDA3IC0xMzUuNzUpc2NhbGUoLjUyOTE2KSIvPjxwYXRoIGQ9Im03MTQuMzY2IDI1Ni41NjQtNDU4LjQ0IDQ1OC40NHY1My41MzZINzY3LjgyVjI1Ni41NjRaIiBjbGFzcz0iYmFja2dyb3VuZC1kYXJrIiBjbGlwLXBhdGg9InVybCgjYSkiIHN0eWxlPSJmaWxsOiNiZWE0ZTE7ZmlsbC1vcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0xMzUuNDA3IC0xMzUuNzUpc2NhbGUoLjUyOTE2KSIvPjxnIGNsaXAtcGF0aD0idXJsKCNiKSIgc3R5bGU9ImRpc3BsYXk6aW5saW5lIj48cGF0aCBkPSJNNjAxLjkxIDc2OC41NGMtMi43MzUtLjA2Ni00My4zNy00Ny43MTctODMuNzM2LTc5LjI2MS0yLjc4NC0yLjE3Ni02LjY1LTUuMi04LjU5My02LjcyMS0zLjg4Ni0zLjA0NS0xMC43ODQtNy4wNi0xMS40NzktNy40NjEtMS4xOS0uNjg3LTIuMzkzLTEuMjcyLTYuNjY1LTMuMTUtNC41MjQtMS45OS0xMy41NjctNC41NDItMTguNzcyLTUuMjk4LTguNDk4LTEuMjM2LTMzLjg0LTEuNjM5LTk2LjI1MS0xLjU4MmwtMTIwLjQ4Ni4xMWMtLjAxNi04Mi4xODQtLjAxLTIzNi4wMzYtLjAxMy0zMDUuMTA4bDg4LjgzMS4yMzJjMzkuMDI5LjEwMSA0MC44NDctLjE4OSA0Ny4xNDQtMy4wMDggMTMuNDQzLTYuMDE5IDY4LjkwNi03Ni41MyA4My4xMTQtODIuOTczIDcuMjU0LTMuMjkgMTYuNjAzLTQuNzAyIDIzLjkxOC0zLjIwMiAxLjU4MS4zMjQgNi42MjYgMS4xNTcgMTEuMjEyIDEuODUyIDEwLjg5NSAxLjY1IDE4LjIxOCAyLjc1NCAzNS40MzQgNy4zNzYgMjguNjc2IDcuNjk3IDU2LjYzOCAxOS4zODYgNTguNjYgMjAuMzEgMTEuOTM3IDUuNDUzIDI1LjQxMSAxMi40NzIgMjkuNDMgMTYuMjcxIDEuNTkgMS41MDQgMy4yODIgMy41NDIgNC4wODMgNC44NTIgMy41MjQgNS43NjUgMTEuMDM0IDE5Ljg0NSAxMS43NTYgMjIuMzMzIDkuMTc1IDIyLjAwNyAxNy4zNTYgNDQuMzgxIDI1LjczMyA2Ni43IDMuOTc5IDExLjQxNSA4LjMzNiAyMi41NyAxMi4yNzYgMzMuOTQ1IDMuMzU4IDkuNzg1IDEwLjYxNCAzMC4xMjggMTEuMDQ1IDMwLjk2OCA1LjYwNCAxNS43MTcgMTAuNDE5IDMxLjY1NSAxNS4yMDQgNDcuNjQzIDIuOTg5IDkuOTMgNi42NzQgMjIuODYyIDEwLjI1MyAzNi42MjYgNS4zOSAxOC4xMTggMTAuOTA5IDM2LjIwNSAxNC4yMjYgNTQuODg5LjcxOCAzLjk2IDMuMjY0IDE5LjgwMiAzLjQ0NSAyMS4wNTMuNDM3IDMuMDI2IDMuMjc3IDI1Ljg2NyAzLjg1MSAzMS4wNzMgMi42MjYgMjMuODEgMi4xNSA2OC41NDUtMTcuNjc4IDEwMS41NC0uMS4xNjctMi42NS4wMzEtMi43MDcuMDMyLTkuMDQyLjA2NS0zMS45MDctLjAzLTM5LjY2NC0uMDQzLTE1Ljk0LS4wMjktODMuNTAxLjAwNS04My41MDguMDA1eiIgY2xhc3M9ImxvZ28tc2Vjb25kYXJ5IiBzdHlsZT0iZmlsbDojMzcxZjY5O2ZpbGwtb3BhY2l0eToxO3N0cm9rZS13aWR0aDowO3N0cm9rZS1kYXNoYXJyYXk6bm9uZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTEzNS40MDcgLTEzNS43NSlzY2FsZSguNTI5MTYpIi8+PHBhdGggZD0iTTExNS44OTQgOS4yNTZjLTcgMy4xNzMtMzcuNDE1IDQxLjE4LTQzLjk5MiA0NC4xMjUtMy4zMzEgMS40OTItNC4yOTQgMS42NDUtMjQuOTQ3IDEuNTkxbC00Ni45NC0uMTg5YzAgMzYuNTUtLjAwMiAxMTcuOTYzLjAwNiAxNjEuNDVsMjYuNDU2LS4wMjNMMjA0LjI2IDM4LjM2Yy0uNzUtMS4zODctMS44NC0zLjA5NS0yLjM4OC0zLjk5LS40MjQtLjY5NC0xLjE4LTEuNjMzLTIuMDIxLTIuNDI4LTIuMTI2LTIuMDEtOS4yNTYtNS43MjUtMTUuNTczLTguNjEtMTAuMTQ0LTQuNjMzLTIwLjIwNC03LjY4LTMxLjA0MS0xMC43NDgtOS4xMS0yLjQ0Ni0xNy4yNDktMy42MjYtMTguNzUyLTMuOTAzLTIuNDEzLS40NDQtNS4wMzEtLjg0LTUuOTMyLS45OC0uNjQxLS4wOTgtNi41MjUtMS4yMjUtMTIuNjU4IDEuNTU1WiIgY2xhc3M9ImxvZ28tcHJpbWFyeSIgc3R5bGU9ImZpbGw6IzU1M2U5ODtmaWxsLW9wYWNpdHk6MTtzdHJva2Utd2lkdGg6MCIvPjwvZz48ZyBjbGlwLXBhdGg9InVybCgjYykiIHN0eWxlPSJkaXNwbGF5OmlubGluZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTEzNS40MDcgLTEzNS43NSlzY2FsZSguNTI5MTYpIj48Y2lyY2xlIGN4PSI1MzAuNTMyIiBjeT0iMzgxLjgxNyIgcj0iMzEuNTI5IiBjbGFzcz0iZG90LWxpZ2h0IiBzdHlsZT0iZmlsbDojZTZjN2E3O2ZpbGwtb3BhY2l0eToxO3N0cm9rZS13aWR0aDowO3N0cm9rZS1saW5lam9pbjpiZXZlbDtzdHJva2UtZGFzaGFycmF5Om5vbmUiLz48Y2lyY2xlIGN4PSI0NzEuNTY1IiBjeT0iNDQwLjM0OCIgcj0iMzEuNTI5IiBjbGFzcz0iZG90LWxpZ2h0IiBzdHlsZT0iZmlsbDojZTZjN2E3O2ZpbGwtb3BhY2l0eToxO3N0cm9rZS13aWR0aDowO3N0cm9rZS1saW5lam9pbjpiZXZlbDtzdHJva2UtZGFzaGFycmF5Om5vbmUiLz48Y2lyY2xlIGN4PSI1OTAuNjAxIiBjeT0iNDM5LjI1MiIgcj0iMzEuNTI5IiBjbGFzcz0iZG90LWRhcmsiIHN0eWxlPSJmaWxsOiNlMWEzOGQ7ZmlsbC1vcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjA7c3Ryb2tlLWxpbmVqb2luOmJldmVsO3N0cm9rZS1kYXNoYXJyYXk6bm9uZSIvPjxjaXJjbGUgY3g9IjUzMC40NDEiIGN5PSI0OTkuOTQ4IiByPSIzMS41MjkiIGNsYXNzPSJkb3QtZGFyayIgc3R5bGU9ImZpbGw6I2UxYTM4ZDtmaWxsLW9wYWNpdHk6MTtzdHJva2Utd2lkdGg6MDtzdHJva2UtbGluZWpvaW46YmV2ZWw7c3Ryb2tlLWRhc2hhcnJheTpub25lIi8+PC9nPjwvc3ZnPg==",
+      "category": "media",
+      "image": "",
+      "version": "4.9.2",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 8080,
+        "path": "/",
+        "component": "app"
+      },
+      "volumes": [
+        {
+          "name": "assets",
+          "path": "/romm/assets"
+        },
+        {
+          "name": "config",
+          "path": "/romm/config"
+        },
+        {
+          "name": "library",
+          "path": "/romm/library",
+          "size": "large",
+          "shared": true
+        },
+        {
+          "name": "mysql",
+          "path": "/var/lib/mysql"
+        },
+        {
+          "name": "redis_data",
+          "path": "/redis-data"
+        },
+        {
+          "name": "resources",
+          "path": "/romm/resources",
+          "size": "medium"
+        }
+      ],
+      "settings": [
+        {
+          "key": "DB_PASSWD",
+          "label": "Database password",
+          "type": "password",
+          "default": "generate"
+        },
+        {
+          "key": "ROMM_AUTH_SECRET_KEY",
+          "label": "Sign-in key",
+          "type": "password",
+          "default": "generate",
+          "format": "hex",
+          "bytes": 32
+        },
+        {
+          "key": "IGDB_CLIENT_ID",
+          "label": "IGDB client ID (optional; api-docs.igdb.com/#account-creation)",
+          "type": "text"
+        },
+        {
+          "key": "IGDB_CLIENT_SECRET",
+          "label": "IGDB client secret (optional)",
+          "type": "password"
+        },
+        {
+          "key": "SCREENSCRAPER_USER",
+          "label": "ScreenScraper user name (optional)",
+          "type": "text"
+        },
+        {
+          "key": "SCREENSCRAPER_PASSWORD",
+          "label": "ScreenScraper password (optional)",
+          "type": "password"
+        },
+        {
+          "key": "STEAMGRIDDB_API_KEY",
+          "label": "SteamGridDB API key (optional)",
+          "type": "password"
+        },
+        {
+          "key": "RETROACHIEVEMENTS_API_KEY",
+          "label": "RetroAchievements API key (optional)",
+          "type": "password"
+        }
+      ],
+      "health": {
+        "http": "/api/heartbeat"
+      },
+      "quadlet": "",
+      "components": [
+        {
+          "name": "app",
+          "image": "docker.io/rommapp/romm:4.9.2@sha256:c81778afcafe7c865bdf156d1c62349aec3dfca3aca5ec0d6c2c2e8bfa9fb071",
+          "after": [
+            "db"
+          ],
+          "quadlet": "[Container]\nImage={{ .Image }}\nEnvironment=DB_HOST=db\nEnvironment=DB_NAME=romm\nEnvironment=\"DB_PASSWD={{ .Settings.DB_PASSWD }}\"\nEnvironment=DB_USER=romm-user\nEnvironment=HASHEOUS_API_ENABLED=true\nEnvironment=\"IGDB_CLIENT_ID={{ .Settings.IGDB_CLIENT_ID }}\"\nEnvironment=\"IGDB_CLIENT_SECRET={{ .Settings.IGDB_CLIENT_SECRET }}\"\nEnvironment=\"RETROACHIEVEMENTS_API_KEY={{ .Settings.RETROACHIEVEMENTS_API_KEY }}\"\nEnvironment=\"ROMM_AUTH_SECRET_KEY={{ .Settings.ROMM_AUTH_SECRET_KEY }}\"\nEnvironment=\"SCREENSCRAPER_PASSWORD={{ .Settings.SCREENSCRAPER_PASSWORD }}\"\nEnvironment=\"SCREENSCRAPER_USER={{ .Settings.SCREENSCRAPER_USER }}\"\nEnvironment=\"STEAMGRIDDB_API_KEY={{ .Settings.STEAMGRIDDB_API_KEY }}\"\nVolume={{ .Volumes.resources }}:/romm/resources:Z\nVolume={{ .Volumes.redis_data }}:/redis-data:Z\nVolume={{ .Volumes.library }}:/romm/library:z\nVolume={{ .Volumes.assets }}:/romm/assets:Z\nVolume={{ .Volumes.config }}:/romm/config:Z\n"
+        },
+        {
+          "name": "db",
+          "image": "docker.io/library/mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+          "wait_healthy": true,
+          "quadlet": "[Container]\nImage={{ .Image }}\nHealthCmd=[\"healthcheck.sh\",\"--connect\",\"--innodb_initialized\"]\nHealthInterval=10s\nHealthTimeout=5s\nHealthRetries=5\nHealthStartPeriod=30s\nHealthStartupInterval=10s\nEnvironment=MARIADB_DATABASE=romm\nEnvironment=\"MARIADB_PASSWORD={{ .Settings.DB_PASSWD }}\"\nEnvironment=MARIADB_RANDOM_ROOT_PASSWORD=true\nEnvironment=MARIADB_USER=romm-user\nVolume={{ .Volumes.mysql }}:/var/lib/mysql:Z\n"
+        }
+      ],
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/RomM/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/romm.svg"
+        }
+      },
+      "project": "https://github.com/rommapp/romm",
+      "stars": 14872
     },
     {
       "id": "sabnzbd",
@@ -4608,7 +5093,7 @@
         }
       },
       "project": "https://github.com/sabnzbd/sabnzbd",
-      "stars": 3161
+      "stars": 3258
     },
     {
       "id": "sonarr",
@@ -4678,7 +5163,7 @@
         }
       },
       "project": "https://github.com/Sonarr/Sonarr",
-      "stars": 17533
+      "stars": 18307
     },
     {
       "id": "speedtest-tracker",
@@ -4744,7 +5229,7 @@
         }
       },
       "project": "https://github.com/alexjustesen/speedtest-tracker",
-      "stars": 6053
+      "stars": 6171
     },
     {
       "id": "stash",
@@ -4816,7 +5301,7 @@
         }
       },
       "project": "https://github.com/stashapp/stash",
-      "stars": 13362
+      "stars": 13687
     },
     {
       "id": "stirling-pdf",
@@ -4868,7 +5353,102 @@
         }
       },
       "project": "https://github.com/Stirling-Tools/Stirling-PDF",
-      "stars": 95608
+      "stars": 100366
+    },
+    {
+      "id": "suwayomi",
+      "name": "Suwayomi",
+      "summary": "Read and download manga in the browser, from the sources of Tachiyomi's and Mihon's extensions.",
+      "description": "Suwayomi is a server for the extensions of Tachiyomi and Mihon, the Android\nmanga readers: install sources from its extension list, follow series in a\nlibrary, read in the browser and download chapters to keep. Mihon and its\nforks can sync with it too. It has no login until you set one under Settings,\nServer.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMTAwIDEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI1MCIgZmlsbD0iIzM1ZDRkNSIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjM5IiBmaWxsPSIjMUExQTFEIi8+PHBhdGggZD0iTTI2LjQ2IDM4LjA3bDE1LjYzMy0uMjdjMy4zNDgtLjA4MSAzLjM0OC0uMDgxIDQuNDgyLjc4My43ODMuOTcyIDEuMTYxIDEuNzAxIDEuNDA0IDIuOTE2LS4yMTYgMS4wNTMtLjU2NyAxLjU5My0xLjI0MiAyLjQwM2wtMy4zMjEgNC41MDljLS41MTMuNzAyLS41MTMuNzAyLS43NTYgMS41MzkuMjE2LjEwOC4yMTYuMTA4LjQ1OS4xODkgMi4zMjIgMS4yNjkgNC4zNDcgMy40MDIgNi4yOTEgNS4yMTFsMS41MzkgMS40MzFjLjQ1OS42MjEuNTk0IDEuMDUzLjYyMSAxLjgwOWwtMi4yNjggMi42MTljLS42NzUuNTQtMS4xODguNDU5LTIuMDUyLjM1MS0uNzAyLS41MTMtLjcwMi0uNTEzLTEuNDA0LTEuMjQybC0zLjg2MS0zLjk5NmMtLjgxLS44MzctMS42NzQtMS41OTMtMi41NjUtMi4zMjItLjk3Mi40NTktMS42Mi45OTktMi4zNzYgMS43MjgtNy4yOSA2LjcyMy03LjI5IDYuNzIzLTEwLjIwNiA2LjYxNS0xLjE2MS0uNDMyLTEuOTk4LTEuMjE1LTIuODA4LTIuMTMzLS4yNy0uOTE4LS4yNy0uOTE4LS4yNy0xLjYyIDEuMDgtLjkxOCAyLjE4Ny0xLjc1NSAzLjQwMi0yLjQ1NyA0LjQyOC0yLjU5MiA4LjA0Ni02LjE4MyAxMS4xMjQtMTAuMjg3IDEuMDI2LTEuNDMxIDEuMzUtMS45OTggMS42NzQtMi42NDZsLTEyLjE1LjA1NGMtLjU0LS4wNTQtLjU0LS4wNTQtMS4wOC0uNTk0LS4yNDMtMS4xMDctLjI3LTIuMTYtLjI3LTMuMjR2LTEuMzV6IiBmaWxsPSIjZmRmZGZkIi8+PHBhdGggZD0iTTc4LjY0OSAzNy44MzhsMS41NCAxLjUxM2MtLjU0IDguMDI3LTUuNDMyIDE2LjE5LTEwLjg2NSAyMS44MzgtMS40MDUgMS40MzMtMS44NjUgMS44OTItMy4wOCAyLjEwOGExMC4zODIgMTAuMzgyIDAgMDEtMi41NDEtLjgzOGwtMS4zNTItLjY3NWMtLjEwOC0xLjIxNi0uMTA4LTEuMjE2LjMyNC0xLjgzOGwzLjI0NC0zLjA4MWMzLjg5Mi0zLjg5MiA2LjE4OS05LjI3IDcuNTEzLTE0LjU0SDYxLjgxMXY3LjgzN2MtLjYyMi4yOTctLjk3My4yOTctMS42NDkuMjk3LTMuNzMgMC0zLjczIDAtNC4wMjctLjI5N1YzNi45MmwxOC40ODYtLjI5N2MxLjYyMi4wMjcgMi44MzguMDU0IDQuMDI3IDEuMjE2eiIgZmlsbD0iI2Y5ZjlmOSIvPjwvc3ZnPg==",
+      "category": "media",
+      "image": "ghcr.io/suwayomi/suwayomi-server:v2.4.2373-stable@sha256:7e25953e143c890417d1e69426281c6e8e470cca208b1cbdca684e8236c2bb13",
+      "version": "2.4.2373",
+      "exposure": "private",
+      "own_login": false,
+      "infrastructure": false,
+      "web": {
+        "port": 4567,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/home/suwayomi/.local/share/Tachidesk",
+          "size": "medium"
+        }
+      ],
+      "settings": [
+        {
+          "key": "TZ",
+          "label": "Time zone",
+          "type": "timezone",
+          "default": "auto"
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nEnvironment=\"TZ={{ .Settings.TZ }}\"\nVolume={{ .Volumes.data }}:/home/suwayomi/.local/share/Tachidesk:Z,U\n",
+      "source": {
+        "from": "compose",
+        "url": "https://github.com/Suwayomi/Suwayomi-Server-docker/blob/a44c088ba9c80879fb23c2822cb28ace33f153e1/docker-compose.yml",
+        "licence": "MPL-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "dashboard-icons",
+          "licence": "Apache-2.0",
+          "url": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d48edaaa9ee9ba390294d558e30497944d43532a/svg/suwayomi.svg"
+        }
+      },
+      "project": "https://github.com/Suwayomi/Suwayomi-Server",
+      "stars": 8272
+    },
+    {
+      "id": "swing-music",
+      "name": "Swing Music",
+      "summary": "A good-looking music player and streaming server for your own music files.",
+      "description": "Swing Music plays the music in a shared folder from any browser: albums,\nartists and folders, playlists, lyrics, daily mixes made from what you play,\nand scrobbling to Last.fm. For its music, pick the shared folder that holds\nyour library; Swing Music only reads it. Make the administrator on the first\nvisit.\n",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiBkYXRhLXNlbGZoc3Q9InN3aW5nLW11c2ljIj48cGF0aCBkPSJtMjU2IDUxMmMxNDEuNCAwIDI1Ni0xMTQuNiAyNTYtMjU2UzM5Ny40IDAgMjU2IDAgMCAxMTQuNiAwIDI1NnMxMTQuNiAyNTYgMjU2IDI1NiIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Im0zNTYgMjMzLTM0LjMtMTA4LjJjLTYuMi0xOS44LTIyLjItMjktNDQuMS0yOUgyMzljLTIyIDAtMzcuOSA5LjItNDQuMSAyOUwxNjAuNSAyMzNjLTYuMiAxOS4zLS41IDMyLjcgMTcuOCAzNS41IDE5LjggMi45IDQzLjUgNC42IDY4LjEgNXYxMTUuN2gtMzQuMWMtMTMuMyAwLTIyIDcuNS0yMiAxOC4zIDAgNS44IDMuNyA5LjkgOS4zIDkuOWgxMTcuM2M1LjYgMCA5LjQtNCA5LjQtOS45IDAtMTAuOC04LjgtMTguMy0yMi4xLTE4LjNoLTM0VjI3My41YzI0LjUtLjQgNDguMS0yLjEgNjgtNSAxOC4zLTIuOCAyNC0xNi4zIDE3LjgtMzUuNSIvPjwvc3ZnPg==",
+      "category": "media",
+      "image": "ghcr.io/swingmx/swingmusic:v2.1.13@sha256:51c971c0f7861f80817151d584755c3441f197ca9230e48376366a9055cbe23a",
+      "version": "2.1.13",
+      "exposure": "private",
+      "own_login": true,
+      "infrastructure": false,
+      "web": {
+        "port": 1970,
+        "path": "/"
+      },
+      "volumes": [
+        {
+          "name": "config",
+          "path": "/config"
+        },
+        {
+          "name": "music",
+          "path": "/music",
+          "size": "large",
+          "shared": true
+        }
+      ],
+      "health": {
+        "http": "/"
+      },
+      "quadlet": "[Container]\nImage={{ .Image }}\nContainerName={{ .Name }}\nNetwork={{ .Network }}\nVolume={{ .Volumes.config }}:/config:Z\nVolume={{ .Volumes.music }}:/music:z,ro\n",
+      "source": {
+        "from": "casaos",
+        "url": "https://github.com/IceWhaleTech/CasaOS-AppStore/blob/00d7a65411ac33e7105883c4b9fa78704527e8cf/Apps/SwingMusic/docker-compose.yml",
+        "licence": "Apache-2.0",
+        "converted": "2026-12-31",
+        "icon": {
+          "pack": "selfh.st/icons",
+          "licence": "CC-BY-4.0",
+          "url": "https://raw.githubusercontent.com/selfhst/icons/d040c8a974cf543814b1fc10f403ebe0614295fd/svg/swing-music.svg"
+        }
+      },
+      "project": "https://github.com/swingmx/swingmusic",
+      "stars": 2120
     },
     {
       "id": "syncthing",
@@ -4936,7 +5516,7 @@
         }
       },
       "project": "https://github.com/syncthing/syncthing",
-      "stars": 90019
+      "stars": 92370
     },
     {
       "id": "t3-code",
@@ -5033,7 +5613,7 @@
         }
       ],
       "project": "https://github.com/pingdotgg/t3code",
-      "stars": 49229
+      "stars": 118796
     },
     {
       "id": "tandoor",
@@ -5112,7 +5692,7 @@
         }
       },
       "project": "https://github.com/TandoorRecipes/recipes",
-      "stars": 8711
+      "stars": 8808
     },
     {
       "id": "tautulli",
@@ -5160,7 +5740,7 @@
         }
       },
       "project": "https://github.com/Tautulli/Tautulli",
-      "stars": 6626
+      "stars": 6671
     },
     {
       "id": "transmission",
@@ -5228,7 +5808,7 @@
         }
       },
       "project": "https://github.com/transmission/transmission",
-      "stars": 15372
+      "stars": 15648
     },
     {
       "id": "trilium",
@@ -5268,7 +5848,7 @@
         }
       },
       "project": "https://github.com/TriliumNext/Trilium",
-      "stars": 38672
+      "stars": 39785
     },
     {
       "id": "umami",
@@ -5339,7 +5919,7 @@
         }
       },
       "project": "https://github.com/umami-software/umami",
-      "stars": 39880
+      "stars": 41151
     },
     {
       "id": "uptime-kuma",
@@ -5376,7 +5956,7 @@
         }
       },
       "project": "https://github.com/louislam/uptime-kuma",
-      "stars": 93195
+      "stars": 96119
     },
     {
       "id": "vaultwarden",
@@ -5413,7 +5993,7 @@
         }
       },
       "project": "https://github.com/dani-garcia/vaultwarden",
-      "stars": 70132
+      "stars": 73604
     },
     {
       "id": "vikunja",
@@ -5488,7 +6068,7 @@
         }
       },
       "project": "https://github.com/go-vikunja/vikunja",
-      "stars": 5942
+      "stars": 6515
     },
     {
       "id": "wallabag",
@@ -5532,7 +6112,7 @@
         }
       },
       "project": "https://github.com/wallabag/wallabag",
-      "stars": 13040
+      "stars": 13124
     },
     {
       "id": "wallos",
@@ -5584,7 +6164,7 @@
         }
       },
       "project": "https://github.com/ellite/Wallos",
-      "stars": 8780
+      "stars": 9075
     },
     {
       "id": "wikijs",
@@ -5648,7 +6228,7 @@
         }
       },
       "project": "https://github.com/requarks/wiki",
-      "stars": 29132
+      "stars": 29570
     },
     {
       "id": "wordpress",
@@ -5723,7 +6303,7 @@
         }
       },
       "project": "https://github.com/WordPress/WordPress",
-      "stars": 21523
+      "stars": 21616
     }
   ]
 }
