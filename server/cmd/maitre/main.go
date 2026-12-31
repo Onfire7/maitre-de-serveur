@@ -92,6 +92,8 @@ func main() {
 		err = runSpace(os.Args[2:])
 	case "pool-up":
 		err = runPoolUp(os.Args[2:])
+	case "volume-owner":
+		err = runVolumeOwner(os.Args[2:])
 	case "service":
 		err = runService(os.Args[2:])
 	case "depot":

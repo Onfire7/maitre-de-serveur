@@ -289,6 +289,13 @@ func renderContainer(spec *maitrev1.ServiceSpec, c comp, vols map[string]string,
 	}
 	// A removal in Setup reaches the Node's own lines too.
 	out = applyOverrides(out, overridesFor(spec, c.Name), true)
+	// Decision 339: the Node, not Podman, gives volumes to the container's
+	// user. After the grant check and every override, so it reads the
+	// image and user the container really has.
+	out, giveCommand, err := takeVolumeOwners(out, vols)
+	if err != nil {
+		return nil, err
+	}
 	if len(rest) > 0 {
 		add("")
 		out = append(out, rest...)
@@ -306,6 +313,9 @@ func renderContainer(spec *maitrev1.ServiceSpec, c comp, vols map[string]string,
 		for _, cmd := range emptyCommands(spec, vols) {
 			add("ExecStartPre=" + cmd)
 		}
+	}
+	if giveCommand != "" {
+		add("ExecStartPre=" + giveCommand)
 	}
 	add("")
 	add("[Install]")

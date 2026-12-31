@@ -246,3 +246,30 @@ func TestRemoveCanDeleteOnlyScratchVolumes(t *testing.T) {
 		t.Error("removal that keeps data deleted a volume")
 	}
 }
+
+// The container's user gets its volumes from the Node, not from Podman's U
+// (decision 339), and a unit from before that is written again at start.
+func TestVolumeOwnerCommandReplacesU(t *testing.T) {
+	ctx := context.Background()
+	m, dir := newScratchManager(t, "")
+	spec := scratchSpec()
+	spec.Quadlet = strings.Replace(spec.Quadlet, ":/home:Z", ":/home:Z,U", 1)
+	if _, err := m.Install(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "units", "forge.container")
+	good, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(good), "ExecStartPre=/usr/bin/maitre volume-owner -image ") || strings.Contains(string(good), "Z,U") {
+		t.Fatalf("unit:\n%s", good)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(good), ":/home:Z", ":/home:Z,U", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.Migrate(ctx)
+	if got, _ := os.ReadFile(path); string(got) != string(good) {
+		t.Errorf("not written again:\n%s", got)
+	}
+}
