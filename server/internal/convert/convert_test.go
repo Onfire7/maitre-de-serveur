@@ -227,6 +227,32 @@ services:
 	}
 }
 
+// A value of two quotes, as CasaOS writes an empty key in a list
+// (ROMM_AUTH_SECRET_KEY=""), is empty, not a password shared by every key
+// that has it.
+func TestQuotedEmptyIsNoPassword(t *testing.T) {
+	dir := t.TempDir()
+	compose := `name: empty
+services:
+  app:
+    image: docker.io/x/app:1
+    environment:
+      - AUTH_SECRET_KEY=""
+      - API_SECRET=""
+      - SCRAPER_PASSWORD=''
+`
+	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), []byte(compose), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := run(t, "empty", convert.Options{Compose: filepath.Join(dir, "compose.yaml"), Licence: "MIT"}).Entry
+	if len(e.Settings) != 0 {
+		t.Errorf("an empty value became a setting: %+v", e.Settings)
+	}
+	if strings.Contains(e.Quadlet, ".Settings.") {
+		t.Errorf("an empty value became a setting:\n%s", e.Quadlet)
+	}
+}
+
 // A service on the host's network gets no network of Maître's beside it.
 func TestHostNetworkMode(t *testing.T) {
 	dir := t.TempDir()
