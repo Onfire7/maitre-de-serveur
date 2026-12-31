@@ -922,5 +922,6 @@ Suggested build order: the Drive `role` and Space fields, Drain (fixing tag chan
   - **The Node does it instead.** The rendered unit has no `U`; an `ExecStartPre=` runs `maitre volume-owner`, which finds the container's user as Podman does and looks at each volume's top folder. If that is the user's, nothing else is read. If not, everything in the volume is given to the user, the top folder last, so a pass that was cut short is taken up again.
   - **What is given up.** A file with the wrong owner deeper in a volume is no longer put right by a restart.
   - **Entries do not change**: `U` in a Catalog entry means what it did. A unit that maps its users (`UserNS=` and the like), is in a pod, or passes Podman arguments of its own keeps Podman's `U`.
-  - **Services already installed** get their units written again when the agent starts, without a restart, so the first start after the update may still be a slow one.
+  - **Services already installed** get their units written again, and are restarted once, by `Migrate` when the updated agent starts. The start systemd makes at that boot still uses the old unit, so it may be a slow one.
+  - **Tried on Boulder** (2026-12-31, Node-RED with 200,000 files in its volume): a start with cold caches took 28 s before and 0.4 s after; with the top folder given to root, 28 s and every owner right again.
   - Tests: `volumeowner_test.go` in `services`.

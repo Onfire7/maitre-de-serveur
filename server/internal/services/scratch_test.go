@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/quadlet"
@@ -248,9 +247,9 @@ func TestRemoveCanDeleteOnlyScratchVolumes(t *testing.T) {
 	}
 }
 
-// A unit from before decision 339 is written again when the agent starts,
-// with no restart, and only once.
-func TestRepairUnitsTakesOverVolumeOwners(t *testing.T) {
+// The container's user gets its volumes from the Node, not from Podman's U
+// (decision 339), and a unit from before that is written again at start.
+func TestVolumeOwnerCommandReplacesU(t *testing.T) {
 	ctx := context.Background()
 	m, dir := newScratchManager(t, "")
 	spec := scratchSpec()
@@ -266,19 +265,11 @@ func TestRepairUnitsTakesOverVolumeOwners(t *testing.T) {
 	if !strings.Contains(string(good), "ExecStartPre=/usr/bin/maitre volume-owner -image ") || strings.Contains(string(good), "Z,U") {
 		t.Fatalf("unit:\n%s", good)
 	}
-	old := strings.Replace(string(good), ":/home:Z", ":/home:Z,U", 1)
-	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(string(good), ":/home:Z", ":/home:Z,U", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	m.RepairUnits(ctx)
+	m.Migrate(ctx)
 	if got, _ := os.ReadFile(path); string(got) != string(good) {
-		t.Errorf("not repaired:\n%s", got)
-	}
-	if err := os.Chtimes(path, time.Unix(1, 0), time.Unix(1, 0)); err != nil {
-		t.Fatal(err)
-	}
-	m.RepairUnits(ctx)
-	if fi, _ := os.Stat(path); fi.ModTime().Unix() != 1 {
-		t.Error("written again when nothing was wrong")
+		t.Errorf("not written again:\n%s", got)
 	}
 }

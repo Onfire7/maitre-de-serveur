@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	maitrev1 "github.com/Onfire7/maitre-de-serveur/server/gen/maitre/v1"
 	"github.com/Onfire7/maitre-de-serveur/server/internal/quadlet/parser"
 )
 
@@ -99,25 +98,6 @@ func takeVolumeOwners(u unit, vols map[string]string) (unit, string, error) {
 		cmd += " " + execArg(d)
 	}
 	return out, cmd, nil
-}
-
-// checksEveryFile says whether an installed unit of the Service, from a
-// Node before decision 339, still has Podman check its volumes' files.
-func (m *Manager) checksEveryFile(ctx context.Context, spec *maitrev1.ServiceSpec) bool {
-	vols, _, err := m.layout(ctx, spec)
-	if err != nil {
-		return false
-	}
-	for _, c := range components(spec) {
-		body, err := os.ReadFile(m.unitPath(unitBase(spec.GetName(), c) + ".container"))
-		if err != nil {
-			continue
-		}
-		if _, cmd, err := takeVolumeOwners(fromText(string(body), srcAgent), vols); err == nil && cmd != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // GiveVolumes gives each folder to the user a container of image runs as

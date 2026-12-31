@@ -515,26 +515,13 @@ func (m *Manager) apply(ctx context.Context, spec *maitrev1.ServiceSpec) error {
 // of it, and every one of their multi-container Services answered a start
 // with "Unit <name>.target not found". Runs at start; a repaired Service is
 // started again as its unit's [Install] would have at boot.
-//
-// It also writes again, without a restart, the units that still have Podman
-// check every file of a volume (decision 339): the next start reads them.
 func (m *Manager) RepairUnits(ctx context.Context) {
 	specs, err := store.ListLive(ctx, m.store, KindService, func() *maitrev1.ServiceSpec { return &maitrev1.ServiceSpec{} })
 	if err != nil {
 		return
 	}
 	for _, spec := range specs {
-		if spec.GetNodeId() != m.store.NodeID() {
-			continue
-		}
-		if m.checksEveryFile(ctx, spec) {
-			if err := m.apply(ctx, spec); err != nil {
-				m.logf("repairing %s: %v", spec.GetName(), err)
-			} else {
-				m.logf("repaired %s: its next start does not check every file of its volumes", spec.GetName())
-			}
-		}
-		if !isMulti(spec) {
+		if spec.GetNodeId() != m.store.NodeID() || !isMulti(spec) {
 			continue
 		}
 		target := lifecycleUnit(spec)
